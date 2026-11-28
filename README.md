@@ -13,13 +13,13 @@ Hệ thống được chia thành 4 phân hệ cốt lõi: Quản lý công vi�
 ## 📊 Sơ đồ quan hệ thực thể (Physical ERD)
 Dưới đây là cấu trúc 13 bảng dữ liệu đạt chuẩn 3NF, đầy đủ khóa chính, khóa ngoại, quy tắc xóa (`CASCADE`, `SET NULL`) và chỉ mục tối ưu truy vấn:
 
-![Sơ đồ ERD PIS 1.0](./DocumentTestDatabase/erd-diagram.png)
+![Sơ đồ ERD PIS 1.0](./DocumentTestDatabase/ERDdbdiagramPIS.png)
 
 ## 📂 Cấu trúc thư mục
-* `DocumentTestDatabase/schema.dbml`: Mã nguồn thiết kế chuẩn DBML dùng trên dbdiagram.io.
-* `DocumentTestDatabase/init.sql`: Mã lệnh SQL khởi tạo bảng trên PostgreSQL 18.
+* `DocumentTestDatabase/PIS_Logical_ERD.dbml`: Mã nguồn thiết kế chuẩn DBML dùng trên dbdiagram.io.
+* `DocumentTestDatabase/Init.sql`: Mã lệnh SQL khởi tạo bảng trên PostgreSQL 16.
 
 ## 🚀 Hướng dẫn dựng Database
-1. Mở **pgAdmin 4** và kết nối tới máy chủ **PostgreSQL 18**.
+1. Mở **pgAdmin 4** và kết nối tới máy chủ **PostgreSQL 16**.
 2. Tạo một Database mới tên là `pis_db`.
-3. Mở công cụ **Query Tool**, nạp tệp `init.sql` và nhấn **Execute (F5)** để tạo toàn bộ bảng.
+3. Mở công cụ **Query Tool**, nạp tệp `Init.sql` và nhấn **Execute (F5)** để tạo toàn bộ bảng.
