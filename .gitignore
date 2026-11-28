@@ -1,0 +1,11 @@
+# Bi mat - khong commit
+.env
+
+# File tam cua Office
+~$*
+
+# IDE / he dieu hanh
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
