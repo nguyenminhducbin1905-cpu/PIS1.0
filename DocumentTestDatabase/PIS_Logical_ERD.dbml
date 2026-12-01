@@ -1,10 +1,13 @@
 // PIS 1.0 - Logical ERD (dán vào https://dbdiagram.io/d)
+// Quy ước tên bảng: snake_case chữ thường, khớp với backend/src/main/resources/db/migration/V1__init.sql
+// (V1 là nguồn chuẩn của CSDL; file này là bản thiết kế/sơ đồ để vẽ ERD).
+// Các ghi chú 'CHECK ...' ở đây là ràng buộc THẬT trong V1 (DBML chỉ ghi chú, không sinh CHECK).
 Project PIS_1_0_Logical {
   database_type: 'PostgreSQL'
-  Note: 'Logical design - 3NF, đủ PK/FK, quy tắc xóa, chỉ mục'
+  Note: 'Logical design - 3NF, đủ PK/FK, quy tắc xóa, chỉ mục. Toàn bộ 13 bảng thuộc schema core.'
 }
 
-Table User {
+Table app_user {
   user_id bigint [pk, increment]
   username varchar(50) [not null, unique]
   password_hash varchar(255) [not null]
@@ -14,7 +17,7 @@ Table User {
   created_at timestamptz [not null, default: `now()`]
 }
 
-Table Project {
+Table project {
   project_id bigint [pk, increment]
   user_id bigint [not null]
   name varchar(150) [not null]
@@ -29,7 +32,7 @@ Table Project {
   }
 }
 
-Table Task {
+Table task {
   task_id bigint [pk, increment]
   project_id bigint [note: 'null = Inbox']
   parent_task_id bigint
@@ -49,13 +52,13 @@ Table Task {
   }
 }
 
-Table Tag {
+Table tag {
   tag_id bigint [pk, increment]
   name varchar(50) [not null, unique]
   color varchar(7)
 }
 
-Table TaskTag {
+Table task_tag {
   task_id bigint [not null]
   tag_id bigint [not null]
   indexes {
@@ -64,7 +67,7 @@ Table TaskTag {
   }
 }
 
-Table Note {
+Table note {
   note_id bigint [pk, increment]
   project_id bigint
   title varchar(255) [not null]
@@ -77,7 +80,7 @@ Table Note {
   }
 }
 
-Table NoteTag {
+Table note_tag {
   note_id bigint [not null]
   tag_id bigint [not null]
   indexes {
@@ -86,7 +89,7 @@ Table NoteTag {
   }
 }
 
-Table CalendarEvent {
+Table calendar_event {
   event_id bigint [pk, increment]
   project_id bigint
   title varchar(255) [not null]
@@ -102,7 +105,7 @@ Table CalendarEvent {
   }
 }
 
-Table Reminder {
+Table reminder {
   reminder_id bigint [pk, increment]
   task_id bigint
   event_id bigint
@@ -117,7 +120,7 @@ Table Reminder {
   }
 }
 
-Table Habit {
+Table habit {
   habit_id bigint [pk, increment]
   name varchar(150) [not null]
   description text
@@ -127,7 +130,7 @@ Table Habit {
   created_at timestamptz [not null, default: `now()`]
 }
 
-Table HabitLog {
+Table habit_log {
   habit_log_id bigint [pk, increment]
   habit_id bigint [not null]
   log_date date [not null]
@@ -137,7 +140,7 @@ Table HabitLog {
   }
 }
 
-Table ImportJob {
+Table import_job {
   import_job_id bigint [pk, increment]
   source_type varchar(30) [not null, note: 'CHECK IN (CSV, JSON, MARKDOWN)']
   file_name varchar(255) [not null]
@@ -149,7 +152,7 @@ Table ImportJob {
   finished_at timestamptz
 }
 
-Table NotificationLog {
+Table notification_log {
   notification_id bigint [pk, increment]
   reminder_id bigint
   channel varchar(20) [not null, default: 'TELEGRAM']
@@ -163,41 +166,41 @@ Table NotificationLog {
 
 // ===== NHÓM BẢNG =====
 TableGroup core_work {
-  User
-  Project
-  Task
-  Note
-  Tag
-  TaskTag
-  NoteTag
+  app_user
+  project
+  task
+  note
+  tag
+  task_tag
+  note_tag
 }
 
 TableGroup calendar_reminder {
-  CalendarEvent
-  Reminder
-  NotificationLog
+  calendar_event
+  reminder
+  notification_log
 }
 
 TableGroup habit_tracking {
-  Habit
-  HabitLog
+  habit
+  habit_log
 }
 
 TableGroup system_log {
-  ImportJob
+  import_job
 }
 
 // ===== FOREIGN KEYS (kèm quy tắc xóa) =====
-Ref fk_project_user: Project.user_id > User.user_id [delete: cascade]
-Ref fk_task_project: Task.project_id > Project.project_id [delete: set null]
-Ref fk_task_parent: Task.parent_task_id > Task.task_id [delete: cascade]
-Ref fk_note_project: Note.project_id > Project.project_id [delete: set null]
-Ref fk_event_project: CalendarEvent.project_id > Project.project_id [delete: set null]
-Ref fk_reminder_task: Reminder.task_id > Task.task_id [delete: cascade]
-Ref fk_reminder_event: Reminder.event_id > CalendarEvent.event_id [delete: cascade]
-Ref fk_habitlog_habit: HabitLog.habit_id > Habit.habit_id [delete: cascade]
-Ref fk_notification_reminder: NotificationLog.reminder_id > Reminder.reminder_id [delete: set null]
-Ref fk_tasktag_task: TaskTag.task_id > Task.task_id [delete: cascade]
-Ref fk_tasktag_tag: TaskTag.tag_id > Tag.tag_id [delete: cascade]
-Ref fk_notetag_note: NoteTag.note_id > Note.note_id [delete: cascade]
-Ref fk_notetag_tag: NoteTag.tag_id > Tag.tag_id [delete: cascade]
+Ref fk_project_user: project.user_id > app_user.user_id [delete: cascade]
+Ref fk_task_project: task.project_id > project.project_id [delete: set null]
+Ref fk_task_parent: task.parent_task_id > task.task_id [delete: cascade]
+Ref fk_note_project: note.project_id > project.project_id [delete: set null]
+Ref fk_event_project: calendar_event.project_id > project.project_id [delete: set null]
+Ref fk_reminder_task: reminder.task_id > task.task_id [delete: cascade]
+Ref fk_reminder_event: reminder.event_id > calendar_event.event_id [delete: cascade]
+Ref fk_habitlog_habit: habit_log.habit_id > habit.habit_id [delete: cascade]
+Ref fk_notification_reminder: notification_log.reminder_id > reminder.reminder_id [delete: set null]
+Ref fk_tasktag_task: task_tag.task_id > task.task_id [delete: cascade]
+Ref fk_tasktag_tag: task_tag.tag_id > tag.tag_id [delete: cascade]
+Ref fk_notetag_note: note_tag.note_id > note.note_id [delete: cascade]
+Ref fk_notetag_tag: note_tag.tag_id > tag.tag_id [delete: cascade]
