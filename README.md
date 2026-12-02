@@ -67,7 +67,7 @@ Các lệnh dưới đây dùng PowerShell trên Windows. Cần cài sẵn Docke
    cd backend
    .\mvnw.cmd spring-boot:run
    ```
-   Hoặc chạy kiểm thử: `.\mvnw.cmd test`.
+   Hoặc chạy kiểm thử, xem mục [Chạy kiểm thử](#chạy-kiểm-thử).
 4. **Kiểm tra kết quả:**
    ```powershell
    docker exec -it pis_postgres psql -U pis_user -d pis_db -c "\dt core.*"
@@ -75,6 +75,16 @@ Các lệnh dưới đây dùng PowerShell trên Windows. Cần cài sẵn Docke
    Phải thấy 14 dòng: 13 bảng của PIS 1.0 và bảng lịch sử `flyway_schema_history`. Đổi `pis_user` và `pis_db` nếu bạn đã đặt tên khác trong `.env`.
 
 Muốn xem CSDL bằng pgAdmin 4, tạo kết nối tới `localhost`, cổng `5433`, database `pis_db`, user và mật khẩu lấy từ `.env`.
+
+### Chạy kiểm thử
+Test `contextLoads` khởi động cả ứng dụng, nên dùng chính PostgreSQL ở trên (cùng `.env`), chưa có CSDL riêng cho test.
+* Docker Postgres phải chạy trước khi test (container `pis_postgres` ở trạng thái `healthy`).
+* Chạy lệnh trong thư mục `backend/` (nơi có `pom.xml`) để ứng dụng tìm thấy `../.env`.
+* Lệnh test:
+  ```powershell
+  cd backend
+  .\mvnw.cmd test
+  ```
 
 ### Làm lại CSDL từ đầu
 ```powershell
