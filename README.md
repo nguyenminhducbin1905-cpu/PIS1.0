@@ -1,6 +1,6 @@
 # 🗂️ PIS 1.0 - Personal Intelligence System
 
-Hệ thống quản lý thông tin cá nhân, công việc, thói quen và lịch trình tích hợp trợ lý AI.
+Hệ thống quản lý mục tiêu, dự án, công việc và lịch trình cá nhân (PIS 1.0, chưa có AI). Các bản sau (2.0, 3.0) thêm trợ lý AI và AI chủ động.
 
 ## 🛠️ Công nghệ & Công cụ
 * **Hệ quản trị CSDL:** PostgreSQL 16 (image `pgvector/pgvector:pg16`) chạy bằng **Docker Compose**
@@ -9,44 +9,49 @@ Hệ thống quản lý thông tin cá nhân, công việc, thói quen và lịc
 * **Quản trị CSDL (tùy chọn):** pgAdmin 4
 * **Thiết kế sơ đồ:** dbdiagram.io (DBML) & draw.io
 
-## 🗺️ Kiến trúc miền nghiệp vụ (Domain Map)
-Hệ thống được chia thành 4 phân hệ cốt lõi: Quản lý công việc (`core_work`), Lịch & Nhắc nhở (`calendar_reminder`), Theo dõi thói quen (`habit_tracking`) và Nhật ký hệ thống (`system_log`).
+## 🎯 Phạm vi PIS 1.0
+* **Có:** Goal → Project → Task (subtask dùng `task.parent_task_id`), Tag, Calendar Event đơn lẻ, Reminder + Telegram một chiều, lịch sử dời hạn, thống kê, Export JSON một chiều.
+* **Một tài khoản chủ duy nhất:** không có đăng ký, không lọc `user_id` theo dòng. Bảo vệ bằng JWT và mạng riêng Tailscale.
+* **Xóa dữ liệu:** xóa thật (hard delete). Việc bỏ dở chuyển sang trạng thái `CANCELLED`, không dùng `deleted_at`.
+* **Đã bỏ khỏi 1.0 (hướng phát triển):** Note (`note`, `note_tag`), Habit (`habit`, `habit_log`), Import (`import_job`).
 
-CSDL có hai schema: `core` (13 bảng của PIS 1.0) và `ai` (dành cho các bản sau, hiện chưa có bảng).
+## 🗺️ Kiến trúc miền nghiệp vụ (Domain Map)
+Hệ thống chia thành 2 phân hệ: Quản lý công việc (`core_work`) và Lịch & Nhắc nhở (`calendar_reminder`).
+
+CSDL có hai schema: `core` (10 bảng của PIS 1.0) và `ai` (dành cho các bản sau, hiện chưa có bảng).
 
 ## 📊 Sơ đồ quan hệ thực thể (Physical ERD)
-Cấu trúc 13 bảng dữ liệu đạt chuẩn 3NF, đầy đủ khóa chính, khóa ngoại, quy tắc xóa (`CASCADE`, `SET NULL`), ràng buộc `CHECK` và chỉ mục tối ưu truy vấn:
+Cấu trúc 10 bảng dữ liệu, đầy đủ khóa chính, khóa ngoại, quy tắc xóa (`CASCADE`, `SET NULL`), ràng buộc `CHECK` và chỉ mục:
 
 ![Sơ đồ ERD PIS 1.0](./DocumentTestDatabase/ERDdbdiagramPIS.png)
 
-> **Lưu ý:** hình ERD trên được xuất từ bản thiết kế cũ, còn dùng tên bảng viết hoa (`User`, `TaskTag`...). Tên bảng thật trong CSDL là `snake_case` (bảng đối chiếu bên dưới). Cần xuất lại hình từ `PIS_Logical_ERD.dbml`, rồi xóa ghi chú này.
+> **Lưu ý:** hình ERD trên được xuất từ bản thiết kế cũ (13 bảng, tên bảng viết hoa như `User`, `TaskTag`...), chưa có `goal` và `task_reschedule_history`, còn có các bảng đã bỏ. Cần xuất lại hình từ `PIS_Logical_ERD.dbml`, rồi xóa ghi chú này.
 
-| Tên trong hình ERD cũ | Tên bảng thật (schema `core`) |
+| Bảng (schema `core`) | Vai trò |
 |---|---|
-| `User` | `app_user` |
-| `Project` | `project` |
-| `Task` | `task` |
-| `Tag` | `tag` |
-| `TaskTag` | `task_tag` |
-| `Note` | `note` |
-| `NoteTag` | `note_tag` |
-| `CalendarEvent` | `calendar_event` |
-| `Reminder` | `reminder` |
-| `Habit` | `habit` |
-| `HabitLog` | `habit_log` |
-| `ImportJob` | `import_job` |
-| `NotificationLog` | `notification_log` |
+| `app_user` | Tài khoản chủ (một dòng, seed từ `.env`); giữ `telegram_chat_id`, `timezone` |
+| `goal` | Mục tiêu (tầng cao nhất) |
+| `project` | Dự án, thuộc một goal (nullable) |
+| `task` | Công việc; subtask qua `parent_task_id`; có `progress`, `blocked_by_task_id`, `estimated_minutes`, `actual_minutes` |
+| `tag`, `task_tag` | Nhãn và quan hệ nhiều-nhiều với task |
+| `task_reschedule_history` | Lịch sử mỗi lần đổi hạn (hạn cũ, hạn mới, lý do, nguồn USER hoặc AI) |
+| `calendar_event` | Sự kiện lịch; `task_id` (nullable) để gán task vào khung giờ |
+| `reminder` | Nhắc việc (cho task hoặc sự kiện, đúng một trong hai) |
+| `notification_log` | Nhật ký thông báo đã gửi |
+
+Quy tắc xóa khóa ngoại: xóa `goal` thì `project.goal_id` về `NULL`; xóa `task` thì `blocked_by_task_id` và `calendar_event.task_id` của các dòng khác về `NULL`, còn `task_reschedule_history`, `reminder`, `task_tag` và subtask bị xóa theo (`CASCADE`).
 
 ## 📂 Cấu trúc thư mục
 * `backend/`: mã nguồn Spring Boot.
   * `backend/src/main/resources/application.properties`: cấu hình datasource, Flyway.
-  * `backend/src/main/resources/db/migration/V1__init.sql`: **nguồn chuẩn** của cấu trúc CSDL (13 bảng, khóa ngoại, chỉ mục, `CHECK`).
+  * `backend/src/main/resources/db/migration/V1__init.sql`: **nguồn chuẩn** của cấu trúc CSDL (10 bảng, khóa ngoại, chỉ mục, `CHECK`).
+* `frontend/`: giao diện React (Vite, TypeScript, Tailwind, shadcn).
 * `db/init/01-init-schemas.sql`: Docker chạy một lần khi tạo volume mới, để tạo schema `core`, `ai` và extension `vector`.
 * `docker-compose.yaml`: dựng PostgreSQL (container `pis_postgres`, cổng máy chủ `5433`).
 * `.env.example`: mẫu biến môi trường; sao chép thành `.env` (file `.env` không được commit).
 * `DocumentTestDatabase/`: tài liệu thiết kế.
-  * `PIS_Logical_ERD.dbml`: mã nguồn sơ đồ DBML dùng trên dbdiagram.io.
-  * `Init.sql`: bản SQL xuất ban đầu từ dbdiagram.io (tên bảng viết hoa, chưa tách schema, chưa có `CHECK` thật). Chỉ để tham khảo, **không chạy tay**.
+  * `PIS_Logical_ERD.dbml`: mã nguồn sơ đồ DBML dùng trên dbdiagram.io (khớp `V1__init.sql`).
+  * `Init.sql`: bản SQL xuất ban đầu từ dbdiagram.io (thiết kế cũ, 13 bảng, tên bảng viết hoa, chưa tách schema). Chỉ để tham khảo, **không chạy tay**.
 
 ## 🚀 Hướng dẫn dựng Database và chạy backend
 Các lệnh dưới đây dùng PowerShell trên Windows. Cần cài sẵn Docker Desktop và JDK 21.
@@ -72,7 +77,7 @@ Các lệnh dưới đây dùng PowerShell trên Windows. Cần cài sẵn Docke
    ```powershell
    docker exec -it pis_postgres psql -U pis_user -d pis_db -c "\dt core.*"
    ```
-   Phải thấy 14 dòng: 13 bảng của PIS 1.0 và bảng lịch sử `flyway_schema_history`. Đổi `pis_user` và `pis_db` nếu bạn đã đặt tên khác trong `.env`.
+   Phải thấy 11 dòng: 10 bảng của PIS 1.0 và bảng lịch sử `flyway_schema_history`. Đổi `pis_user` và `pis_db` nếu bạn đã đặt tên khác trong `.env`.
 
 Muốn xem CSDL bằng pgAdmin 4, tạo kết nối tới `localhost`, cổng `5433`, database `pis_db`, user và mật khẩu lấy từ `.env`.
 
@@ -94,6 +99,7 @@ docker compose up -d
 Lệnh `down -v` **xóa toàn bộ dữ liệu** trong volume `pis_pgdata`. Chỉ dùng khi không cần giữ dữ liệu.
 
 ### Quy tắc khi thay đổi CSDL
-* `V1__init.sql` đã chạy trên một CSDL nào cần giữ dữ liệu thì **không sửa nữa**, vì Flyway lưu checksum và sẽ báo lỗi `Migration checksum mismatch`.
-* Mọi thay đổi mới (thêm cột, thêm bảng...) viết thành file migration mới trong cùng thư mục: `V2__...sql`, `V3__...sql`... (tên theo dạng `V<số>__<mô_tả>.sql`, **hai** dấu gạch dưới).
+* `V1__init.sql` đã được làm lại một lần (từ 13 bảng xuống 10 bảng) khi chưa có dữ liệu thật. Từ khi có dữ liệu cần giữ thì **không sửa V1 nữa**, vì Flyway lưu checksum và sẽ báo lỗi `Migration checksum mismatch`.
+* Mọi thay đổi mới (thêm cột, thêm bảng...) viết thành file migration mới trong cùng thư mục: `V2__...sql`, `V3__...sql`... (tên theo dạng `V<số>__<mô_tả>.sql`, **hai** dấu gạch dưới). Mỗi migration làm một việc.
 * Các giá trị trong `CHECK ... IN (...)` phải khớp từng chữ với enum trong mã Java.
+* Thứ tự đồng bộ khi đổi thiết kế: SRS/Entities → Conceptual ERD → `PIS_Logical_ERD.dbml` → `V1__init.sql` hoặc migration mới → README và ERD png.

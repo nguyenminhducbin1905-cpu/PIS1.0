@@ -2,9 +2,11 @@
 // Quy ước tên bảng: snake_case chữ thường, khớp với backend/src/main/resources/db/migration/V1__init.sql
 // (V1 là nguồn chuẩn của CSDL; file này là bản thiết kế/sơ đồ để vẽ ERD).
 // Các ghi chú 'CHECK ...' ở đây là ràng buộc THẬT trong V1 (DBML chỉ ghi chú, không sinh CHECK).
+// Phạm vi 1.0: Goal -> Project -> Task, Tag, Calendar Event, Reminder + Telegram, lịch sử dời hạn.
+// Đã bỏ khỏi 1.0 (hướng phát triển): note, note_tag, habit, habit_log, import_job.
 Project PIS_1_0_Logical {
   database_type: 'PostgreSQL'
-  Note: 'Logical design - 3NF, đủ PK/FK, quy tắc xóa, chỉ mục. Toàn bộ 13 bảng thuộc schema core.'
+  Note: 'Logical design - 3NF, đủ PK/FK, quy tắc xóa, chỉ mục. Toàn bộ 10 bảng thuộc schema core. Một tài khoản chủ duy nhất nên không có user_id theo dòng.'
 }
 
 Table app_user {
@@ -15,11 +17,24 @@ Table app_user {
   telegram_chat_id varchar(50) [unique]
   timezone varchar(50) [not null, default: 'Asia/Ho_Chi_Minh']
   created_at timestamptz [not null, default: `now()`]
+  Note: 'Một dòng duy nhất (tài khoản chủ), seed từ .env'
+}
+
+Table goal {
+  goal_id bigint [pk, increment]
+  name varchar(150) [not null]
+  description text
+  status varchar(20) [not null, default: 'ACTIVE', note: 'CHECK IN (ACTIVE, ARCHIVED, COMPLETED)']
+  start_date date
+  due_date date [note: 'CHECK due_date >= start_date']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  Note: 'Tiến độ Goal do Java tính (trung bình progress task lá khác CANCELLED), không lưu cột'
 }
 
 Table project {
   project_id bigint [pk, increment]
-  user_id bigint [not null]
+  goal_id bigint [note: 'null = dự án không thuộc mục tiêu nào']
   name varchar(150) [not null]
   description text
   status varchar(20) [not null, default: 'ACTIVE', note: 'CHECK IN (ACTIVE, ARCHIVED, COMPLETED)']
@@ -28,26 +43,30 @@ Table project {
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
   indexes {
-    user_id [name: 'idx_project_user']
+    goal_id [name: 'idx_project_goal']
   }
 }
 
 Table task {
   task_id bigint [pk, increment]
   project_id bigint [note: 'null = Inbox']
-  parent_task_id bigint
+  parent_task_id bigint [note: 'Subtask: trỏ tới task cha. CHECK parent_task_id <> task_id']
+  blocked_by_task_id bigint [note: 'Phụ thuộc 1-1: bị chặn bởi task nào. CHECK blocked_by_task_id <> task_id']
   title varchar(255) [not null]
   description text
   status varchar(20) [not null, default: 'TODO', note: 'CHECK IN (TODO, IN_PROGRESS, DONE, CANCELLED)']
   priority smallint [not null, default: 2, note: 'CHECK IN (1,2,3)']
+  progress smallint [not null, default: 0, note: 'CHECK BETWEEN 0 AND 100; DONE thì 100; TODO thì 0']
+  estimated_minutes integer [note: 'CHECK >= 0']
+  actual_minutes integer [note: 'CHECK >= 0, nhập tay']
   due_at timestamptz
   completed_at timestamptz
-  recurrence_rule varchar(100)
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
   indexes {
     project_id [name: 'idx_task_project']
     parent_task_id [name: 'idx_task_parent']
+    blocked_by_task_id [name: 'idx_task_blocked']
     (status, due_at) [name: 'idx_task_status_due']
   }
 }
@@ -67,40 +86,33 @@ Table task_tag {
   }
 }
 
-Table note {
-  note_id bigint [pk, increment]
-  project_id bigint
-  title varchar(255) [not null]
-  content text
-  is_pinned boolean [not null, default: false]
+Table task_reschedule_history {
+  reschedule_id bigint [pk, increment]
+  task_id bigint [not null]
+  old_due_at timestamptz
+  new_due_at timestamptz
+  reason varchar(255)
+  source varchar(10) [not null, default: 'USER', note: 'CHECK IN (USER, AI)']
   created_at timestamptz [not null, default: `now()`]
-  updated_at timestamptz [not null, default: `now()`]
+  Note: 'Ghi một dòng mỗi lần đổi due_at, trong cùng transaction'
   indexes {
-    project_id [name: 'idx_note_project']
-  }
-}
-
-Table note_tag {
-  note_id bigint [not null]
-  tag_id bigint [not null]
-  indexes {
-    (note_id, tag_id) [pk]
-    tag_id [name: 'idx_notetag_tag']
+    (task_id, created_at) [name: 'idx_reschedule_task']
   }
 }
 
 Table calendar_event {
   event_id bigint [pk, increment]
   project_id bigint
+  task_id bigint [note: 'null = sự kiện độc lập; có giá trị = khung giờ của task']
   title varchar(255) [not null]
   description text
   location varchar(255)
   start_at timestamptz [not null]
   end_at timestamptz [not null, note: 'CHECK end_at >= start_at']
   is_all_day boolean [not null, default: false]
-  recurrence_rule varchar(100)
   indexes {
     project_id [name: 'idx_event_project']
+    task_id [name: 'idx_event_task']
     start_at [name: 'idx_event_start']
   }
 }
@@ -120,38 +132,6 @@ Table reminder {
   }
 }
 
-Table habit {
-  habit_id bigint [pk, increment]
-  name varchar(150) [not null]
-  description text
-  frequency varchar(20) [not null, default: 'DAILY', note: 'CHECK IN (DAILY, WEEKLY)']
-  target_per_period smallint [not null, default: 1, note: 'CHECK > 0']
-  is_active boolean [not null, default: true]
-  created_at timestamptz [not null, default: `now()`]
-}
-
-Table habit_log {
-  habit_log_id bigint [pk, increment]
-  habit_id bigint [not null]
-  log_date date [not null]
-  note varchar(255)
-  indexes {
-    (habit_id, log_date) [unique, name: 'uq_habitlog_habit_date']
-  }
-}
-
-Table import_job {
-  import_job_id bigint [pk, increment]
-  source_type varchar(30) [not null, note: 'CHECK IN (CSV, JSON, MARKDOWN)']
-  file_name varchar(255) [not null]
-  status varchar(20) [not null, default: 'PENDING', note: 'CHECK IN (PENDING, RUNNING, DONE, FAILED)']
-  total_records integer
-  success_records integer [note: 'CHECK <= total_records']
-  error_message text
-  started_at timestamptz
-  finished_at timestamptz
-}
-
 Table notification_log {
   notification_id bigint [pk, increment]
   reminder_id bigint
@@ -167,12 +147,12 @@ Table notification_log {
 // ===== NHÓM BẢNG =====
 TableGroup core_work {
   app_user
+  goal
   project
   task
-  note
   tag
   task_tag
-  note_tag
+  task_reschedule_history
 }
 
 TableGroup calendar_reminder {
@@ -181,26 +161,16 @@ TableGroup calendar_reminder {
   notification_log
 }
 
-TableGroup habit_tracking {
-  habit
-  habit_log
-}
-
-TableGroup system_log {
-  import_job
-}
-
 // ===== FOREIGN KEYS (kèm quy tắc xóa) =====
-Ref fk_project_user: project.user_id > app_user.user_id [delete: cascade]
+Ref fk_project_goal: project.goal_id > goal.goal_id [delete: set null]
 Ref fk_task_project: task.project_id > project.project_id [delete: set null]
 Ref fk_task_parent: task.parent_task_id > task.task_id [delete: cascade]
-Ref fk_note_project: note.project_id > project.project_id [delete: set null]
-Ref fk_event_project: calendar_event.project_id > project.project_id [delete: set null]
-Ref fk_reminder_task: reminder.task_id > task.task_id [delete: cascade]
-Ref fk_reminder_event: reminder.event_id > calendar_event.event_id [delete: cascade]
-Ref fk_habitlog_habit: habit_log.habit_id > habit.habit_id [delete: cascade]
-Ref fk_notification_reminder: notification_log.reminder_id > reminder.reminder_id [delete: set null]
+Ref fk_task_blocked_by: task.blocked_by_task_id > task.task_id [delete: set null]
 Ref fk_tasktag_task: task_tag.task_id > task.task_id [delete: cascade]
 Ref fk_tasktag_tag: task_tag.tag_id > tag.tag_id [delete: cascade]
-Ref fk_notetag_note: note_tag.note_id > note.note_id [delete: cascade]
-Ref fk_notetag_tag: note_tag.tag_id > tag.tag_id [delete: cascade]
+Ref fk_reschedule_task: task_reschedule_history.task_id > task.task_id [delete: cascade]
+Ref fk_event_project: calendar_event.project_id > project.project_id [delete: set null]
+Ref fk_event_task: calendar_event.task_id > task.task_id [delete: set null]
+Ref fk_reminder_task: reminder.task_id > task.task_id [delete: cascade]
+Ref fk_reminder_event: reminder.event_id > calendar_event.event_id [delete: cascade]
+Ref fk_notification_reminder: notification_log.reminder_id > reminder.reminder_id [delete: set null]
