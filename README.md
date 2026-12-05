@@ -162,6 +162,7 @@ curl.exe -s -i -X DELETE http://localhost:8080/api/tags/$id -H $auth
 Test `contextLoads` khởi động cả ứng dụng, nên dùng chính PostgreSQL ở trên (cùng `.env`), chưa có CSDL riêng cho test.
 * Docker Postgres phải chạy trước khi test (container `pis_postgres` ở trạng thái `healthy`).
 * `.env` phải có đủ ba biến xác thực (tên và mật khẩu không được trống). Test đăng nhập dùng chính tên và mật khẩu đó trên CSDL dev, nên lần chạy đầu cũng tạo tài khoản chủ trong CSDL.
+* `TagControllerTest` chạy trong một transaction của test và tự rollback sau mỗi ca, nên không để lại tag nào trong CSDL dev. Test dùng chung hàm đăng nhập ở `src/test/.../support/TestAuth.java`; test controller mới sau này dùng lại nó.
 * Chạy lệnh trong thư mục `backend/` (nơi có `pom.xml`) để ứng dụng tìm thấy `../.env`.
 * Lệnh test:
   ```powershell

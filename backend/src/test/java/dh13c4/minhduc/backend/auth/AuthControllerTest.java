@@ -1,11 +1,12 @@
 package dh13c4.minhduc.backend.auth;
 
+import static dh13c4.minhduc.backend.support.TestAuth.authorizationHeader;
+import static dh13c4.minhduc.backend.support.TestAuth.loginRequest;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,7 +15,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
  * Chay tren chinh PostgreSQL dev (cung .env). AdminSeeder da tao tai khoan chu
@@ -38,7 +38,7 @@ class AuthControllerTest {
 
     @Test
     void loginWithCorrectCredentialsReturnsToken() throws Exception {
-        mockMvc.perform(login(adminUsername, adminPassword))
+        mockMvc.perform(loginRequest(adminUsername, adminPassword))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.expiresAt").isNotEmpty());
@@ -46,13 +46,13 @@ class AuthControllerTest {
 
     @Test
     void loginWithWrongPasswordIsUnauthorized() throws Exception {
-        mockMvc.perform(login(adminUsername, adminPassword + "-sai"))
+        mockMvc.perform(loginRequest(adminUsername, adminPassword + "-sai"))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
     void loginWithUnknownUsernameIsUnauthorized() throws Exception {
-        mockMvc.perform(login(adminUsername + "-khong-co", adminPassword))
+        mockMvc.perform(loginRequest(adminUsername + "-khong-co", adminPassword))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -78,26 +78,8 @@ class AuthControllerTest {
 
     @Test
     void requestWithValidTokenPassesSecurity() throws Exception {
-        mockMvc.perform(get(UNKNOWN_PATH).header(HttpHeaders.AUTHORIZATION, "Bearer " + loginAndGetToken()))
+        String authorization = authorizationHeader(mockMvc, adminUsername, adminPassword);
+        mockMvc.perform(get(UNKNOWN_PATH).header(HttpHeaders.AUTHORIZATION, authorization))
                 .andExpect(status().isNotFound());
-    }
-
-    private String loginAndGetToken() throws Exception {
-        String body = mockMvc.perform(login(adminUsername, adminPassword))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString();
-        return JsonPath.read(body, "$.accessToken");
-    }
-
-    private static MockHttpServletRequestBuilder login(String username, String password) {
-        return post("/api/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"username\":\"" + escape(username) + "\",\"password\":\"" + escape(password) + "\"}");
-    }
-
-    private static String escape(String value) {
-        return value.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 }
