@@ -6,6 +6,8 @@ Hệ thống quản lý mục tiêu, dự án, công việc và lịch trình c�
 * **Hệ quản trị CSDL:** PostgreSQL 16 (image `pgvector/pgvector:pg16`) chạy bằng **Docker Compose**
 * **Backend:** Spring Boot 4.1.2, Java 21, Spring Data JPA
 * **Quản lý phiên bản CSDL:** Flyway (migration tự chạy khi ứng dụng khởi động)
+* **Xác thực:** Spring Security + JWT ký HS256, dùng module OAuth2 Resource Server của Spring (không thêm thư viện JWT riêng)
+* **Tài liệu API:** springdoc-openapi (Swagger UI), chỉ bật khi chạy profile `dev`
 * **Quản trị CSDL (tùy chọn):** pgAdmin 4
 * **Thiết kế sơ đồ:** dbdiagram.io (DBML) & draw.io
 
@@ -29,7 +31,7 @@ Cấu trúc 10 bảng dữ liệu, đầy đủ khóa chính, khóa ngoại, quy
 
 | Bảng (schema `core`) | Vai trò |
 |---|---|
-| `app_user` | Tài khoản chủ (một dòng, seed từ `.env`); giữ `telegram_chat_id`, `timezone` |
+| `app_user` | Tài khoản chủ (một dòng, seed từ `.env`, mật khẩu băm BCrypt); giữ `telegram_chat_id`, `timezone` |
 | `goal` | Mục tiêu (tầng cao nhất) |
 | `project` | Dự án, thuộc một goal (nullable) |
 | `task` | Công việc; subtask qua `parent_task_id`; có `progress`, `blocked_by_task_id`, `estimated_minutes`, `actual_minutes` |
@@ -42,8 +44,13 @@ Cấu trúc 10 bảng dữ liệu, đầy đủ khóa chính, khóa ngoại, quy
 Quy tắc xóa khóa ngoại: xóa `goal` thì `project.goal_id` về `NULL`; xóa `task` thì `blocked_by_task_id` và `calendar_event.task_id` của các dòng khác về `NULL`, còn `task_reschedule_history`, `reminder`, `task_tag` và subtask bị xóa theo (`CASCADE`).
 
 ## 📂 Cấu trúc thư mục
-* `backend/`: mã nguồn Spring Boot.
-  * `backend/src/main/resources/application.properties`: cấu hình datasource, Flyway.
+* `backend/`: mã nguồn Spring Boot (gói gốc `dh13c4.minhduc.backend`, chia gói theo tính năng).
+  * `auth/`: đăng nhập (`AuthController`, `TokenService`, `AdminSeeder`, `LoginRequest`, `LoginResponse`).
+  * `user/`: entity `AppUser` và `AppUserRepository`.
+  * `security/SecurityConfig.java`: mã hóa mật khẩu, khóa và bộ ký/kiểm JWT, quy tắc truy cập.
+  * `docs/OpenApiConfig.java`: thông tin tài liệu API và nút Authorize (bearer JWT) của Swagger UI.
+  * `backend/src/main/resources/application-dev.properties`: chỉ nạp ở profile `dev`, bật tài liệu API.
+  * `backend/src/main/resources/application.properties`: cấu hình datasource, Flyway, xác thực.
   * `backend/src/main/resources/db/migration/V1__init.sql`: **nguồn chuẩn** của cấu trúc CSDL (10 bảng, khóa ngoại, chỉ mục, `CHECK`).
 * `frontend/`: giao diện React (Vite, TypeScript, Tailwind, shadcn).
 * `db/init/01-init-schemas.sql`: Docker chạy một lần khi tạo volume mới, để tạo schema `core`, `ai` và extension `vector`.
@@ -60,7 +67,7 @@ Các lệnh dưới đây dùng PowerShell trên Windows. Cần cài sẵn Docke
    ```powershell
    Copy-Item .env.example .env
    ```
-   Mở `.env` và đặt `POSTGRES_PASSWORD` (thay giá trị mẫu). `POSTGRES_DB` và `POSTGRES_USER` có thể giữ nguyên. Hai biến tùy chọn `POSTGRES_HOST`, `POSTGRES_PORT` mặc định là `localhost` và `5433`.
+   Mở `.env` và đặt `POSTGRES_PASSWORD` (thay giá trị mẫu). `POSTGRES_DB` và `POSTGRES_USER` có thể giữ nguyên. Hai biến tùy chọn `POSTGRES_HOST`, `POSTGRES_PORT` mặc định là `localhost` và `5433`. Đặt thêm ba biến xác thực `APP_ADMIN_USERNAME`, `APP_ADMIN_PASSWORD`, `APP_JWT_SECRET` (xem mục [Xác thực](#xác-thực)); backend không khởi động nếu hai biến đầu để trống.
 2. **Dựng PostgreSQL** ở thư mục gốc dự án:
    ```powershell
    docker compose up -d
@@ -81,9 +88,51 @@ Các lệnh dưới đây dùng PowerShell trên Windows. Cần cài sẵn Docke
 
 Muốn xem CSDL bằng pgAdmin 4, tạo kết nối tới `localhost`, cổng `5433`, database `pis_db`, user và mật khẩu lấy từ `.env`.
 
+### Xác thực
+Hệ thống chỉ có một tài khoản chủ, không có đăng ký. Đăng nhập một lần để lấy JWT dài hạn, các API khác gửi kèm token đó.
+
+**Cấu hình trong `.env`:**
+
+| Biến | Ý nghĩa |
+|---|---|
+| `APP_ADMIN_USERNAME`, `APP_ADMIN_PASSWORD` | Tên đăng nhập và mật khẩu của tài khoản chủ. Không được để trống |
+| `APP_JWT_SECRET` | Khóa ký JWT, tối thiểu 32 byte |
+
+Sinh khóa bằng PowerShell (chạy được ở bản 5.1 và 7):
+```powershell
+$b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+```
+
+**Tài khoản chủ.** Mỗi lần khởi động, `AdminSeeder` đảm bảo bảng `app_user` có đúng một dòng khớp `.env`: chưa có thì tạo (mật khẩu được băm BCrypt, không lưu bản rõ), đã có mà `.env` đổi tên hoặc mật khẩu thì cập nhật. Muốn đổi mật khẩu: sửa `.env` rồi khởi động lại backend. Bảng có nhiều hơn một dòng thì backend dừng khởi động.
+
+**Đăng nhập:**
+```http
+POST /api/auth/login
+Content-Type: application/json
+
+{"username": "...", "password": "..."}
+```
+Đúng thì trả 200 kèm `{"accessToken": "...", "expiresAt": "..."}`. Sai tên, sai mật khẩu hoặc thiếu trường đều trả 401 với cùng một thông báo. Các API khác gửi header `Authorization: Bearer <accessToken>`; thiếu hoặc sai token thì trả 401. Thử bằng PowerShell:
+```powershell
+$r = Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/auth/login -ContentType 'application/json' -Body '{"username":"<ten>","password":"<mat_khau>"}'
+$r.accessToken
+```
+
+**Đặc điểm của token:** ký HS256, sống 30 ngày (đổi ở `app.auth.jwt-ttl-days` trong `application.properties`), không có refresh token. Không thu hồi được từng token; muốn vô hiệu hóa tất cả thì đổi `APP_JWT_SECRET` rồi khởi động lại.
+
+**Quy tắc truy cập:** chỉ `POST /api/auth/login` (và `/error`, để lỗi 400/404 không bị đổi thành 401) được mở; mọi đường dẫn khác cần token. Chạy với profile `dev` thì mở thêm `/v3/api-docs/**`, `/swagger-ui/**` và `/swagger-ui.html`; bản thật (không có profile `dev`) tắt hẳn tài liệu API. Chạy dev:
+```powershell
+$env:SPRING_PROFILES_ACTIVE = "dev"
+.\mvnw.cmd spring-boot:run
+```
+Mở http://localhost:8080/swagger-ui.html, gọi `POST /api/auth/login` ngay trên trang, chép `accessToken`, bấm **Authorize** và dán vào (không cần gõ chữ `Bearer`); từ đó thử được các API khác. Biểu tượng ổ khóa ở endpoint đăng nhập chỉ là hiển thị, endpoint này không đòi token.
+
+**Chưa làm (chủ ý):** giới hạn số lần đăng nhập sai (hệ thống chạy trong mạng riêng Tailscale), refresh token, phân quyền theo vai trò.
+
 ### Chạy kiểm thử
 Test `contextLoads` khởi động cả ứng dụng, nên dùng chính PostgreSQL ở trên (cùng `.env`), chưa có CSDL riêng cho test.
 * Docker Postgres phải chạy trước khi test (container `pis_postgres` ở trạng thái `healthy`).
+* `.env` phải có đủ ba biến xác thực (tên và mật khẩu không được trống). Test đăng nhập dùng chính tên và mật khẩu đó trên CSDL dev, nên lần chạy đầu cũng tạo tài khoản chủ trong CSDL.
 * Chạy lệnh trong thư mục `backend/` (nơi có `pom.xml`) để ứng dụng tìm thấy `../.env`.
 * Lệnh test:
   ```powershell
@@ -96,7 +145,7 @@ Test `contextLoads` khởi động cả ứng dụng, nên dùng chính PostgreS
 docker compose down -v
 docker compose up -d
 ```
-Lệnh `down -v` **xóa toàn bộ dữ liệu** trong volume `pis_pgdata`. Chỉ dùng khi không cần giữ dữ liệu.
+Lệnh `down -v` **xóa toàn bộ dữ liệu** trong volume `pis_pgdata`. Chỉ dùng khi không cần giữ dữ liệu. Sau khi dựng lại, bảng `app_user` trống; lần khởi động backend kế tiếp tự tạo lại tài khoản chủ từ `.env`.
 
 ### Quy tắc khi thay đổi CSDL
 * `V1__init.sql` đã được làm lại một lần (từ 13 bảng xuống 10 bảng) khi chưa có dữ liệu thật. Từ khi có dữ liệu cần giữ thì **không sửa V1 nữa**, vì Flyway lưu checksum và sẽ báo lỗi `Migration checksum mismatch`.
