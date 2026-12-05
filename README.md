@@ -47,6 +47,7 @@ Quy tắc xóa khóa ngoại: xóa `goal` thì `project.goal_id` về `NULL`; x�
 * `backend/`: mã nguồn Spring Boot (gói gốc `dh13c4.minhduc.backend`, chia gói theo tính năng).
   * `auth/`: đăng nhập (`AuthController`, `TokenService`, `AdminSeeder`, `LoginRequest`, `LoginResponse`).
   * `user/`: entity `AppUser` và `AppUserRepository`.
+  * `tag/`: CRUD Tag (`Tag`, `TagRepository`, `TagService`, `TagController`, `TagRequest`, `TagResponse`).
   * `security/SecurityConfig.java`: mã hóa mật khẩu, khóa và bộ ký/kiểm JWT, quy tắc truy cập.
   * `docs/OpenApiConfig.java`: thông tin tài liệu API và nút Authorize (bearer JWT) của Swagger UI.
   * `backend/src/main/resources/application-dev.properties`: chỉ nạp ở profile `dev`, bật tài liệu API.
@@ -128,6 +129,34 @@ $env:SPRING_PROFILES_ACTIVE = "dev"
 Mở http://localhost:8080/swagger-ui.html, gọi `POST /api/auth/login` ngay trên trang, chép `accessToken`, bấm **Authorize** và dán vào (không cần gõ chữ `Bearer`); từ đó thử được các API khác. Biểu tượng ổ khóa ở endpoint đăng nhập chỉ là hiển thị, endpoint này không đòi token.
 
 **Chưa làm (chủ ý):** giới hạn số lần đăng nhập sai (hệ thống chạy trong mạng riêng Tailscale), refresh token, phân quyền theo vai trò.
+
+### API Tag
+Tất cả endpoint cần token (xem mục Xác thực). Bảng `core.tag`: `name` tối đa 50 ký tự, duy nhất (phân biệt hoa thường); `color` dạng `#RRGGBB` hoặc để trống.
+
+| Method | Đường dẫn | Kết quả |
+|---|---|---|
+| `GET` | `/api/tags` | 200, danh sách xếp theo tên |
+| `GET` | `/api/tags/{id}` | 200, hoặc 404 nếu không có |
+| `POST` | `/api/tags` | 201 kèm tag vừa tạo; 400 nếu dữ liệu sai; 409 nếu tên đã tồn tại |
+| `PUT` | `/api/tags/{id}` | 200; thay toàn bộ (`color` bỏ trống là xóa màu); 400, 404, 409 như trên |
+| `DELETE` | `/api/tags/{id}` | 204, hoặc 404. DB tự gỡ tag khỏi mọi Task (`ON DELETE CASCADE` ở `task_tag`) |
+
+Thử bằng curl trong PowerShell (dùng `curl.exe`; đẩy JSON qua stdin để tránh lỗi dấu nháy, và dùng tên không dấu vì PowerShell 5.1 có thể làm hỏng ký tự có dấu):
+```powershell
+$login = '{"username":"<ten>","password":"<mat_khau>"}' | curl.exe -s -X POST http://localhost:8080/api/auth/login -H "Content-Type: application/json" --data-binary "@-"
+$auth = "Authorization: Bearer $(($login | ConvertFrom-Json).accessToken)"
+
+# Tao
+$tag = '{"name":"Work","color":"#3366FF"}' | curl.exe -s -X POST http://localhost:8080/api/tags -H $auth -H "Content-Type: application/json" --data-binary "@-"
+$id = ($tag | ConvertFrom-Json).id
+# Doc
+curl.exe -s http://localhost:8080/api/tags -H $auth
+curl.exe -s http://localhost:8080/api/tags/$id -H $auth
+# Sua
+'{"name":"Study","color":null}' | curl.exe -s -i -X PUT http://localhost:8080/api/tags/$id -H $auth -H "Content-Type: application/json" --data-binary "@-"
+# Xoa
+curl.exe -s -i -X DELETE http://localhost:8080/api/tags/$id -H $auth
+```
 
 ### Chạy kiểm thử
 Test `contextLoads` khởi động cả ứng dụng, nên dùng chính PostgreSQL ở trên (cùng `.env`), chưa có CSDL riêng cho test.
