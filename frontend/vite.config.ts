@@ -11,4 +11,11 @@ export default defineConfig({
       "@": resolve(import.meta.dirname, "./src"),
     },
   },
+  server: {
+    // Khi chay dev, trinh duyet goi /api tren cung dia chi voi trang web;
+    // Vite chuyen tiep sang backend Spring Boot nen khong can cau hinh CORS.
+    proxy: {
+      "/api": "http://localhost:8080",
+    },
+  },
 })

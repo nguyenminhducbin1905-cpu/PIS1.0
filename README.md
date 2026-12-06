@@ -8,6 +8,7 @@ Hệ thống quản lý mục tiêu, dự án, công việc và lịch trình c�
 * **Quản lý phiên bản CSDL:** Flyway (migration tự chạy khi ứng dụng khởi động)
 * **Xác thực:** Spring Security + JWT ký HS256, dùng module OAuth2 Resource Server của Spring (không thêm thư viện JWT riêng)
 * **Tài liệu API:** springdoc-openapi (Swagger UI), chỉ bật khi chạy profile `dev`
+* **Frontend:** React 19, TypeScript, Vite 8, Tailwind 4, shadcn/ui; React Router 8 và TanStack Query 5 (đã cài, sẽ nối vào giao diện ở bước sau); kiểu dữ liệu API sinh bằng `openapi-typescript`
 * **Quản trị CSDL (tùy chọn):** pgAdmin 4
 * **Thiết kế sơ đồ:** dbdiagram.io (DBML) & draw.io
 
@@ -54,6 +55,8 @@ Quy tắc xóa khóa ngoại: xóa `goal` thì `project.goal_id` về `NULL`; x�
   * `backend/src/main/resources/application.properties`: cấu hình datasource, Flyway, xác thực.
   * `backend/src/main/resources/db/migration/V1__init.sql`: **nguồn chuẩn** của cấu trúc CSDL (10 bảng, khóa ngoại, chỉ mục, `CHECK`).
 * `frontend/`: giao diện React (Vite, TypeScript, Tailwind, shadcn).
+  * `vite.config.ts`: cấu hình Vite, gồm proxy `/api` sang backend khi chạy dev.
+  * `src/lib/api/schema.d.ts`: kiểu dữ liệu API **do máy sinh** (`npm run gen:api`), không sửa tay.
 * `db/init/01-init-schemas.sql`: Docker chạy một lần khi tạo volume mới, để tạo schema `core`, `ai` và extension `vector`.
 * `docker-compose.yaml`: dựng PostgreSQL (container `pis_postgres`, cổng máy chủ `5433`).
 * `.env.example`: mẫu biến môi trường; sao chép thành `.env` (file `.env` không được commit).
@@ -157,6 +160,18 @@ curl.exe -s http://localhost:8080/api/tags/$id -H $auth
 # Xoa
 curl.exe -s -i -X DELETE http://localhost:8080/api/tags/$id -H $auth
 ```
+
+### Chạy frontend
+Cần Node **22.22.0 trở lên** (yêu cầu của React Router 8). Các lệnh chạy trong thư mục `frontend/`.
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+* **Proxy:** khi chạy dev, trình duyệt gọi `/api/...` trên cùng địa chỉ với trang web, Vite chuyển tiếp sang backend `http://localhost:8080` (cấu hình ở `vite.config.ts`), nên không cần CORS. Backend phải đang chạy. Kiểm tra (thay cổng bằng cổng Vite in ra, thường `5173`; nếu bận thì Vite tự đổi sang cổng kế tiếp): `curl.exe -i http://localhost:5173/api/tags` phải trả **401** (từ Spring Security, vì chưa có token).
+* **Sinh kiểu dữ liệu từ API:** chạy backend ở profile `dev` (xem mục Xác thực) rồi chạy `npm run gen:api`. Lệnh đọc `http://localhost:8080/v3/api-docs` và ghi `src/lib/api/schema.d.ts`. File này được commit và bị Prettier/ESLint bỏ qua; chạy lại mỗi khi API backend thay đổi.
+* **Gói `openapi-typescript`** khai báo cần TypeScript 5 trong khi dự án dùng TypeScript 6, nên `package.json` có khối `overrides` để npm không báo xung đột. Giữ khối này khi cài lại gói.
+* **Kiểm tra mã:** `npm run build` (kiểm kiểu rồi đóng gói) và `npm run lint`.
 
 ### Chạy kiểm thử
 Test `contextLoads` khởi động cả ứng dụng, nên dùng chính PostgreSQL ở trên (cùng `.env`), chưa có CSDL riêng cho test.

@@ -1,5 +1,7 @@
 node_modules/
 coverage/
+# File do openapi-typescript sinh ra (npm run gen:api), khong dinh dang tay
+src/lib/api/schema.d.ts
 .pnpm-store/
 pnpm-lock.yaml
 package-lock.json
