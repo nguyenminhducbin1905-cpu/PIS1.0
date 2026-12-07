@@ -57,6 +57,9 @@ Quy tắc xóa khóa ngoại: xóa `goal` thì `project.goal_id` về `NULL`; x�
 * `frontend/`: giao diện React (Vite, TypeScript, Tailwind, shadcn).
   * `vite.config.ts`: cấu hình Vite, gồm proxy `/api` sang backend khi chạy dev.
   * `src/lib/api/schema.d.ts`: kiểu dữ liệu API **do máy sinh** (`npm run gen:api`), không sửa tay.
+  * `src/lib/api/client.ts`, `errors.ts`: lớp gọi API (gắn token, xử lý 401) và dịch lỗi sang thông báo.
+  * `src/lib/auth/token-store.ts`: giữ JWT trong `localStorage` (khóa `pis.accessToken`).
+  * `src/features/auth/`, `src/features/tag/`: trang đăng nhập và trang Tag, chia thư mục theo tính năng giống backend; `src/components/layout/app-layout.tsx` là khung chung có nút Đăng xuất.
 * `db/init/01-init-schemas.sql`: Docker chạy một lần khi tạo volume mới, để tạo schema `core`, `ai` và extension `vector`.
 * `docker-compose.yaml`: dựng PostgreSQL (container `pis_postgres`, cổng máy chủ `5433`).
 * `.env.example`: mẫu biến môi trường; sao chép thành `.env` (file `.env` không được commit).
@@ -172,6 +175,8 @@ npm run dev
 * **Sinh kiểu dữ liệu từ API:** chạy backend ở profile `dev` (xem mục Xác thực) rồi chạy `npm run gen:api`. Lệnh đọc `http://localhost:8080/v3/api-docs` và ghi `src/lib/api/schema.d.ts`. File này được commit và bị Prettier/ESLint bỏ qua; chạy lại mỗi khi API backend thay đổi.
 * **Gói `openapi-typescript`** khai báo cần TypeScript 5 trong khi dự án dùng TypeScript 6, nên `package.json` có khối `overrides` để npm không báo xung đột. Giữ khối này khi cài lại gói.
 * **Kiểm tra mã:** `npm run build` (kiểm kiểu rồi đóng gói) và `npm run lint`.
+* **Giao diện:** `/login` (đăng nhập bằng tài khoản trong `.env` của backend) và `/tags` (thêm, sửa, xóa Tag); đường dẫn khác chuyển về `/tags`. JWT lưu trong `localStorage`, không dùng refresh cookie. Mọi yêu cầu `/api` tự kèm `Authorization: Bearer ...`; gặp 401 thì xóa token và quay về `/login`.
+* **Quy ước hợp đồng API:** trường trả về luôn có thì đánh dấu `@Schema(requiredMode = REQUIRED)` ở backend (xem `TagResponse`, `LoginResponse`), nếu không kiểu sinh ra sẽ có dấu `?` và frontend phải kiểm tra thừa. Trường tùy chọn (như `color`) để trống thì không xuất hiện trong JSON.
 
 ### Chạy kiểm thử
 Test `contextLoads` khởi động cả ứng dụng, nên dùng chính PostgreSQL ở trên (cùng `.env`), chưa có CSDL riêng cho test.

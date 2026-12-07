@@ -62,8 +62,8 @@ export interface components {
         };
         TagResponse: {
             /** Format: int64 */
-            id?: number;
-            name?: string;
+            id: number;
+            name: string;
             color?: string;
         };
         LoginRequest: {
@@ -71,9 +71,9 @@ export interface components {
             password?: string;
         };
         LoginResponse: {
-            accessToken?: string;
+            accessToken: string;
             /** Format: date-time */
-            expiresAt?: string;
+            expiresAt: string;
         };
     };
     responses: never;
