@@ -33,16 +33,16 @@ Cấu trúc 10 bảng dữ liệu, đầy đủ khóa chính, khóa ngoại, quy
 | Bảng (schema `core`) | Vai trò |
 |---|---|
 | `app_user` | Tài khoản chủ (một dòng, seed từ `.env`, mật khẩu băm BCrypt); giữ `telegram_chat_id`, `timezone` |
-| `goal` | Mục tiêu (tầng cao nhất) |
-| `project` | Dự án, thuộc một goal (nullable) |
-| `task` | Công việc; subtask qua `parent_task_id`; có `progress`, `blocked_by_task_id`, `estimated_minutes`, `actual_minutes` |
+| `goal` | Mục tiêu (tầng cao nhất); có `completed_at`; tiến độ tính bằng Java, không lưu cột |
+| `project` | Dự án, thuộc một goal (nullable); có `completed_at`; `ARCHIVED` = cất đi |
+| `task` | Công việc; subtask qua `parent_task_id`; có `progress`, `blocked_by_task_id`, `estimated_minutes`, `actual_minutes`, `completed_at`, `cancelled_at`; `project_id` rỗng = Inbox |
 | `tag`, `task_tag` | Nhãn và quan hệ nhiều-nhiều với task |
 | `task_reschedule_history` | Lịch sử mỗi lần đổi hạn (hạn cũ, hạn mới, lý do, nguồn USER hoặc AI) |
 | `calendar_event` | Sự kiện lịch; `task_id` (nullable) để gán task vào khung giờ |
 | `reminder` | Nhắc việc (cho task hoặc sự kiện, đúng một trong hai) |
 | `notification_log` | Nhật ký thông báo đã gửi |
 
-Quy tắc xóa khóa ngoại: xóa `goal` thì `project.goal_id` về `NULL`; xóa `task` thì `blocked_by_task_id` và `calendar_event.task_id` của các dòng khác về `NULL`, còn `task_reschedule_history`, `reminder`, `task_tag` và subtask bị xóa theo (`CASCADE`).
+Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`): xóa `goal` thì `project.goal_id` về `NULL`; xóa `project` thì `task.project_id` về `NULL` (task về Inbox) và `calendar_event.project_id` về `NULL`; xóa `task` thì `blocked_by_task_id` và `calendar_event.task_id` của các dòng khác về `NULL`, còn `task_reschedule_history`, `reminder`, `task_tag` và subtask bị xóa theo (`CASCADE`); xóa `tag` thì gỡ khỏi mọi task; xóa `calendar_event` thì xóa nhắc việc của nó; xóa `reminder` thì `notification_log.reminder_id` về `NULL` (nhật ký vẫn giữ). **Luật nghiệp vụ** (trạng thái, tiến độ, dời hạn, đóng và mở lại Project, Goal) nằm ở cùng file SRS, mục R1 đến R12.
 
 ## 📂 Cấu trúc thư mục
 * `backend/`: mã nguồn Spring Boot (gói gốc `dh13c4.minhduc.backend`, chia gói theo tính năng).
@@ -53,7 +53,7 @@ Quy tắc xóa khóa ngoại: xóa `goal` thì `project.goal_id` về `NULL`; x�
   * `docs/OpenApiConfig.java`: thông tin tài liệu API và nút Authorize (bearer JWT) của Swagger UI.
   * `backend/src/main/resources/application-dev.properties`: chỉ nạp ở profile `dev`, bật tài liệu API.
   * `backend/src/main/resources/application.properties`: cấu hình datasource, Flyway, xác thực.
-  * `backend/src/main/resources/db/migration/V1__init.sql`: **nguồn chuẩn** của cấu trúc CSDL (10 bảng, khóa ngoại, chỉ mục, `CHECK`).
+  * `backend/src/main/resources/db/migration/`: **nguồn chuẩn** của cấu trúc CSDL. `V1__init.sql` (10 bảng, khóa ngoại, chỉ mục, `CHECK`), `V2__task_state_guards.sql` (`task.cancelled_at` và `CHECK` nối trạng thái với mốc thời gian), `V3__goal_project_completed_at.sql` (`completed_at` của Goal và Project), `V4__reschedule_history_changed.sql` (không ghi dòng dời hạn không đổi gì).
 * `frontend/`: giao diện React (Vite, TypeScript, Tailwind, shadcn).
   * `vite.config.ts`: cấu hình Vite, gồm proxy `/api` sang backend khi chạy dev.
   * `src/lib/api/schema.d.ts`: kiểu dữ liệu API **do máy sinh** (`npm run gen:api`), không sửa tay.
@@ -64,8 +64,9 @@ Quy tắc xóa khóa ngoại: xóa `goal` thì `project.goal_id` về `NULL`; x�
 * `docker-compose.yaml`: dựng PostgreSQL (container `pis_postgres`, cổng máy chủ `5433`).
 * `.env.example`: mẫu biến môi trường; sao chép thành `.env` (file `.env` không được commit).
 * `DocumentTestDatabase/`: tài liệu thiết kế.
-  * `PIS_Logical_ERD.dbml`: mã nguồn sơ đồ DBML dùng trên dbdiagram.io (khớp `V1__init.sql`).
-  * `Init.sql`: bản SQL xuất ban đầu từ dbdiagram.io (thiết kế cũ, 13 bảng, tên bảng viết hoa, chưa tách schema). Chỉ để tham khảo, **không chạy tay**.
+  * `PIS_Logical_ERD.dbml`: mã nguồn sơ đồ DBML dùng trên dbdiagram.io (khớp các migration V1 đến V4).
+  * `SRS_A3-A5_cap_nhat.md`: bản chữ cập nhật SRS (A2 đến A5): quy tắc xóa đủ 12 khóa ngoại, Inbox, luật trạng thái, tiến độ, dời hạn (R1 đến R12) để dán vào `PIS.docx` và file xlsx.
+  * `Init.sql`: bản SQL xuất ban đầu từ dbdiagram.io (thiết kế cũ, 13 bảng, tên bảng viết hoa, chưa tách schema). Đã ghi chú lỗi thời ở đầu file; chỉ để tham khảo, **không chạy tay**.
 
 ## 🚀 Hướng dẫn dựng Database và chạy backend
 Các lệnh dưới đây dùng PowerShell trên Windows. Cần cài sẵn Docker Desktop và JDK 21.
@@ -81,7 +82,7 @@ Các lệnh dưới đây dùng PowerShell trên Windows. Cần cài sẵn Docke
    docker ps
    ```
    Đợi container `pis_postgres` hiện `(healthy)`. Lần đầu tiên, Docker tự tạo database `pis_db`, schema `core`, `ai` và extension `vector`.
-3. **Chạy backend** (Flyway tự chạy `V1__init.sql` khi khởi động):
+3. **Chạy backend** (Flyway tự chạy các migration `V1` đến `V4` khi khởi động; nếu CSDL đã có dữ liệu thì xem mục [Áp dụng migration có CHECK mới](#áp-dụng-migration-có-check-mới) trước):
    ```powershell
    cd backend
    .\mvnw.cmd spring-boot:run
@@ -196,6 +197,17 @@ docker compose down -v
 docker compose up -d
 ```
 Lệnh `down -v` **xóa toàn bộ dữ liệu** trong volume `pis_pgdata`. Chỉ dùng khi không cần giữ dữ liệu. Sau khi dựng lại, bảng `app_user` trống; lần khởi động backend kế tiếp tự tạo lại tài khoản chủ từ `.env`.
+
+### Áp dụng migration có CHECK mới
+V2, V3 và V4 thêm ràng buộc `CHECK`. `ADD CONSTRAINT` sẽ báo lỗi (và backend không khởi động) nếu dữ liệu cũ vi phạm. Migration **không điền tạm** mốc thời gian cho dòng cũ, vì điền theo đoán là bịa ra dữ liệu hành vi. Trước lần chạy backend đầu tiên có các file này, kiểm tra bốn con số:
+```powershell
+docker exec -it pis_postgres psql -U pis_user -d pis_db -c "select (select count(*) from core.task) as task, (select count(*) from core.goal where status = 'COMPLETED') as goal_completed, (select count(*) from core.project where status = 'COMPLETED') as project_completed, (select count(*) from core.task_reschedule_history) as reschedule;"
+```
+Cả bốn phải bằng 0. Nếu khác 0, xem từng dòng và sửa hoặc xóa thủ công trước. Sau khi backend chạy, xác nhận:
+```powershell
+docker exec -it pis_postgres psql -U pis_user -d pis_db -c "select version, description, success from core.flyway_schema_history order by installed_rank;"
+```
+Phải thấy bốn dòng (1 đến 4), cột `success` đều là `t`.
 
 ### Quy tắc khi thay đổi CSDL
 * `V1__init.sql` đã được làm lại một lần (từ 13 bảng xuống 10 bảng) khi chưa có dữ liệu thật. Từ khi có dữ liệu cần giữ thì **không sửa V1 nữa**, vì Flyway lưu checksum và sẽ báo lỗi `Migration checksum mismatch`.
