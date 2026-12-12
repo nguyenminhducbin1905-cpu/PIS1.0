@@ -1,0 +1,17 @@
+import { formatDateRange, formatInstantDate } from "@/lib/format"
+
+type WorkDates = {
+  startDate?: string
+  dueDate?: string
+  completedAt?: string
+}
+
+/** Dong phu cua Goal va Project: khoang ngay va ngay hoan thanh (neu co); chuoi rong thi khong hien. */
+export function workMeta({ startDate, dueDate, completedAt }: WorkDates) {
+  return [
+    formatDateRange(startDate, dueDate),
+    completedAt ? `Hoàn thành ngày ${formatInstantDate(completedAt)}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ")
+}

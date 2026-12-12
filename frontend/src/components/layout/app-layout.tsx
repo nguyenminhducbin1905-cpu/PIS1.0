@@ -1,10 +1,17 @@
-import { Outlet } from "react-router"
+import { NavLink, Outlet } from "react-router"
 import { useQueryClient } from "@tanstack/react-query"
 
 import { Button } from "@/components/ui/button"
 import { clearToken } from "@/lib/auth/token-store"
+import { cn } from "@/lib/utils"
 
-/** Khung chung cho cac trang can dang nhap: header co nut Dang xuat. */
+const NAV_LINKS = [
+  { to: "/goals", label: "Goal" },
+  { to: "/projects", label: "Project" },
+  { to: "/tags", label: "Tag" },
+]
+
+/** Khung chung cho cac trang can dang nhap: dieu huong va nut Dang xuat. */
 export function AppLayout() {
   const queryClient = useQueryClient()
 
@@ -16,8 +23,28 @@ export function AppLayout() {
   return (
     <div className="min-h-svh">
       <header className="border-b">
-        <div className="mx-auto flex h-12 max-w-3xl items-center justify-between px-4">
-          <span className="font-medium">PIS</span>
+        <div className="mx-auto flex min-h-12 max-w-3xl flex-wrap items-center justify-between gap-2 px-4 py-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-medium">PIS</span>
+            <nav className="flex items-center gap-1">
+              {NAV_LINKS.map((link) => (
+                <NavLink
+                  key={link.to}
+                  to={link.to}
+                  className={({ isActive }) =>
+                    cn(
+                      "rounded-lg px-2.5 py-1 text-sm transition-colors",
+                      isActive
+                        ? "bg-muted font-medium"
+                        : "text-muted-foreground hover:text-foreground"
+                    )
+                  }
+                >
+                  {link.label}
+                </NavLink>
+              ))}
+            </nav>
+          </div>
           <Button variant="ghost" size="sm" onClick={handleLogout}>
             Đăng xuất
           </Button>

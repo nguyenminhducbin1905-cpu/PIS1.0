@@ -3,6 +3,8 @@ import { Navigate, Route, Routes } from "react-router"
 import { AppLayout } from "@/components/layout/app-layout"
 import { LoginPage } from "@/features/auth/login-page"
 import { RequireAuth } from "@/features/auth/require-auth"
+import { GoalPage } from "@/features/goal/goal-page"
+import { ProjectPage } from "@/features/project/project-page"
 import { TagPage } from "@/features/tag/tag-page"
 
 export function App() {
@@ -11,10 +13,12 @@ export function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
+          <Route path="/goals" element={<GoalPage />} />
+          <Route path="/projects" element={<ProjectPage />} />
           <Route path="/tags" element={<TagPage />} />
         </Route>
       </Route>
-      <Route path="*" element={<Navigate to="/tags" replace />} />
+      <Route path="*" element={<Navigate to="/goals" replace />} />
     </Routes>
   )
 }
