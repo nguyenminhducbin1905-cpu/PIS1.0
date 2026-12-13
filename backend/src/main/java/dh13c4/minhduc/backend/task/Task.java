@@ -1,18 +1,26 @@
 package dh13c4.minhduc.backend.task;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Convert;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
@@ -62,6 +70,13 @@ public class Task {
     private Instant completedAt;
 
     private Instant cancelledAt;
+
+    /** Tag gan vao task (bang task_tag); nap theo SUBSELECT de danh sach khong bi N+1. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "task_tag", joinColumns = @JoinColumn(name = "task_id"))
+    @Column(name = "tag_id")
+    @Fetch(FetchMode.SUBSELECT)
+    private Set<Long> tagIds = new LinkedHashSet<>();
 
     @CreationTimestamp
     private Instant createdAt;
