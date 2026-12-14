@@ -1,6 +1,7 @@
 package dh13c4.minhduc.backend.task;
 
 import static dh13c4.minhduc.backend.support.TestAuth.authorizationHeader;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -13,6 +14,7 @@ import dh13c4.minhduc.backend.support.TaskTestData;
 import dh13c4.minhduc.backend.tag.Tag;
 import dh13c4.minhduc.backend.tag.TagRepository;
 import dh13c4.minhduc.backend.work.WorkStatus;
+import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,6 +54,12 @@ class TaskControllerTest {
 
     @Autowired
     private TagRepository tags;
+
+    @Autowired
+    private TaskRescheduleHistoryRepository rescheduleHistory;
+
+    @Autowired
+    private EntityManager entityManager;
 
     @Value("${app.auth.admin-username}")
     private String adminUsername;
@@ -452,6 +460,192 @@ class TaskControllerTest {
         doPut(BASE + "/" + openTask, updateJson(projectId, parent, TITLE)).andExpect(status().isConflict());
     }
 
+    // ---- Huy (R3, R6) ----
+
+    @Test
+    void cancelingALeafKeepsItsProgress() throws Exception {
+        long id = createTask(null, null, TITLE, null);
+        setProgress(id, 30).andExpect(status().isOk());
+
+        doPost(BASE + "/" + id + "/cancel", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.progress").value(30))
+                .andExpect(jsonPath("$.cancelledAt").exists())
+                .andExpect(jsonPath("$.completedAt").doesNotExist());
+        // Da huy roi khong huy lai duoc.
+        doPost(BASE + "/" + id + "/cancel", null).andExpect(status().isConflict());
+    }
+
+    @Test
+    void aDoneTaskCannotBeCancelledUntilItIsReopened() throws Exception {
+        long id = createTask(null, null, TITLE, null);
+        setStatus(id, "DONE").andExpect(status().isOk());
+
+        doPost(BASE + "/" + id + "/cancel", null).andExpect(status().isConflict());
+
+        doPost(BASE + "/" + id + "/reopen", null).andExpect(status().isOk());
+        doPost(BASE + "/" + id + "/cancel", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
+    @Test
+    void cancelingAParentCancelsOnlyItsOpenSubtasksWithOneSharedTimestamp() throws Exception {
+        long projectId = saveProject(WorkStatus.ACTIVE);
+        long parent = createTask(projectId, null, TITLE, null);
+        long done = createTask(null, parent, TITLE + "-xong", null);
+        long todo = createTask(null, parent, TITLE + "-chua", null);
+        long working = createTask(null, parent, TITLE + "-dang", null);
+        setProgress(done, 100).andExpect(status().isOk());
+        setProgress(working, 20).andExpect(status().isOk());
+
+        String body = doPost(BASE + "/" + parent + "/cancel", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.cancelledAt").exists())
+                .andReturn().getResponse().getContentAsString();
+        String cancelledAt = JsonPath.read(body, "$.cancelledAt");
+
+        // Cac con dang mo bi huy cung mot moc, giu progress.
+        doGet(BASE + "/" + todo)
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.cancelledAt").value(cancelledAt));
+        doGet(BASE + "/" + working)
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.progress").value(20))
+                .andExpect(jsonPath("$.cancelledAt").value(cancelledAt));
+        // Con DONE giu nguyen.
+        doGet(BASE + "/" + done)
+                .andExpect(jsonPath("$.status").value("DONE"))
+                .andExpect(jsonPath("$.completedAt").exists())
+                .andExpect(jsonPath("$.cancelledAt").doesNotExist());
+    }
+
+    @Test
+    void cancelingASubtaskRecomputesTheParent() throws Exception {
+        long parent = createTask(null, null, TITLE, null);
+        long done = createTask(null, parent, TITLE + "-xong", null);
+        long todo = createTask(null, parent, TITLE + "-chua", null);
+        setProgress(done, 100).andExpect(status().isOk());
+        doGet(BASE + "/" + parent).andExpect(jsonPath("$.status").value("IN_PROGRESS"));
+
+        // Huy con chua lam: cha chi con con DONE nen thanh DONE.
+        doPost(BASE + "/" + todo + "/cancel", null).andExpect(status().isOk());
+
+        doGet(BASE + "/" + parent)
+                .andExpect(jsonPath("$.status").value("DONE"))
+                .andExpect(jsonPath("$.progress").value(100));
+    }
+
+    @Test
+    void cancelingTheLastSubtaskTurnsTheParentBackIntoALeaf() throws Exception {
+        long parent = createTask(null, null, TITLE, null);
+        long only = createTask(null, parent, TITLE + "-1", null);
+
+        doPost(BASE + "/" + only + "/cancel", null).andExpect(status().isOk());
+
+        // Khong con con du dieu kien: cha thanh la (R5), giu trang thai da luu va dat tay duoc.
+        doGet(BASE + "/" + parent)
+                .andExpect(jsonPath("$.hasEligibleSubtasks").value(false))
+                .andExpect(jsonPath("$.status").value("TODO"));
+        setProgress(parent, 50).andExpect(status().isOk()).andExpect(jsonPath("$.progress").value(50));
+    }
+
+    @Test
+    void cancelingIsAllowedInsideAClosedProject() throws Exception {
+        long projectId = saveProject(WorkStatus.ACTIVE);
+        long id = createTask(projectId, null, TITLE, null);
+        archiveProject(projectId);
+
+        // Huy la dong viec, khong phai mo them viec vao khoi da dong.
+        doPost(BASE + "/" + id + "/cancel", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
+    // ---- Doi han (R10) ----
+
+    @Test
+    void creatingWritesNoHistoryButEveryLaterChangeWritesOneRow() throws Exception {
+        long id = createTaskDueAt("2026-12-31T10:00:00Z");
+        doGet(BASE + "/" + id + "/reschedules").andExpect(jsonPath("$.length()").value(0));
+
+        doPut(BASE + "/" + id + "/due-at", "{\"dueAt\":\"2027-01-05T10:00:00Z\",\"reason\":\"ban hop\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dueAt").value("2027-01-05T10:00:00Z"));
+        doPut(BASE + "/" + id + "/due-at", "{\"dueAt\":\"2027-01-10T10:00:00Z\"}")
+                .andExpect(status().isOk());
+
+        // Moi nhat truoc: hai lan doi thi co hai dong.
+        doGet(BASE + "/" + id + "/reschedules")
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].oldDueAt").value("2027-01-05T10:00:00Z"))
+                .andExpect(jsonPath("$[0].newDueAt").value("2027-01-10T10:00:00Z"))
+                .andExpect(jsonPath("$[0].reason").doesNotExist())
+                .andExpect(jsonPath("$[0].source").value("USER"))
+                .andExpect(jsonPath("$[1].oldDueAt").value("2026-12-31T10:00:00Z"))
+                .andExpect(jsonPath("$[1].newDueAt").value("2027-01-05T10:00:00Z"))
+                .andExpect(jsonPath("$[1].reason").value("ban hop"));
+    }
+
+    @Test
+    void settingTheFirstDueDateAndClearingItAreBothRecorded() throws Exception {
+        long id = createTask(null, null, TITLE, null);
+
+        doPut(BASE + "/" + id + "/due-at", "{\"dueAt\":\"2027-01-05T10:00:00Z\"}")
+                .andExpect(status().isOk());
+        doPut(BASE + "/" + id + "/due-at", "{\"dueAt\":null}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dueAt").doesNotExist());
+
+        doGet(BASE + "/" + id + "/reschedules")
+                .andExpect(jsonPath("$.length()").value(2))
+                // Bo han: co moc cu, khong co moc moi.
+                .andExpect(jsonPath("$[0].oldDueAt").value("2027-01-05T10:00:00Z"))
+                .andExpect(jsonPath("$[0].newDueAt").doesNotExist())
+                // Dat han lan dau: khong co moc cu.
+                .andExpect(jsonPath("$[1].oldDueAt").doesNotExist())
+                .andExpect(jsonPath("$[1].newDueAt").value("2027-01-05T10:00:00Z"));
+    }
+
+    @Test
+    void theSameDueDateWritesNoHistory() throws Exception {
+        long id = createTaskDueAt("2026-12-31T10:00:00Z");
+
+        doPut(BASE + "/" + id + "/due-at", "{\"dueAt\":\"2026-12-31T10:00:00Z\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dueAt").value("2026-12-31T10:00:00Z"));
+
+        doGet(BASE + "/" + id + "/reschedules").andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void rescheduleReasonIsLimitedTo255Characters() throws Exception {
+        long id = createTask(null, null, TITLE, null);
+
+        doPut(BASE + "/" + id + "/due-at", "{\"dueAt\":\"2027-01-05T10:00:00Z\",\"reason\":\""
+                        + "a".repeat(256) + "\"}")
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void deletingATaskRemovesItsRescheduleHistory() throws Exception {
+        long id = createTaskDueAt("2026-12-31T10:00:00Z");
+        doPut(BASE + "/" + id + "/due-at", "{\"dueAt\":\"2027-01-05T10:00:00Z\"}").andExpect(status().isOk());
+        assertThat(rescheduleHistory.countByTaskId(id)).isEqualTo(1);
+
+        doDelete(BASE + "/" + id).andExpect(status().isNoContent());
+
+        // DB xoa theo task (ON DELETE CASCADE); lam moi bo nho dem de doc lai tu DB.
+        entityManager.flush();
+        entityManager.clear();
+        assertThat(rescheduleHistory.countByTaskId(id)).isZero();
+    }
+
+    @Test
+    void cancelAndRescheduleOnAnUnknownTaskAreNotFound() throws Exception {
+        doPost(BASE + "/" + UNKNOWN_ID + "/cancel", null).andExpect(status().isNotFound());
+        doPut(BASE + "/" + UNKNOWN_ID + "/due-at", "{\"dueAt\":null}").andExpect(status().isNotFound());
+        doGet(BASE + "/" + UNKNOWN_ID + "/reschedules").andExpect(status().isNotFound());
+    }
+
     // ---- Bao mat ----
 
     @Test
@@ -499,6 +693,14 @@ class TaskControllerTest {
 
     private long createTask(Long projectId, Long parentId, String title, String priority) throws Exception {
         String body = doPost(BASE, createJson(projectId, parentId, title, priority))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return idOf(body);
+    }
+
+    /** Tao task co han ngay luc tao (khong ghi lich su doi han). */
+    private long createTaskDueAt(String dueAt) throws Exception {
+        String body = doPost(BASE, "{\"title\":\"" + TITLE + "\",\"dueAt\":\"" + dueAt + "\"}")
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return idOf(body);

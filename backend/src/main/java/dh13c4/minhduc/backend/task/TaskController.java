@@ -70,4 +70,22 @@ public class TaskController {
     public TaskResponse reopen(@PathVariable Long id) {
         return taskService.reopen(id);
     }
+
+    /** Huy task dang mo; task cha huy luon cac con dang mo (R6). */
+    @PostMapping("/{id}/cancel")
+    public TaskResponse cancel(@PathVariable Long id) {
+        return taskService.cancel(id);
+    }
+
+    /** Doi han: duong duy nhat doi due_at sau luc tao, ghi lich su (R10). dueAt rong la bo han. */
+    @PutMapping("/{id}/due-at")
+    public TaskResponse reschedule(@PathVariable Long id, @Valid @RequestBody TaskRescheduleRequest request) {
+        return taskService.reschedule(id, request.dueAt(), request.reason());
+    }
+
+    /** Lich su doi han cua task, moi nhat truoc. */
+    @GetMapping("/{id}/reschedules")
+    public List<RescheduleResponse> reschedules(@PathVariable Long id) {
+        return taskService.listReschedules(id);
+    }
 }

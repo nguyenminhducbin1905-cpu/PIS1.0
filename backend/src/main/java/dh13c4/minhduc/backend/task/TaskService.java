@@ -9,6 +9,7 @@ import dh13c4.minhduc.backend.work.WorkStatus;
 import dh13c4.minhduc.backend.work.WorkTransitionException;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -35,14 +36,21 @@ public class TaskService {
             Sort.Order.asc("priority"), Sort.Order.asc("dueAt").nullsLast(), Sort.Order.asc("id"));
 
     private final TaskRepository tasks;
+    private final TaskRescheduleHistoryRepository rescheduleHistory;
     private final ProjectRepository projects;
     private final GoalRepository goals;
     private final TagRepository tags;
     private final Clock clock;
 
     public TaskService(
-            TaskRepository tasks, ProjectRepository projects, GoalRepository goals, TagRepository tags, Clock clock) {
+            TaskRepository tasks,
+            TaskRescheduleHistoryRepository rescheduleHistory,
+            ProjectRepository projects,
+            GoalRepository goals,
+            TagRepository tags,
+            Clock clock) {
         this.tasks = tasks;
+        this.rescheduleHistory = rescheduleHistory;
         this.projects = projects;
         this.goals = goals;
         this.tags = tags;
@@ -218,6 +226,68 @@ public class TaskService {
         assign(task, derived);
         tasks.saveAndFlush(task);
         return toResponse(task);
+    }
+
+    // ---- Huy va doi han (B2) ----
+
+    /**
+     * Huy mot task dang mo (R3, R6). Task cha: huy luon cac con dang mo voi cung mot moc cancelled_at; con DONE
+     * giu nguyen va van duoc tinh. Task DONE tra 409 (phai mo lai truoc). Huy mot subtask thi tinh lai cha.
+     * Huy la dong viec nen duoc phep ca trong khoi da dong (R7 chi chan viec mo them vao khoi dong).
+     */
+    @Transactional
+    public TaskResponse cancel(Long id) {
+        Task task = find(id);
+        Instant now = Instant.now(clock);
+        State next = TaskStateRules.cancel(stateOf(task), now);
+
+        if (hasEligibleChildren(task)) {
+            for (Task child : tasks.findByParentTaskIdAndStatusNot(task.getId(), TaskStatus.CANCELLED)) {
+                if (child.getStatus().isOpen()) {
+                    assign(child, TaskStateRules.cancel(stateOf(child), now));
+                }
+            }
+        }
+        assign(task, next);
+        tasks.saveAndFlush(task);
+        recomputeParent(task.getParentTaskId());
+        return toResponse(task);
+    }
+
+    /**
+     * Doi han (duong DUY NHAT doi due_at sau luc tao, R10): ghi mot dong lich su cung transaction. Han moi rong
+     * la bo han. Han khong doi thi khong ghi gi (V4 cam dong khong doi).
+     */
+    @Transactional
+    public TaskResponse reschedule(Long id, Instant requestedDueAt, String reason) {
+        Task task = find(id);
+        // PostgreSQL luu toi micro giay: cat de so sanh khop gia tri se doc lai tu DB.
+        Instant newDueAt = requestedDueAt == null ? null : requestedDueAt.truncatedTo(ChronoUnit.MICROS);
+        Instant oldDueAt = task.getDueAt();
+        if (Objects.equals(oldDueAt, newDueAt)) {
+            return toResponse(task);
+        }
+
+        task.setDueAt(newDueAt);
+        tasks.saveAndFlush(task);
+
+        TaskRescheduleHistory row = new TaskRescheduleHistory();
+        row.setTaskId(task.getId());
+        row.setOldDueAt(oldDueAt);
+        row.setNewDueAt(newDueAt);
+        row.setReason(reason == null || reason.isBlank() ? null : reason.strip());
+        row.setSource(RescheduleSource.USER);
+        rescheduleHistory.saveAndFlush(row);
+        return toResponse(task);
+    }
+
+    /** Lich su doi han cua task, moi nhat truoc. */
+    @Transactional(readOnly = true)
+    public List<RescheduleResponse> listReschedules(Long id) {
+        Task task = find(id);
+        return rescheduleHistory.findByTaskIdOrderByCreatedAtDescIdDesc(task.getId()).stream()
+                .map(RescheduleResponse::from)
+                .toList();
     }
 
     // ---- Ham phu ----
