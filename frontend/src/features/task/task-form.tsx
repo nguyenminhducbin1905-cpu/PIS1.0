@@ -1,0 +1,270 @@
+import { useId, useState, type FormEvent } from "react"
+
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { NativeSelect } from "@/components/ui/native-select"
+import { Textarea } from "@/components/ui/textarea"
+import { fromDateTimeLocalValue, toDateTimeLocalValue } from "@/lib/format"
+import { PRIORITIES, PRIORITY_LABELS, type Priority } from "./task-labels"
+
+export type TaskFormValues = {
+  title: string
+  description?: string
+  priority: Priority
+  projectId?: number
+  parentTaskId?: number
+  estimatedMinutes?: number
+  actualMinutes?: number
+  tagIds: number[]
+  /** Chi dung khi tao (ISO). Sau do han chi doi qua thao tac Doi han (luat R10). */
+  dueAt?: string
+}
+
+/** closed = Project da dong (hoan thanh hoac cat di): khong dua viec dang mo vao duoc (R7). */
+export type ProjectOption = { id: number; name: string; closed: boolean }
+export type ParentOption = { id: number; title: string }
+export type TagOption = { id: number; name: string }
+
+type TaskFormProps = {
+  mode: "create" | "edit"
+  initial?: Partial<TaskFormValues>
+  projects: ProjectOption[]
+  /** Cac task thuong co the lam cha. */
+  parents: ParentOption[]
+  tags: TagOption[]
+  /** Subtask luon cung Project voi cha nen khong chon Project rieng duoc (R2). */
+  lockProject?: boolean
+  /** Dang tao subtask cua mot cha co dinh, hoac task da co subtask nen khong thanh subtask duoc (R2). */
+  lockParent?: boolean
+  submitLabel: string
+  pending: boolean
+  error: string | null
+  onSubmit: (values: TaskFormValues) => void
+  onCancel?: () => void
+}
+
+function toMinutes(value: string): number | undefined {
+  return value === "" ? undefined : Number(value)
+}
+
+export function TaskForm({
+  mode,
+  initial,
+  projects,
+  parents,
+  tags,
+  lockProject,
+  lockParent,
+  submitLabel,
+  pending,
+  error,
+  onSubmit,
+  onCancel,
+}: TaskFormProps) {
+  const [title, setTitle] = useState(initial?.title ?? "")
+  const [description, setDescription] = useState(initial?.description ?? "")
+  const [priority, setPriority] = useState<Priority>(
+    initial?.priority ?? "MEDIUM"
+  )
+  const [projectId, setProjectId] = useState(
+    initial?.projectId === undefined ? "" : String(initial.projectId)
+  )
+  const [parentId, setParentId] = useState(
+    initial?.parentTaskId === undefined ? "" : String(initial.parentTaskId)
+  )
+  const [estimated, setEstimated] = useState(
+    initial?.estimatedMinutes === undefined
+      ? ""
+      : String(initial.estimatedMinutes)
+  )
+  const [actual, setActual] = useState(
+    initial?.actualMinutes === undefined ? "" : String(initial.actualMinutes)
+  )
+  const [tagIds, setTagIds] = useState<number[]>(initial?.tagIds ?? [])
+  const [dueAt, setDueAt] = useState(
+    initial?.dueAt === undefined ? "" : toDateTimeLocalValue(initial.dueAt)
+  )
+  // Co the co nhieu form tren cung mot trang (them, sua, subtask), nen id phai khac nhau.
+  const formId = useId()
+
+  function toggleTag(id: number) {
+    setTagIds((current) =>
+      current.includes(id)
+        ? current.filter((tagId) => tagId !== id)
+        : [...current, id]
+    )
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    onSubmit({
+      title: title.trim(),
+      description: description.trim() || undefined,
+      priority,
+      projectId: projectId === "" ? undefined : Number(projectId),
+      parentTaskId: parentId === "" ? undefined : Number(parentId),
+      estimatedMinutes: toMinutes(estimated),
+      actualMinutes: toMinutes(actual),
+      tagIds,
+      dueAt: mode === "create" ? fromDateTimeLocalValue(dueAt) : undefined,
+    })
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={`${formId}-title`}>Tiêu đề</Label>
+        <Input
+          id={`${formId}-title`}
+          maxLength={255}
+          required
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+        />
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={`${formId}-description`}>Mô tả</Label>
+        <Textarea
+          id={`${formId}-description`}
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+        />
+      </div>
+
+      <div className="flex flex-wrap gap-3">
+        <div className="flex min-w-40 flex-1 flex-col gap-2">
+          <Label htmlFor={`${formId}-priority`}>Ưu tiên</Label>
+          <NativeSelect
+            id={`${formId}-priority`}
+            value={priority}
+            onChange={(event) => setPriority(event.target.value as Priority)}
+          >
+            {PRIORITIES.map((value) => (
+              <option key={value} value={value}>
+                {PRIORITY_LABELS[value]}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+
+        <div className="flex min-w-40 flex-1 flex-col gap-2">
+          <Label htmlFor={`${formId}-project`}>Project</Label>
+          <NativeSelect
+            id={`${formId}-project`}
+            value={projectId}
+            disabled={lockProject}
+            onChange={(event) => setProjectId(event.target.value)}
+          >
+            <option value="">Inbox (không thuộc Project nào)</option>
+            {projects.map((project) => (
+              <option
+                key={project.id}
+                value={project.id}
+                disabled={project.closed && String(project.id) !== projectId}
+              >
+                {project.closed ? `${project.name} (đã đóng)` : project.name}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={`${formId}-parent`}>Task cha</Label>
+        <NativeSelect
+          id={`${formId}-parent`}
+          value={parentId}
+          disabled={lockParent}
+          onChange={(event) => setParentId(event.target.value)}
+        >
+          <option value="">Không có (task thường)</option>
+          {parents.map((parent) => (
+            <option key={parent.id} value={parent.id}>
+              {parent.title}
+            </option>
+          ))}
+        </NativeSelect>
+      </div>
+
+      <div className="flex flex-wrap gap-3">
+        <div className="flex min-w-40 flex-1 flex-col gap-2">
+          <Label htmlFor={`${formId}-estimated`}>Ước tính (phút)</Label>
+          <Input
+            id={`${formId}-estimated`}
+            type="number"
+            min={0}
+            step={1}
+            value={estimated}
+            onChange={(event) => setEstimated(event.target.value)}
+          />
+        </div>
+        <div className="flex min-w-40 flex-1 flex-col gap-2">
+          <Label htmlFor={`${formId}-actual`}>Thực tế (phút)</Label>
+          <Input
+            id={`${formId}-actual`}
+            type="number"
+            min={0}
+            step={1}
+            value={actual}
+            onChange={(event) => setActual(event.target.value)}
+          />
+        </div>
+      </div>
+
+      {mode === "create" && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${formId}-due`}>Hạn (không bắt buộc)</Label>
+          <Input
+            id={`${formId}-due`}
+            type="datetime-local"
+            value={dueAt}
+            onChange={(event) => setDueAt(event.target.value)}
+          />
+          <p className="text-xs text-muted-foreground">
+            Sau khi tạo, hạn chỉ đổi được bằng nút Đổi hạn (có ghi lịch sử).
+          </p>
+        </div>
+      )}
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-medium">Tag</legend>
+        {tags.length === 0 ? (
+          <p className="text-xs text-muted-foreground">Chưa có Tag nào.</p>
+        ) : (
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            {tags.map((tag) => (
+              <label key={tag.id} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-primary"
+                  checked={tagIds.includes(tag.id)}
+                  onChange={() => toggleTag(tag.id)}
+                />
+                {tag.name}
+              </label>
+            ))}
+          </div>
+        )}
+      </fieldset>
+
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+
+      <div className="flex items-center gap-2">
+        <Button type="submit" disabled={pending}>
+          {pending ? "Đang lưu..." : submitLabel}
+        </Button>
+        {onCancel && (
+          <Button type="button" variant="ghost" onClick={onCancel}>
+            Đóng
+          </Button>
+        )}
+      </div>
+    </form>
+  )
+}

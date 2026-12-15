@@ -1,0 +1,430 @@
+import { useState } from "react"
+
+import { Label } from "@/components/ui/label"
+import { NativeSelect } from "@/components/ui/native-select"
+import { useProjects } from "@/features/project/project-api"
+import { useTags } from "@/features/tag/tag-api"
+import { describeApiError } from "@/lib/api/errors"
+import { ReschedulePanel } from "./reschedule-panel"
+import {
+  useCreateTask,
+  useDeleteTask,
+  useTaskCommand,
+  useTasks,
+  useUpdateTask,
+  type Task,
+  type TaskCommand,
+  type TaskScope,
+} from "./task-api"
+import {
+  TaskForm,
+  type ParentOption,
+  type ProjectOption,
+  type TagOption,
+} from "./task-form"
+import { TaskItem } from "./task-item"
+import { isOpenStatus } from "./task-labels"
+
+const FORM_ERRORS = {
+  400: "Dữ liệu không hợp lệ (tiêu đề tối đa 255 ký tự, số phút không âm, Tag, Project hoặc task cha không tồn tại).",
+  404: "Task không còn tồn tại.",
+  409: "Không thực hiện được: Project hoặc Goal chứa task đã đóng, task cha đã hủy, hoặc subtask không thể có subtask. Hãy khôi phục khối đó trước.",
+}
+
+const STALE = "Trạng thái đã thay đổi, danh sách đã được làm mới."
+
+/** 409 mang nghia khac nhau tuy thao tac. */
+function commandConflict(type: TaskCommand["type"]): string {
+  switch (type) {
+    case "progress":
+    case "status":
+      return "Không đặt được: task cha tự tính theo subtask, task đã hủy chỉ mở lại được, hoặc Project/Goal chứa task đã đóng."
+    case "reopen":
+      return "Không mở lại được: Project, Goal hoặc task cha chứa task này đã đóng (hãy khôi phục trước), hoặc task cha tự tính theo subtask."
+    case "cancel":
+      return "Không hủy được: task đã xong (hãy mở lại trước) hoặc đã bị hủy."
+    case "reschedule":
+      return STALE
+  }
+}
+
+type Panel = { kind: "edit" | "reschedule" | "subtask"; taskId: number }
+
+export function TaskPage() {
+  const [scopeValue, setScopeValue] = useState("all")
+  const [showClosed, setShowClosed] = useState(false)
+  const [panel, setPanel] = useState<Panel | null>(null)
+  // Doi key de form them duoc dat lai tu dau sau khi them thanh cong hoac doi pham vi xem.
+  const [createFormKey, setCreateFormKey] = useState(0)
+  // Moc "bay gio" lay mot lan khi mo trang de danh dau qua han on dinh.
+  const [now] = useState(() => Date.now())
+
+  const scope: TaskScope =
+    scopeValue === "all" || scopeValue === "inbox"
+      ? scopeValue
+      : Number(scopeValue)
+
+  const { data: tasks, isPending, isError, error } = useTasks(scope)
+  const { data: projects } = useProjects()
+  const { data: tags } = useTags()
+  const createTask = useCreateTask()
+  const updateTask = useUpdateTask()
+  const deleteTask = useDeleteTask()
+  const command = useTaskCommand()
+
+  const busy = command.isPending || deleteTask.isPending
+
+  const projectOptions: ProjectOption[] = (projects ?? []).map((project) => ({
+    id: project.id,
+    name: project.name,
+    closed: project.status !== "ACTIVE",
+  }))
+  const projectNames = new Map(
+    projectOptions.map((project) => [project.id, project.name])
+  )
+  const tagOptions: TagOption[] = (tags ?? []).map((tag) => ({
+    id: tag.id,
+    name: tag.name,
+  }))
+  const tagNames = new Map(tagOptions.map((tag) => [tag.id, tag.name]))
+
+  // Gom subtask theo cha; task nao co cha khong nam trong danh sach thi coi nhu task thuong.
+  const list = tasks ?? []
+  const ids = new Set(list.map((task) => task.id))
+  const childrenOf = new Map<number, Task[]>()
+  for (const task of list) {
+    if (task.parentTaskId !== undefined && ids.has(task.parentTaskId)) {
+      childrenOf.set(task.parentTaskId, [
+        ...(childrenOf.get(task.parentTaskId) ?? []),
+        task,
+      ])
+    }
+  }
+  const roots = list.filter(
+    (task) => task.parentTaskId === undefined || !ids.has(task.parentTaskId)
+  )
+  const visibleRoots = roots.filter(
+    (task) => showClosed || isOpenStatus(task.status)
+  )
+  const hiddenCount = roots.length - visibleRoots.length
+
+  /** Task thuong co the lam cha; khong tinh task da huy (tru cha hien tai) va chinh no. */
+  function parentOptionsFor(task?: Task): ParentOption[] {
+    return roots
+      .filter(
+        (root) =>
+          root.id !== task?.id &&
+          (root.status !== "CANCELLED" || root.id === task?.parentTaskId)
+      )
+      .map((root) => ({ id: root.id, title: root.title }))
+  }
+
+  function openPanel(kind: Panel["kind"], taskId: number) {
+    updateTask.reset()
+    createTask.reset()
+    command.reset()
+    setPanel({ kind, taskId })
+  }
+
+  function closePanel() {
+    updateTask.reset()
+    createTask.reset()
+    command.reset()
+    setPanel(null)
+  }
+
+  function handleCancel(task: Task) {
+    const openSubtasks = (childrenOf.get(task.id) ?? []).filter((child) =>
+      isOpenStatus(child.status)
+    ).length
+    if (openSubtasks > 0) {
+      const confirmed = window.confirm(
+        `Hủy "${task.title}"? ${openSubtasks} subtask đang mở cũng sẽ bị hủy (subtask đã xong giữ nguyên).`
+      )
+      if (!confirmed) {
+        return
+      }
+    }
+    command.mutate({ type: "cancel", id: task.id })
+  }
+
+  function handleDelete(task: Task) {
+    const subtasks = childrenOf.get(task.id)?.length ?? 0
+    const confirmed = window.confirm(
+      `Xóa vĩnh viễn "${task.title}"? ` +
+        (subtasks > 0 ? `Sẽ xóa luôn ${subtasks} subtask. ` : "") +
+        "Cũng xóa nhắc việc, liên kết Tag và lịch sử dời hạn của task. Nếu chỉ bỏ dở việc, hãy dùng Hủy việc."
+    )
+    if (confirmed) {
+      deleteTask.mutate(task.id)
+    }
+  }
+
+  const commandMessage = command.isError
+    ? describeApiError(command.error, {
+        404: FORM_ERRORS[404],
+        409: command.variables
+          ? commandConflict(command.variables.type)
+          : STALE,
+      })
+    : null
+  const isRescheduleError = command.variables?.type === "reschedule"
+  const pageCommandError = isRescheduleError ? null : commandMessage
+  const rescheduleError = isRescheduleError ? commandMessage : null
+
+  function renderPanel(task: Task, subtaskCount: number) {
+    if (panel?.taskId !== task.id) {
+      return null
+    }
+
+    if (panel.kind === "edit") {
+      return (
+        <div className="rounded-lg border p-3">
+          <TaskForm
+            mode="edit"
+            initial={{
+              title: task.title,
+              description: task.description,
+              priority: task.priority,
+              projectId: task.projectId,
+              parentTaskId: task.parentTaskId,
+              estimatedMinutes: task.estimatedMinutes,
+              actualMinutes: task.actualMinutes,
+              tagIds: task.tagIds,
+            }}
+            projects={projectOptions}
+            parents={parentOptionsFor(task)}
+            tags={tagOptions}
+            lockProject={task.parentTaskId !== undefined}
+            lockParent={subtaskCount > 0}
+            submitLabel="Lưu"
+            pending={updateTask.isPending}
+            error={
+              updateTask.isError
+                ? describeApiError(updateTask.error, FORM_ERRORS)
+                : null
+            }
+            onSubmit={(values) =>
+              updateTask.mutate(
+                { id: task.id, input: values },
+                { onSuccess: closePanel }
+              )
+            }
+            onCancel={closePanel}
+          />
+        </div>
+      )
+    }
+
+    if (panel.kind === "reschedule") {
+      return (
+        <ReschedulePanel
+          taskId={task.id}
+          currentDueAt={task.dueAt}
+          pending={command.isPending}
+          error={rescheduleError}
+          onSubmit={(value) =>
+            command.mutate(
+              { type: "reschedule", id: task.id, ...value },
+              { onSuccess: closePanel }
+            )
+          }
+          onClose={closePanel}
+        />
+      )
+    }
+
+    // Them subtask: cha co dinh, project theo cha (R2).
+    const losesOwnState =
+      !task.hasEligibleSubtasks && (task.status === "DONE" || task.progress > 0)
+    return (
+      <div className="flex flex-col gap-3 rounded-lg border p-3">
+        <h3 className="text-sm font-medium">Thêm subtask cho "{task.title}"</h3>
+        {losesOwnState && (
+          <p className="text-xs text-muted-foreground">
+            Task này đang có trạng thái và tiến độ riêng. Thêm subtask đầu tiên
+            sẽ đặt lại chúng theo subtask (subtask mới là "Chưa làm").
+          </p>
+        )}
+        <TaskForm
+          mode="create"
+          initial={{ parentTaskId: task.id, projectId: task.projectId }}
+          projects={projectOptions}
+          parents={[{ id: task.id, title: task.title }]}
+          tags={tagOptions}
+          lockProject
+          lockParent
+          submitLabel="Thêm subtask"
+          pending={createTask.isPending}
+          error={
+            createTask.isError
+              ? describeApiError(createTask.error, FORM_ERRORS)
+              : null
+          }
+          onSubmit={(values) =>
+            createTask.mutate(
+              { ...values, parentTaskId: task.id },
+              { onSuccess: closePanel }
+            )
+          }
+          onCancel={closePanel}
+        />
+      </div>
+    )
+  }
+
+  function renderTask(task: Task, isSubtask: boolean) {
+    const subtasks = childrenOf.get(task.id) ?? []
+
+    return (
+      <TaskItem
+        task={task}
+        now={now}
+        projectName={
+          scopeValue === "all"
+            ? task.projectId === undefined
+              ? "Inbox"
+              : projectNames.get(task.projectId)
+            : undefined
+        }
+        tagNames={task.tagIds.flatMap((id) => {
+          const name = tagNames.get(id)
+          return name ? [name] : []
+        })}
+        isSubtask={isSubtask}
+        busy={busy}
+        onProgress={(progress) =>
+          command.mutate({ type: "progress", id: task.id, progress })
+        }
+        onDone={() =>
+          command.mutate({ type: "status", id: task.id, status: "DONE" })
+        }
+        onReopen={() => command.mutate({ type: "reopen", id: task.id })}
+        onCancel={() => handleCancel(task)}
+        onEdit={() => openPanel("edit", task.id)}
+        onReschedule={() => openPanel("reschedule", task.id)}
+        onAddSubtask={() => openPanel("subtask", task.id)}
+        onDelete={() => handleDelete(task)}
+      >
+        {renderPanel(task, subtasks.length)}
+        {subtasks.length > 0 && (
+          <ul className="ml-3 flex flex-col gap-4 border-l pl-3">
+            {subtasks.map((subtask) => (
+              <li key={subtask.id}>{renderTask(subtask, true)}</li>
+            ))}
+          </ul>
+        )}
+      </TaskItem>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="text-lg font-medium">Task</h1>
+
+      <details
+        key={`${createFormKey}-${scopeValue}`}
+        className="rounded-lg border p-3"
+      >
+        <summary className="cursor-pointer text-sm font-medium select-none">
+          Thêm task
+        </summary>
+        <div className="mt-3">
+          <TaskForm
+            mode="create"
+            initial={{
+              projectId: typeof scope === "number" ? scope : undefined,
+            }}
+            projects={projectOptions}
+            parents={parentOptionsFor()}
+            tags={tagOptions}
+            submitLabel="Thêm task"
+            pending={createTask.isPending}
+            error={
+              createTask.isError && panel === null
+                ? describeApiError(createTask.error, FORM_ERRORS)
+                : null
+            }
+            onSubmit={(values) =>
+              createTask.mutate(values, {
+                onSuccess: () => setCreateFormKey((key) => key + 1),
+              })
+            }
+          />
+        </div>
+      </details>
+
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="flex items-center gap-2">
+          <Label htmlFor="task-scope">Xem</Label>
+          <NativeSelect
+            id="task-scope"
+            className="w-56"
+            value={scopeValue}
+            onChange={(event) => {
+              setPanel(null)
+              setScopeValue(event.target.value)
+            }}
+          >
+            <option value="all">Tất cả</option>
+            <option value="inbox">Inbox</option>
+            {projectOptions.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.closed ? `${project.name} (đã đóng)` : project.name}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            id="show-closed-tasks"
+            type="checkbox"
+            className="size-4 accent-primary"
+            checked={showClosed}
+            onChange={(event) => setShowClosed(event.target.checked)}
+          />
+          <Label htmlFor="show-closed-tasks">
+            Hiện việc đã xong và đã hủy
+            {hiddenCount > 0 && !showClosed ? ` (${hiddenCount})` : ""}
+          </Label>
+        </div>
+      </div>
+
+      {pageCommandError && (
+        <p role="alert" className="text-sm text-destructive">
+          {pageCommandError}
+        </p>
+      )}
+      {deleteTask.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {describeApiError(deleteTask.error, FORM_ERRORS)}
+        </p>
+      )}
+
+      {isPending && (
+        <p className="text-sm text-muted-foreground">Đang tải...</p>
+      )}
+      {isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {describeApiError(error)}
+        </p>
+      )}
+
+      {tasks && visibleRoots.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          Không có task nào để hiển thị.
+        </p>
+      )}
+
+      {visibleRoots.length > 0 && (
+        <ul className="divide-y rounded-lg border">
+          {visibleRoots.map((task) => (
+            <li key={task.id} className="p-3">
+              {renderTask(task, false)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}

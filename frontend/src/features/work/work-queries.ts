@@ -2,10 +2,12 @@ import { useQueryClient } from "@tanstack/react-query"
 
 export const GOALS_KEY = ["goals"] as const
 export const PROJECTS_KEY = ["projects"] as const
+export const TASKS_KEY = ["tasks"] as const
 
 /**
- * Sau khi them/sua/xoa/doi trang thai Goal hoac Project: lam moi ca hai danh sach, vi tien do Goal
- * phu thuoc Project va xoa Goal doi goalId cua Project. Task sau nay cung dung lai ham nay.
+ * Sau khi them/sua/xoa/doi trang thai Goal, Project hoac Task: lam moi ca ba danh sach, vi tien do Goal va
+ * Project phu thuoc Task, xoa Goal doi goalId cua Project, xoa Project doi projectId cua Task (ve Inbox).
+ * Khoa ["tasks"] la tien to nen lam moi moi pham vi xem Task (tat ca, Inbox, tung Project) va lich su doi han.
  */
 export function useRefreshWork() {
   const queryClient = useQueryClient()
@@ -14,5 +16,6 @@ export function useRefreshWork() {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: GOALS_KEY }),
       queryClient.invalidateQueries({ queryKey: PROJECTS_KEY }),
+      queryClient.invalidateQueries({ queryKey: TASKS_KEY }),
     ])
 }

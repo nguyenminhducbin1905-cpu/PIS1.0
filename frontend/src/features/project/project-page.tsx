@@ -3,6 +3,7 @@ import { useState } from "react"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
 import { useGoals } from "@/features/goal/goal-api"
+import { useTasks } from "@/features/task/task-api"
 import { StatusBadge } from "@/features/work/status-badge"
 import { WorkActions } from "@/features/work/work-actions"
 import { WorkForm, type GoalOption } from "@/features/work/work-form"
@@ -44,6 +45,8 @@ const FILTER_NONE = "none"
 export function ProjectPage() {
   const { data: projects, isPending, isError, error } = useProjects()
   const { data: goals } = useGoals()
+  // Dung de dem so task se ve Inbox khi xoa Project.
+  const { data: allTasks } = useTasks("all")
   const createProject = useCreateProject()
   const updateProject = useUpdateProject()
   const deleteProject = useDeleteProject()
@@ -92,8 +95,14 @@ export function ProjectPage() {
   }
 
   function handleDelete(project: Project) {
+    const taskCount =
+      allTasks?.filter((task) => task.projectId === project.id).length ?? 0
+    const consequence =
+      taskCount > 0
+        ? `${taskCount} task trong Project sẽ về Inbox.`
+        : "Project chưa có task nào."
     const confirmed = window.confirm(
-      `Xóa Project "${project.name}"? Các task trong Project sẽ về Inbox.`
+      `Xóa Project "${project.name}"? ${consequence}`
     )
     if (confirmed) {
       deleteProject.mutate(project.id)

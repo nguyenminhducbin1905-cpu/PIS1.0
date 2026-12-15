@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 const NAV_LINKS = [
   { to: "/goals", label: "Goal" },
   { to: "/projects", label: "Project" },
+  { to: "/tasks", label: "Task" },
   { to: "/tags", label: "Tag" },
 ]
 

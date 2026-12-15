@@ -6,6 +6,7 @@ import { RequireAuth } from "@/features/auth/require-auth"
 import { GoalPage } from "@/features/goal/goal-page"
 import { ProjectPage } from "@/features/project/project-page"
 import { TagPage } from "@/features/tag/tag-page"
+import { TaskPage } from "@/features/task/task-page"
 
 export function App() {
   return (
@@ -15,6 +16,7 @@ export function App() {
         <Route element={<AppLayout />}>
           <Route path="/goals" element={<GoalPage />} />
           <Route path="/projects" element={<ProjectPage />} />
+          <Route path="/tasks" element={<TaskPage />} />
           <Route path="/tags" element={<TagPage />} />
         </Route>
       </Route>
