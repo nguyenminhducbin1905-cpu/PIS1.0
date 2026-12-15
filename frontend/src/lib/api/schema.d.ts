@@ -381,6 +381,8 @@ export interface components {
             projectId?: number;
             /** Format: int64 */
             parentTaskId?: number;
+            /** Format: int64 */
+            blockedByTaskId?: number;
             title: string;
             description?: string;
             /** @enum {string} */
@@ -398,6 +400,10 @@ export interface components {
             projectId?: number;
             /** Format: int64 */
             parentTaskId?: number;
+            /** Format: int64 */
+            blockedByTaskId?: number;
+            blockedByTitle?: string;
+            blocked: boolean;
             title: string;
             description?: string;
             /** @enum {string} */
@@ -511,6 +517,8 @@ export interface components {
             projectId?: number;
             /** Format: int64 */
             parentTaskId?: number;
+            /** Format: int64 */
+            blockedByTaskId?: number;
             title: string;
             description?: string;
             /** @enum {string} */
