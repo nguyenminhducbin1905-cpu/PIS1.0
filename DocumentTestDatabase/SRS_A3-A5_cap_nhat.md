@@ -111,3 +111,25 @@ Chỉ hành động **Mở lại** mới đưa về TODO/0 một cách vô đi�
 1. Luật "mở lại task DONE thì về TODO, progress 0" áp cho **task lá**; task cha theo R4.
 2. Tiến độ Goal **không** loại Project ARCHIVED (giữ đúng A5 gốc); đã cân nhắc loại và bỏ vì tiến độ Goal sẽ tụt khi người dùng chỉ cất một Project đã hoàn thành.
 3. Thêm hai mốc thời gian (`cancelled_at`, `completed_at` của Goal và Project) vì mốc đã qua không thể lấp lại, cần cho L2B.
+
+---
+
+## A5 bổ sung: Calendar Event (lát lịch) **[Mới]**
+
+Phương án đã chọn: **A** (giữ `timestamptz`, máy chủ quy đổi theo múi giờ tài khoản). Quy đổi nằm ở **đúng một** lớp thuần (`event/EventTimes.java`).
+
+**E1. Sự kiện đơn lẻ** (không lặp lại). `title` bắt buộc và tự đứng được (không lấy từ task); `location` tối đa 255 ký tự.
+
+**E2. Thời gian.** API nhận và trả ngày giờ **địa phương theo `app_user.timezone`**: `allDay`, `startDate`, `endDate` (**bao gồm**), `startTime`, `endTime` (bắt buộc khi không cả ngày, cấm khi cả ngày). DB lưu `start_at`, `end_at` (`timestamptz`). Sự kiện cả ngày: `start_at` = 00:00 ngày đầu, `end_at` = 00:00 **ngày sau ngày cuối** (loại trừ, như iCalendar), cả hai theo múi giờ tài khoản. Không bao giờ lưu 00:00 UTC.
+
+**E3. Ràng buộc.** `end_at >= start_at` (V1); cả ngày thì `end_at > start_at` (V5). Sự kiện có giờ được dài 0 phút. DB không kiểm được việc mốc cả ngày đúng nửa đêm theo múi giờ tài khoản: bộ test của `EventTimes` là hàng rào duy nhất cho phần đó.
+
+**E4. Liên kết Project và Task.** Cả hai tùy chọn. Tạo hoặc sửa có `taskId` mà `projectId` trống, và task có Project: máy chủ **tự điền** Project của task (để mọi client, kể cả Telegram và MCP sau này, cùng một luật). Gửi cả hai mà khác Project của task (khi task có Project): 400. Task ở Inbox thì không ràng buộc. Sau khi lưu, hai liên kết **độc lập**: task đổi Project thì sự kiện không đổi theo. Không áp luật khối đã đóng (R7) cho sự kiện.
+
+**E5. Xóa và đổi trạng thái.** Xóa task hoặc xóa Project: sự kiện giữ lại, chỉ mất liên kết (`SET NULL`, giữ nguyên, không đổi sang `CASCADE`). Hộp xác nhận xóa nói rõ "N sự kiện sẽ được giữ lại, chỉ mất liên kết". Đổi trạng thái task (Hủy, Hoàn thành, Mở lại) **không** đổi sự kiện gắn với nó.
+
+**E6. Danh sách theo ngày (agenda).** `from`, `to` là ngày theo múi giờ tài khoản, **bao gồm**; bỏ trống thì từ hôm nay đến 30 ngày sau; `to < from` là 400; tối đa 366 ngày. Sự kiện hiện ở ngày D nếu `[start_at, end_at)` chồng lên `[00:00 D, 00:00 D+1)` theo múi giờ tài khoản: kết thúc đúng 00:00 không hiện sang hôm sau; dài 0 phút hiện ở ngày bắt đầu. Thứ tự trong ngày: cả ngày, rồi mục kéo dài từ hôm trước, rồi theo giờ bắt đầu. Phản hồi kèm `timezone` và `today` để giao diện không phải dùng đồng hồ và múi giờ trình duyệt.
+
+**E7. Điều kiện xem lại (chuyển sang phương án B, cột `DATE` cho sự kiện cả ngày).** Khi thêm chức năng đổi múi giờ tài khoản (bắt buộc neo lại toàn bộ sự kiện cả ngày trong cùng transaction), hoặc khi worker Python hay báo cáo SQL tự đọc sự kiện cả ngày từ DB (lúc đó "đúng một lớp quy đổi" không còn đúng). Chuyển sang B là một migration kèm backfill từ `is_all_day` và `app_user.timezone`. Trong 1.0, `app_user.timezone` chỉ đọc (chưa có nơi đổi).
+
+**E8. Nhắc việc của sự kiện** thuộc lát Reminder.

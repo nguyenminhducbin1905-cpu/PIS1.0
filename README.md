@@ -38,16 +38,17 @@ Cấu trúc 10 bảng dữ liệu, đầy đủ khóa chính, khóa ngoại, quy
 | `task` | Công việc; subtask qua `parent_task_id`; có `progress`, `blocked_by_task_id`, `estimated_minutes`, `actual_minutes`, `completed_at`, `cancelled_at`; `project_id` rỗng = Inbox |
 | `tag`, `task_tag` | Nhãn và quan hệ nhiều-nhiều với task |
 | `task_reschedule_history` | Lịch sử mỗi lần đổi hạn (hạn cũ, hạn mới, lý do, nguồn USER hoặc AI) |
-| `calendar_event` | Sự kiện lịch; `task_id` (nullable) để gán task vào khung giờ |
+| `calendar_event` | Sự kiện lịch đơn lẻ; `project_id`, `task_id` tùy chọn và độc lập; cả ngày neo nửa đêm theo múi giờ tài khoản (luật E1 đến E8) |
 | `reminder` | Nhắc việc (cho task hoặc sự kiện, đúng một trong hai) |
 | `notification_log` | Nhật ký thông báo đã gửi |
 
-Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`): xóa `goal` thì `project.goal_id` về `NULL`; xóa `project` thì `task.project_id` về `NULL` (task về Inbox) và `calendar_event.project_id` về `NULL`; xóa `task` thì `blocked_by_task_id` và `calendar_event.task_id` của các dòng khác về `NULL`, còn `task_reschedule_history`, `reminder`, `task_tag` và subtask bị xóa theo (`CASCADE`); xóa `tag` thì gỡ khỏi mọi task; xóa `calendar_event` thì xóa nhắc việc của nó; xóa `reminder` thì `notification_log.reminder_id` về `NULL` (nhật ký vẫn giữ). **Luật nghiệp vụ** (trạng thái, tiến độ, dời hạn, đóng và mở lại Project, Goal) nằm ở cùng file SRS, mục R1 đến R12.
+Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`): xóa `goal` thì `project.goal_id` về `NULL`; xóa `project` thì `task.project_id` về `NULL` (task về Inbox) và `calendar_event.project_id` về `NULL`; xóa `task` thì `blocked_by_task_id` và `calendar_event.task_id` của các dòng khác về `NULL`, còn `task_reschedule_history`, `reminder`, `task_tag` và subtask bị xóa theo (`CASCADE`); xóa `tag` thì gỡ khỏi mọi task; xóa `calendar_event` thì xóa nhắc việc của nó; xóa `reminder` thì `notification_log.reminder_id` về `NULL` (nhật ký vẫn giữ). **Luật nghiệp vụ** (trạng thái, tiến độ, dời hạn, đóng và mở lại Project, Goal) nằm ở cùng file SRS, mục R1 đến R12; luật của lịch ở mục E1 đến E8.
 
 ## 📂 Cấu trúc thư mục
 * `backend/`: mã nguồn Spring Boot (gói gốc `dh13c4.minhduc.backend`, chia gói theo tính năng).
   * `auth/`: đăng nhập (`AuthController`, `TokenService`, `AdminSeeder`, `LoginRequest`, `LoginResponse`).
-  * `user/`: entity `AppUser` và `AppUserRepository`.
+  * `user/`: entity `AppUser` (có `timezone`, chỉ đọc), `AppUserRepository`, `AccountTimeZone` (múi giờ tài khoản đang đăng nhập).
+  * `event/`: Calendar Event (`CalendarEvent`, `EventService`, `EventController`, `EventRequest`, `EventResponse`, các `Agenda*Response`), `EventTimes` (nơi **duy nhất** quy đổi giờ địa phương và trải sự kiện ra từng ngày, lớp thuần).
   * `tag/`: CRUD Tag (`Tag`, `TagRepository`, `TagService`, `TagController`, `TagRequest`, `TagResponse`).
   * `goal/`, `project/`: CRUD Goal và Project, có hành động trạng thái (`complete`, `archive`, `restore`, `reopen`) và tiến độ.
   * `task/`: CRUD Task (`Task`, `TaskService`, `TaskController`, các `Task*Request`/`TaskResponse`), `TaskStateRules` (luật status/progress của task lá và cách suy task cha, lớp thuần), `ProgressCalculator` (công thức tiến độ Goal/Project/task cha, lớp thuần), `ProgressService`.
@@ -56,7 +57,7 @@ Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestData
   * `docs/OpenApiConfig.java`: thông tin tài liệu API và nút Authorize (bearer JWT) của Swagger UI.
   * `backend/src/main/resources/application-dev.properties`: chỉ nạp ở profile `dev`, bật tài liệu API.
   * `backend/src/main/resources/application.properties`: cấu hình datasource, Flyway, xác thực.
-  * `backend/src/main/resources/db/migration/`: **nguồn chuẩn** của cấu trúc CSDL. `V1__init.sql` (10 bảng, khóa ngoại, chỉ mục, `CHECK`), `V2__task_state_guards.sql` (`task.cancelled_at` và `CHECK` nối trạng thái với mốc thời gian), `V3__goal_project_completed_at.sql` (`completed_at` của Goal và Project), `V4__reschedule_history_changed.sql` (không ghi dòng dời hạn không đổi gì).
+  * `backend/src/main/resources/db/migration/`: **nguồn chuẩn** của cấu trúc CSDL. `V1__init.sql` (10 bảng, khóa ngoại, chỉ mục, `CHECK`), `V2__task_state_guards.sql` (`task.cancelled_at` và `CHECK` nối trạng thái với mốc thời gian), `V3__goal_project_completed_at.sql` (`completed_at` của Goal và Project), `V4__reschedule_history_changed.sql` (không ghi dòng dời hạn không đổi gì), `V5__calendar_event_all_day_check.sql` (sự kiện cả ngày dài ít nhất một ngày).
 * `frontend/`: giao diện React (Vite, TypeScript, Tailwind, shadcn).
   * `vite.config.ts`: cấu hình Vite, gồm proxy `/api` sang backend khi chạy dev.
   * `src/lib/api/schema.d.ts`: kiểu dữ liệu API **do máy sinh** (`npm run gen:api`), không sửa tay.
@@ -67,7 +68,7 @@ Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestData
 * `docker-compose.yaml`: dựng PostgreSQL (container `pis_postgres`, cổng máy chủ `5433`).
 * `.env.example`: mẫu biến môi trường; sao chép thành `.env` (file `.env` không được commit).
 * `DocumentTestDatabase/`: tài liệu thiết kế.
-  * `PIS_Logical_ERD.dbml`: mã nguồn sơ đồ DBML dùng trên dbdiagram.io (khớp các migration V1 đến V4).
+  * `PIS_Logical_ERD.dbml`: mã nguồn sơ đồ DBML dùng trên dbdiagram.io (khớp các migration V1 đến V5).
   * `SRS_A3-A5_cap_nhat.md`: bản chữ cập nhật SRS (A2 đến A5): quy tắc xóa đủ 12 khóa ngoại, Inbox, luật trạng thái, tiến độ, dời hạn (R1 đến R12) để dán vào `PIS.docx` và file xlsx.
   * `Init.sql`: bản SQL xuất ban đầu từ dbdiagram.io (thiết kế cũ, 13 bảng, tên bảng viết hoa, chưa tách schema). Đã ghi chú lỗi thời ở đầu file; chỉ để tham khảo, **không chạy tay**.
 
@@ -85,7 +86,7 @@ Các lệnh dưới đây dùng PowerShell trên Windows. Cần cài sẵn Docke
    docker ps
    ```
    Đợi container `pis_postgres` hiện `(healthy)`. Lần đầu tiên, Docker tự tạo database `pis_db`, schema `core`, `ai` và extension `vector`.
-3. **Chạy backend** (Flyway tự chạy các migration `V1` đến `V4` khi khởi động; nếu CSDL đã có dữ liệu thì xem mục [Áp dụng migration có CHECK mới](#áp-dụng-migration-có-check-mới) trước):
+3. **Chạy backend** (Flyway tự chạy các migration `V1` đến `V5` khi khởi động; nếu CSDL đã có dữ liệu thì xem mục [Áp dụng migration có CHECK mới](#áp-dụng-migration-có-check-mới) trước):
    ```powershell
    cd backend
    .\mvnw.cmd spring-boot:run
@@ -207,6 +208,20 @@ Ghi chú hành vi: task có subtask khác CANCELLED thì `hasEligibleSubtasks = 
 
 **Mã lỗi nghiệp vụ (409):** phản hồi có dạng chuẩn RFC 9457 (`type`, `title`, `status`, `detail`) cộng trường **`code`** là một giá trị của `work/ConflictCode.java` (ví dụ `BLOCK_CYCLE`, `PARENT_CHILD_BLOCK`, `SUBTASK_DEPTH`, `HAS_SUBTASKS`, `PARENT_CANCELLED`, `PARENT_DERIVED`, `PROJECT_CLOSED`, `GOAL_CLOSED`, `TASK_CANCELLED`, `NOT_REOPENABLE`, `NOT_CANCELABLE`, `GOAL_HAS_ACTIVE_PROJECTS`, `PROJECT_HAS_OPEN_TASKS`, `INVALID_STATUS`; `CONFLICT` là mặc định). Giao diện đọc `code` để hiển thị đúng lý do (`describeApiError` nhận thêm bảng mã sang thông báo); `detail` chỉ dành cho lập trình viên. Tên mã là hợp đồng API nên đổi tên phải sửa cả giao diện. Lỗi 400, 404, 401 giữ nguyên, giao diện chỉ cần mã trạng thái.
 
+### API Calendar Event
+Tất cả endpoint cần token. Luật đầy đủ (E1 đến E8) ở `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`. **Ngày giờ trong API là giờ địa phương theo `app_user.timezone`** (mặc định `Asia/Ho_Chi_Minh`), không phải UTC và không theo múi giờ trình duyệt; mọi phép quy đổi nằm ở `event/EventTimes.java`.
+
+| Method | Đường dẫn (`/api/events`) | Kết quả |
+|---|---|---|
+| `GET` | `/` với lọc `taskId` hoặc `projectId` | 200, xếp theo thời điểm bắt đầu |
+| `GET` | `/agenda?from=YYYY-MM-DD&to=YYYY-MM-DD` | 200, mỗi ngày một mục (kể cả ngày trống), kèm `timezone` và `today`. `from`, `to` **bao gồm**; bỏ trống là hôm nay đến 30 ngày sau; `to < from` hoặc quá 366 ngày là 400 |
+| `GET` | `/{id}` | 200, hoặc 404 |
+| `POST` | `/` | 201. Gửi `title`, `allDay`, `startDate`, `endDate` (**bao gồm**) và khi không cả ngày thì `startTime`, `endTime` (`HH:mm`); `description`, `location`, `projectId`, `taskId` tùy chọn. 400 nếu thời gian sai (kết thúc trước bắt đầu, cả ngày mà có giờ, có giờ mà thiếu giờ), Project hoặc task không tồn tại, hoặc Project khác Project của task |
+| `PUT` | `/{id}` | 200, thay toàn bộ; cùng luật như `POST` |
+| `DELETE` | `/{id}` | 204. Xóa luôn nhắc việc của sự kiện |
+
+Phản hồi của sự kiện có cả giờ địa phương (`startDate` đến `endTime`) và mốc tuyệt đối trong DB (`startAt`, `endAt`, trong đó `endAt` **loại trừ**: cả ngày "20 đến 22" có `endAt` là 00:00 ngày 23 theo giờ địa phương). Ghi chú hành vi: có `taskId` mà `projectId` trống thì máy chủ tự điền Project của task; sau khi lưu, task đổi Project hay bị xóa thì sự kiện vẫn giữ Project đã lưu; xóa task hoặc Project chỉ gỡ liên kết (`SET NULL`); đổi trạng thái task không đổi sự kiện. Trong agenda, sự kiện qua nửa đêm hoặc nhiều ngày hiện ở mỗi ngày nó phủ (`startTime` vắng mặt nếu bắt đầu từ hôm trước, `endTime` vắng mặt nếu kéo sang hôm sau), sự kiện cả ngày nằm đầu ngày.
+
 ### Chạy frontend
 Cần Node **22.22.0 trở lên** (yêu cầu của React Router 8). Các lệnh chạy trong thư mục `frontend/`.
 ```powershell
@@ -225,7 +240,7 @@ npm run dev
 Test `contextLoads` khởi động cả ứng dụng, nên dùng chính PostgreSQL ở trên (cùng `.env`), chưa có CSDL riêng cho test.
 * Docker Postgres phải chạy trước khi test (container `pis_postgres` ở trạng thái `healthy`).
 * `.env` phải có đủ ba biến xác thực (tên và mật khẩu không được trống). Test đăng nhập dùng chính tên và mật khẩu đó trên CSDL dev, nên lần chạy đầu cũng tạo tài khoản chủ trong CSDL.
-* `TagControllerTest` chạy trong một transaction của test và tự rollback sau mỗi ca, nên không để lại tag nào trong CSDL dev. Test dùng chung hàm đăng nhập ở `src/test/.../support/TestAuth.java`; test controller mới sau này dùng lại nó. `GoalControllerTest` và `ProjectControllerTest` cũng chạy trong transaction và rollback; `ProgressCalculatorTest`, `WorkStatusRulesTest`, `TaskStateRulesTest` và `BlockingRulesTest` là test thuần, không dùng Spring hay CSDL; `TaskControllerTest` và `TaskBlockingControllerTest` chạy trong transaction và rollback như các test controller khác (hàm gọi API dùng chung ở `support/ApiCalls.java`).
+* `TagControllerTest` chạy trong một transaction của test và tự rollback sau mỗi ca, nên không để lại tag nào trong CSDL dev. Test dùng chung hàm đăng nhập ở `src/test/.../support/TestAuth.java`; test controller mới sau này dùng lại nó. `GoalControllerTest` và `ProjectControllerTest` cũng chạy trong transaction và rollback; `ProgressCalculatorTest`, `WorkStatusRulesTest`, `TaskStateRulesTest`, `BlockingRulesTest` và `EventTimesTest` (bộ test biên múi giờ của lịch) là test thuần, không dùng Spring hay CSDL; `TaskControllerTest`, `TaskBlockingControllerTest` và `EventControllerTest` chạy trong transaction và rollback như các test controller khác (hàm gọi API dùng chung ở `support/ApiCalls.java`).
 * Chạy lệnh trong thư mục `backend/` (nơi có `pom.xml`) để ứng dụng tìm thấy `../.env`.
 * Lệnh test:
   ```powershell
@@ -241,18 +256,31 @@ docker compose up -d
 Lệnh `down -v` **xóa toàn bộ dữ liệu** trong volume `pis_pgdata`. Chỉ dùng khi không cần giữ dữ liệu. Sau khi dựng lại, bảng `app_user` trống; lần khởi động backend kế tiếp tự tạo lại tài khoản chủ từ `.env`.
 
 ### Áp dụng migration có CHECK mới
-V2, V3 và V4 thêm ràng buộc `CHECK`. `ADD CONSTRAINT` sẽ báo lỗi (và backend không khởi động) nếu dữ liệu cũ vi phạm. Migration **không điền tạm** mốc thời gian cho dòng cũ, vì điền theo đoán là bịa ra dữ liệu hành vi. Trước lần chạy backend đầu tiên có các file này, kiểm tra bốn con số:
+V2, V3, V4 và V5 thêm ràng buộc `CHECK`. `ADD CONSTRAINT` sẽ báo lỗi (và backend không khởi động) nếu dữ liệu cũ vi phạm. Migration **không điền tạm** mốc thời gian cho dòng cũ, vì điền theo đoán là bịa ra dữ liệu hành vi. Trước lần chạy backend đầu tiên có các file này, kiểm tra bốn con số:
 ```powershell
 docker exec -it pis_postgres psql -U pis_user -d pis_db -c "select (select count(*) from core.task) as task, (select count(*) from core.goal where status = 'COMPLETED') as goal_completed, (select count(*) from core.project where status = 'COMPLETED') as project_completed, (select count(*) from core.task_reschedule_history) as reschedule;"
 ```
-Cả bốn phải bằng 0. Nếu khác 0, xem từng dòng và sửa hoặc xóa thủ công trước. Sau khi backend chạy, xác nhận:
+Cả bốn phải bằng 0. Nếu khác 0, xem từng dòng và sửa hoặc xóa thủ công trước. Riêng `V5` (sự kiện cả ngày dài ít nhất một ngày), CSDL đã chạy tới V4 chỉ cần kiểm số dòng vi phạm bằng 0:
+```powershell
+docker exec -it pis_postgres psql -U pis_user -d pis_db -c "select count(*) as all_day_too_short from core.calendar_event where is_all_day and end_at <= start_at;"
+```
+Sau khi backend chạy, xác nhận:
 ```powershell
 docker exec -it pis_postgres psql -U pis_user -d pis_db -c "select version, description, success from core.flyway_schema_history order by installed_rank;"
 ```
-Phải thấy bốn dòng (1 đến 4), cột `success` đều là `t`.
+Phải thấy năm dòng (1 đến 5), cột `success` đều là `t`.
 
 ### Quy tắc khi thay đổi CSDL
 * `V1__init.sql` đã được làm lại một lần (từ 13 bảng xuống 10 bảng) khi chưa có dữ liệu thật. Từ khi có dữ liệu cần giữ thì **không sửa V1 nữa**, vì Flyway lưu checksum và sẽ báo lỗi `Migration checksum mismatch`.
 * Mọi thay đổi mới (thêm cột, thêm bảng...) viết thành file migration mới trong cùng thư mục: `V2__...sql`, `V3__...sql`... (tên theo dạng `V<số>__<mô_tả>.sql`, **hai** dấu gạch dưới). Mỗi migration làm một việc.
 * Các giá trị trong `CHECK ... IN (...)` phải khớp từng chữ với enum trong mã Java.
 * Thứ tự đồng bộ khi đổi thiết kế: SRS/Entities → Conceptual ERD → `PIS_Logical_ERD.dbml` → `V1__init.sql` hoặc migration mới → README và ERD png.
+
+## 📝 Việc để sau (backlog)
+Các việc đã nhận ra nhưng chủ ý chưa làm, ghi lại để không bị bỏ sót:
+* **Giờ của Task theo múi giờ tài khoản.** Trang Task đang đổi và hiển thị `dueAt` theo múi giờ **trình duyệt** (`lib/format.ts`). Hiện chưa sai vì trình duyệt và tài khoản cùng giờ Việt Nam, nhưng nên chuyển sang múi giờ tài khoản cho thống nhất với lịch.
+* **Tag trùng tên chỉ khác hoa thường** (ví dụ "học" và "Học"): tên Tag hiện phân biệt hoa thường. Muốn coi là một thì cần migration chỉ mục duy nhất trên `lower(name)`, sau khi gộp hoặc xóa các Tag trùng.
+* **"Hủy N việc còn mở rồi hoàn thành" cho Project:** cần một thao tác nguyên tử ở backend.
+* **Swagger chưa ghi tài liệu phản hồi 409** (`ProblemDetail` kèm `code`): thêm `@ResponseStatus(HttpStatus.CONFLICT)` vào `ApiExceptionHandler` nếu muốn có kiểu trong `schema.d.ts`.
+* **Lịch:** lưới tháng, hiển thị hạn của Task trong lịch, phát hiện trùng giờ; chuyển sang cột `DATE` cho sự kiện cả ngày khi gặp điều kiện ở luật E7.
+* **Tài liệu tự cập nhật tay:** dán `SRS_A3-A5_cap_nhat.md` (kể cả mục E1 đến E8) vào `PIS.docx` và file xlsx; cập nhật `PIS_Entities_Attributes.xlsx`; xuất lại ảnh ERD từ DBML.

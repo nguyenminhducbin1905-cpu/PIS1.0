@@ -1,5 +1,5 @@
 // PIS 1.0 - Logical ERD (dán vào https://dbdiagram.io/d)
-// Quy ước tên bảng: snake_case chữ thường, khớp với các migration trong backend/src/main/resources/db/migration (V1 đến V4)
+// Quy ước tên bảng: snake_case chữ thường, khớp với các migration trong backend/src/main/resources/db/migration (V1 đến V5)
 // (migration là nguồn chuẩn của CSDL; file này là bản thiết kế/sơ đồ để vẽ ERD).
 // Các ghi chú 'CHECK ...' ở đây là ràng buộc THẬT trong migration (DBML chỉ ghi chú, không sinh CHECK).
 // Luật nghiệp vụ đi kèm: DocumentTestDatabase/SRS_A3-A5_cap_nhat.md.
@@ -111,9 +111,9 @@ Table calendar_event {
   title varchar(255) [not null]
   description text
   location varchar(255)
-  start_at timestamptz [not null]
-  end_at timestamptz [not null, note: 'CHECK end_at >= start_at']
-  is_all_day boolean [not null, default: false]
+  start_at timestamptz [not null, note: 'Ca ngay: 00:00 ngay dau theo app_user.timezone (luat E2)']
+  end_at timestamptz [not null, note: 'CHECK end_at >= start_at; ca ngay: 00:00 ngay sau ngay cuoi (loai tru), V5: CHECK end_at > start_at khi ca ngay']
+  is_all_day boolean [not null, default: false, note: 'Quy doi gio dia phuong o dung mot lop EventTimes (luat E2, E7)']
   indexes {
     project_id [name: 'idx_event_project']
     task_id [name: 'idx_event_task']
