@@ -18,6 +18,7 @@ import {
 } from "./task-api"
 import {
   TaskForm,
+  type BlockerOption,
   type ParentOption,
   type ProjectOption,
   type TagOption,
@@ -28,7 +29,7 @@ import { isOpenStatus } from "./task-labels"
 const FORM_ERRORS = {
   400: "Dữ liệu không hợp lệ (tiêu đề tối đa 255 ký tự, số phút không âm, Tag, Project hoặc task cha không tồn tại).",
   404: "Task không còn tồn tại.",
-  409: "Không thực hiện được: Project hoặc Goal chứa task đã đóng, task cha đã hủy, hoặc subtask không thể có subtask. Hãy khôi phục khối đó trước.",
+  409: "Không thực hiện được: Project hoặc Goal chứa task đã đóng, task cha đã hủy, subtask không thể có subtask, hoặc quan hệ chặn tạo vòng chờ nhau (kể cả giữa task cha và subtask của nó). Hãy khôi phục hoặc đổi quan hệ rồi thử lại.",
 }
 
 const STALE = "Trạng thái đã thay đổi, danh sách đã được làm mới."
@@ -65,6 +66,8 @@ export function TaskPage() {
       : Number(scopeValue)
 
   const { data: tasks, isPending, isError, error } = useTasks(scope)
+  // Danh sach day du de chon task chan (cho phep chan xuyen Project, Inbox) va dem task dang cho khi xoa.
+  const { data: allTasks } = useTasks("all")
   const { data: projects } = useProjects()
   const { data: tags } = useTags()
   const createTask = useCreateTask()
@@ -119,6 +122,34 @@ export function TaskPage() {
       .map((root) => ({ id: root.id, title: root.title }))
   }
 
+  /**
+   * Task dang mo co the chan task nay (tu moi Project va Inbox); bo task do, cha, con cua no va (khi them
+   * subtask) cha co dinh. Giu task chan hien tai du da dong de form hien dung gia tri.
+   */
+  function blockerOptionsFor(
+    task?: Task,
+    extraExcludedId?: number
+  ): BlockerOption[] {
+    return (allTasks ?? [])
+      .filter(
+        (candidate) =>
+          candidate.id !== task?.id &&
+          candidate.id !== extraExcludedId &&
+          candidate.id !== task?.parentTaskId &&
+          candidate.parentTaskId !== task?.id &&
+          (isOpenStatus(candidate.status) ||
+            candidate.id === task?.blockedByTaskId)
+      )
+      .map((candidate) => ({
+        id: candidate.id,
+        title: candidate.title,
+        where:
+          candidate.projectId === undefined
+            ? "Inbox"
+            : (projectNames.get(candidate.projectId) ?? ""),
+      }))
+  }
+
   function openPanel(kind: Panel["kind"], taskId: number) {
     updateTask.reset()
     createTask.reset()
@@ -150,9 +181,15 @@ export function TaskPage() {
 
   function handleDelete(task: Task) {
     const subtasks = childrenOf.get(task.id)?.length ?? 0
+    const waiting = (allTasks ?? []).filter(
+      (other) => other.blockedByTaskId === task.id
+    ).length
     const confirmed = window.confirm(
       `Xóa vĩnh viễn "${task.title}"? ` +
         (subtasks > 0 ? `Sẽ xóa luôn ${subtasks} subtask. ` : "") +
+        (waiting > 0
+          ? `${waiting} task đang chờ task này sẽ được mở chặn. `
+          : "") +
         "Cũng xóa nhắc việc, liên kết Tag và lịch sử dời hạn của task. Nếu chỉ bỏ dở việc, hãy dùng Hủy việc."
     )
     if (confirmed) {
@@ -188,12 +225,14 @@ export function TaskPage() {
               priority: task.priority,
               projectId: task.projectId,
               parentTaskId: task.parentTaskId,
+              blockedByTaskId: task.blockedByTaskId,
               estimatedMinutes: task.estimatedMinutes,
               actualMinutes: task.actualMinutes,
               tagIds: task.tagIds,
             }}
             projects={projectOptions}
             parents={parentOptionsFor(task)}
+            blockers={blockerOptionsFor(task)}
             tags={tagOptions}
             lockProject={task.parentTaskId !== undefined}
             lockParent={subtaskCount > 0}
@@ -251,6 +290,7 @@ export function TaskPage() {
           initial={{ parentTaskId: task.id, projectId: task.projectId }}
           projects={projectOptions}
           parents={[{ id: task.id, title: task.title }]}
+          blockers={blockerOptionsFor(undefined, task.id)}
           tags={tagOptions}
           lockProject
           lockParent
@@ -337,6 +377,7 @@ export function TaskPage() {
             }}
             projects={projectOptions}
             parents={parentOptionsFor()}
+            blockers={blockerOptionsFor()}
             tags={tagOptions}
             submitLabel="Thêm task"
             pending={createTask.isPending}

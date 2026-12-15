@@ -14,6 +14,8 @@ export type TaskFormValues = {
   priority: Priority
   projectId?: number
   parentTaskId?: number
+  /** Task ma task nay phai cho (rong = khong bi chan). */
+  blockedByTaskId?: number
   estimatedMinutes?: number
   actualMinutes?: number
   tagIds: number[]
@@ -24,6 +26,8 @@ export type TaskFormValues = {
 /** closed = Project da dong (hoan thanh hoac cat di): khong dua viec dang mo vao duoc (R7). */
 export type ProjectOption = { id: number; name: string; closed: boolean }
 export type ParentOption = { id: number; title: string }
+/** Task co the chan task khac; where = ten Project hoac Inbox de nguoi dung phan biet task trung ten. */
+export type BlockerOption = { id: number; title: string; where: string }
 export type TagOption = { id: number; name: string }
 
 type TaskFormProps = {
@@ -32,6 +36,8 @@ type TaskFormProps = {
   projects: ProjectOption[]
   /** Cac task thuong co the lam cha. */
   parents: ParentOption[]
+  /** Cac task dang mo co the chon lam task chan; backend van kiem tra vong va quan he cha-con. */
+  blockers: BlockerOption[]
   tags: TagOption[]
   /** Subtask luon cung Project voi cha nen khong chon Project rieng duoc (R2). */
   lockProject?: boolean
@@ -53,6 +59,7 @@ export function TaskForm({
   initial,
   projects,
   parents,
+  blockers,
   tags,
   lockProject,
   lockParent,
@@ -72,6 +79,11 @@ export function TaskForm({
   )
   const [parentId, setParentId] = useState(
     initial?.parentTaskId === undefined ? "" : String(initial.parentTaskId)
+  )
+  const [blockerId, setBlockerId] = useState(
+    initial?.blockedByTaskId === undefined
+      ? ""
+      : String(initial.blockedByTaskId)
   )
   const [estimated, setEstimated] = useState(
     initial?.estimatedMinutes === undefined
@@ -104,6 +116,7 @@ export function TaskForm({
       priority,
       projectId: projectId === "" ? undefined : Number(projectId),
       parentTaskId: parentId === "" ? undefined : Number(parentId),
+      blockedByTaskId: blockerId === "" ? undefined : Number(blockerId),
       estimatedMinutes: toMinutes(estimated),
       actualMinutes: toMinutes(actual),
       tagIds,
@@ -186,6 +199,28 @@ export function TaskForm({
             </option>
           ))}
         </NativeSelect>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={`${formId}-blocker`}>Bị chặn bởi</Label>
+        <NativeSelect
+          id={`${formId}-blocker`}
+          value={blockerId}
+          onChange={(event) => setBlockerId(event.target.value)}
+        >
+          <option value="">Không bị chặn</option>
+          {blockers.map((blocker) => (
+            <option key={blocker.id} value={blocker.id}>
+              {blocker.where
+                ? `${blocker.title} (${blocker.where})`
+                : blocker.title}
+            </option>
+          ))}
+        </NativeSelect>
+        <p className="text-xs text-muted-foreground">
+          Chỉ là gợi ý hiển thị: task vẫn đổi trạng thái được. Hệ thống từ chối
+          nếu tạo vòng chờ nhau, hoặc chặn giữa task cha và subtask của nó.
+        </p>
       </div>
 
       <div className="flex flex-wrap gap-3">

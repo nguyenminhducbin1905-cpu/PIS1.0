@@ -134,6 +134,20 @@ export function TaskItem({
         {details.map((text) => (
           <span key={text}>{text}</span>
         ))}
+        {task.blockedByTaskId !== undefined && (
+          <span
+            className={cn(
+              "rounded-full px-2 py-0.5",
+              task.blocked
+                ? "bg-destructive/10 font-medium text-destructive"
+                : "bg-muted"
+            )}
+          >
+            {task.blocked
+              ? `Đang bị chặn bởi "${task.blockedByTitle ?? "?"}"`
+              : `Phụ thuộc "${task.blockedByTitle ?? "?"}" (không còn chặn)`}
+          </span>
+        )}
         {tagNames.map((name) => (
           <span key={name} className="rounded-full bg-muted px-2 py-0.5">
             {name}
