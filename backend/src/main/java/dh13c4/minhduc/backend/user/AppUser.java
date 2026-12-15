@@ -10,8 +10,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * Tai khoan chu (bang core.app_user). Chi map cac cot dang dung cho xac thuc;
- * telegram_chat_id, timezone... se them khi use case can.
+ * Tai khoan chu (bang core.app_user). Chi map cac cot dang dung; telegram_chat_id se them khi lam Reminder.
  */
 @Entity
 @Table(name = "app_user")
@@ -27,4 +26,12 @@ public class AppUser {
     private String username;
 
     private String passwordHash;
+
+    /**
+     * Mui gio cua tai khoan (vi du Asia/Ho_Chi_Minh), dung de quy doi ngay gio dia phuong cua lich (SRS E2).
+     * Chi doc trong 1.0: khong chen, khong sua tu Java (DB dien mac dinh); doi mui gio bat buoc neo lai su kien
+     * ca ngay (SRS E7) nen chua mo.
+     */
+    @Column(insertable = false, updatable = false)
+    private String timezone;
 }
