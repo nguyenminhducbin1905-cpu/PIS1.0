@@ -1,0 +1,313 @@
+package dh13c4.minhduc.backend.schema;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.sql.SQLException;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Dac ta chay duoc cua cac rang buoc CHECK va UNIQUE trong DB (V1 den V5). Ghi thang bang SQL, KHONG qua service:
+ * day la luoi an toan cuoi cung, phai dung duoc ca khi Java co loi. Moi ca sai kiem ma loi PostgreSQL (23514 CHECK,
+ * 23505 UNIQUE) VA ten rang buoc, de chac dung rang buoc do da chan. Chay tren pis_test, rollback sau moi ca.
+ *
+ * <p>Luu y PostgreSQL: sau mot cau loi, transaction bi huy; nen moi ca loi la cau cuoi cua mot lan chay rieng.
+ */
+@SpringBootTest
+@Transactional
+class SchemaCheckConstraintsTest {
+
+    private static final String CHECK_VIOLATION = "23514";
+    private static final String UNIQUE_VIOLATION = "23505";
+
+    /** Moi CHECK cua schema core phai co dac ta o day; them CHECK moi ma quen dac ta thi ca kiem danh muc se do. */
+    private static final Set<String> SPECIFIED_CHECKS = Set.of(
+            "ck_goal_status", "ck_goal_dates", "ck_goal_completed_at",
+            "ck_project_status", "ck_project_dates", "ck_project_completed_at",
+            "ck_task_status", "ck_task_priority", "ck_task_progress", "ck_task_done_progress",
+            "ck_task_todo_progress", "ck_task_not_self_parent", "ck_task_not_self_blocked", "ck_task_minutes",
+            "ck_task_completed_at", "ck_task_cancelled_at", "ck_task_full_progress",
+            "ck_event_time", "ck_event_all_day_length",
+            "ck_reminder_target", "ck_reminder_status",
+            "ck_notification_status",
+            "ck_reschedule_source", "ck_reschedule_changed");
+
+    private static final Set<String> SPECIFIED_UNIQUES = Set.of(
+            "app_user_username_key", "app_user_telegram_chat_id_key", "tag_name_key");
+
+    private static final String T1 = "'2031-03-20 09:00:00+00'";
+    private static final String T2 = "'2031-03-20 10:00:00+00'";
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    // ---- Danh muc: khong co rang buoc nao nam ngoai dac ta ----
+
+    @Test
+    void everyCheckAndUniqueConstraintOfTheSchemaIsSpecifiedHere() {
+        List<String> checks = constraintNames("c");
+        List<String> uniques = constraintNames("u");
+
+        assertThat(checks).containsExactlyInAnyOrderElementsOf(SPECIFIED_CHECKS);
+        assertThat(uniques).containsExactlyInAnyOrderElementsOf(SPECIFIED_UNIQUES);
+    }
+
+    // ---- CHECK tren mot dong (khong can dong khac) ----
+
+    static Stream<Arguments> singleRowViolations() {
+        return Stream.of(
+                // goal. Trang thai la vi pham CA ck_goal_status lan ck_goal_completed_at (CHECK nay chi nhan ba trang
+                // thai hop le); PostgreSQL kiem CHECK theo thu tu ten va chi bao cai dau tien, nen chap nhan ca hai ten.
+                Arguments.of("goal: trang thai la", "ck_goal_status|ck_goal_completed_at",
+                        "insert into core.goal (name, status) values ('zz-test', 'DONE')"),
+                Arguments.of("goal: han truoc ngay bat dau", "ck_goal_dates",
+                        "insert into core.goal (name, start_date, due_date) values ('zz-test', '2031-01-10', '2031-01-09')"),
+                Arguments.of("goal: COMPLETED ma thieu completed_at", "ck_goal_completed_at",
+                        "insert into core.goal (name, status) values ('zz-test', 'COMPLETED')"),
+                Arguments.of("goal: ACTIVE ma co completed_at", "ck_goal_completed_at",
+                        "insert into core.goal (name, completed_at) values ('zz-test', " + T1 + ")"),
+                // project (trang thai la: cung ly do nhu goal)
+                Arguments.of("project: trang thai la", "ck_project_status|ck_project_completed_at",
+                        "insert into core.project (name, status) values ('zz-test', 'DONE')"),
+                Arguments.of("project: han truoc ngay bat dau", "ck_project_dates",
+                        "insert into core.project (name, start_date, due_date) values ('zz-test', '2031-01-10', '2031-01-09')"),
+                Arguments.of("project: COMPLETED ma thieu completed_at", "ck_project_completed_at",
+                        "insert into core.project (name, status) values ('zz-test', 'COMPLETED')"),
+                Arguments.of("project: ACTIVE ma co completed_at", "ck_project_completed_at",
+                        "insert into core.project (name, completed_at) values ('zz-test', " + T1 + ")"),
+                // task (V1)
+                Arguments.of("task: trang thai la", "ck_task_status",
+                        "insert into core.task (title, status) values ('zz-test', 'BLOCKED')"),
+                Arguments.of("task: uu tien ngoai 1, 2, 3", "ck_task_priority",
+                        "insert into core.task (title, priority) values ('zz-test', 4)"),
+                Arguments.of("task: tien do am", "ck_task_progress",
+                        "insert into core.task (title, status, progress) values ('zz-test', 'IN_PROGRESS', -1)"),
+                Arguments.of("task: DONE ma tien do khac 100", "ck_task_done_progress",
+                        "insert into core.task (title, status, progress, completed_at) values ('zz-test', 'DONE', 50, " + T1 + ")"),
+                Arguments.of("task: TODO ma tien do khac 0", "ck_task_todo_progress",
+                        "insert into core.task (title, status, progress) values ('zz-test', 'TODO', 30)"),
+                Arguments.of("task: so phut uoc tinh am", "ck_task_minutes",
+                        "insert into core.task (title, estimated_minutes) values ('zz-test', -1)"),
+                Arguments.of("task: so phut thuc te am", "ck_task_minutes",
+                        "insert into core.task (title, actual_minutes) values ('zz-test', -1)"),
+                // task (V2)
+                Arguments.of("task: DONE ma thieu completed_at", "ck_task_completed_at",
+                        "insert into core.task (title, status, progress) values ('zz-test', 'DONE', 100)"),
+                Arguments.of("task: chua DONE ma co completed_at", "ck_task_completed_at",
+                        "insert into core.task (title, status, progress, completed_at) values ('zz-test', 'IN_PROGRESS', 10, " + T1 + ")"),
+                Arguments.of("task: CANCELLED ma thieu cancelled_at", "ck_task_cancelled_at",
+                        "insert into core.task (title, status, progress) values ('zz-test', 'CANCELLED', 10)"),
+                Arguments.of("task: chua huy ma co cancelled_at", "ck_task_cancelled_at",
+                        "insert into core.task (title, cancelled_at) values ('zz-test', " + T1 + ")"),
+                Arguments.of("task: 100% ma chua DONE", "ck_task_full_progress",
+                        "insert into core.task (title, status, progress) values ('zz-test', 'IN_PROGRESS', 100)"),
+                // calendar_event (V1, V5)
+                Arguments.of("su kien: ket thuc truoc bat dau", "ck_event_time",
+                        "insert into core.calendar_event (title, start_at, end_at) values ('zz-test', " + T2 + ", " + T1 + ")"),
+                Arguments.of("su kien ca ngay: dai 0 phut", "ck_event_all_day_length",
+                        "insert into core.calendar_event (title, start_at, end_at, is_all_day) values ('zz-test', " + T1 + ", " + T1 + ", true)"),
+                // reminder, notification_log
+                Arguments.of("nhac viec: khong gan task cung khong gan su kien", "ck_reminder_target",
+                        "insert into core.reminder (remind_at) values (" + T1 + ")"),
+                Arguments.of("nhat ky gui: trang thai la", "ck_notification_status",
+                        "insert into core.notification_log (message, status) values ('zz-test', 'PENDING')"));
+    }
+
+    /** constraints: mot ten, hoac nhieu ten cach nhau boi | khi dong sai vi pham nhieu CHECK cung luc. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("singleRowViolations")
+    void aSingleRowViolationIsRejectedByTheNamedCheck(String description, String constraints, String sql) {
+        assertViolates(CHECK_VIOLATION, Set.of(constraints.split("\\|")), () -> jdbc.update(sql));
+    }
+
+    // ---- CHECK can dong khac (task, su kien da co) ----
+
+    @Test
+    void aTaskCannotBeItsOwnParent() {
+        long task = insertTask();
+
+        assertViolates(CHECK_VIOLATION, "ck_task_not_self_parent",
+                () -> jdbc.update("update core.task set parent_task_id = task_id where task_id = ?", task));
+    }
+
+    @Test
+    void aTaskCannotBlockItself() {
+        long task = insertTask();
+
+        assertViolates(CHECK_VIOLATION, "ck_task_not_self_blocked",
+                () -> jdbc.update("update core.task set blocked_by_task_id = task_id where task_id = ?", task));
+    }
+
+    @Test
+    void aReminderCannotTargetBothATaskAndAnEvent() {
+        long task = insertTask();
+        long event = insertEvent();
+
+        assertViolates(CHECK_VIOLATION, "ck_reminder_target",
+                () -> jdbc.update("insert into core.reminder (task_id, event_id, remind_at) values (?, ?, " + T1 + ")",
+                        task, event));
+    }
+
+    /** SKIPPED chua co trong CHECK (luat R12 de lat Reminder chot, can migration); ca nay ghi lai hien trang. */
+    @Test
+    void aReminderStatusOutsideTheListIsRejected() {
+        long task = insertTask();
+
+        assertViolates(CHECK_VIOLATION, "ck_reminder_status",
+                () -> jdbc.update("insert into core.reminder (task_id, remind_at, status) values (?, " + T1 + ", 'SKIPPED')",
+                        task));
+    }
+
+    @Test
+    void aRescheduleSourceOutsideTheListIsRejected() {
+        long task = insertTask();
+
+        assertViolates(CHECK_VIOLATION, "ck_reschedule_source",
+                () -> jdbc.update("insert into core.task_reschedule_history (task_id, new_due_at, source) values (?, "
+                        + T1 + ", 'SYSTEM')", task));
+    }
+
+    @Test
+    void aRescheduleWithBothDatesEmptyIsRejected() {
+        long task = insertTask();
+
+        assertViolates(CHECK_VIOLATION, "ck_reschedule_changed",
+                () -> jdbc.update("insert into core.task_reschedule_history (task_id) values (?)", task));
+    }
+
+    @Test
+    void aRescheduleWithTheSameDateIsRejected() {
+        long task = insertTask();
+
+        assertViolates(CHECK_VIOLATION, "ck_reschedule_changed",
+                () -> jdbc.update("insert into core.task_reschedule_history (task_id, old_due_at, new_due_at) values (?, "
+                        + T1 + ", " + T1 + ")", task));
+    }
+
+    // ---- UNIQUE ----
+
+    @Test
+    void usernamesAreUnique() {
+        jdbc.update("insert into core.app_user (username, password_hash) values ('zz-test-user', 'x')");
+
+        assertViolates(UNIQUE_VIOLATION, "app_user_username_key",
+                () -> jdbc.update("insert into core.app_user (username, password_hash) values ('zz-test-user', 'y')"));
+    }
+
+    @Test
+    void telegramChatIdsAreUniqueButMayBeEmptyForManyUsers() {
+        // Nhieu dong de trong chat id la hop le (UNIQUE bo qua NULL).
+        jdbc.update("insert into core.app_user (username, password_hash) values ('zz-test-1', 'x')");
+        jdbc.update("insert into core.app_user (username, password_hash) values ('zz-test-2', 'x')");
+        jdbc.update("insert into core.app_user (username, password_hash, telegram_chat_id) values ('zz-test-3', 'x', 'zz-chat')");
+
+        assertViolates(UNIQUE_VIOLATION, "app_user_telegram_chat_id_key",
+                () -> jdbc.update("insert into core.app_user (username, password_hash, telegram_chat_id) "
+                        + "values ('zz-test-4', 'x', 'zz-chat')"));
+    }
+
+    @Test
+    void tagNamesAreUnique() {
+        jdbc.update("insert into core.tag (name) values ('zz-test-tag')");
+
+        assertViolates(UNIQUE_VIOLATION, "tag_name_key",
+                () -> jdbc.update("insert into core.tag (name) values ('zz-test-tag')"));
+    }
+
+    /** Hien trang (muc Viec de sau): ten Tag phan biet hoa thuong, nen hai ten chi khac hoa thuong cung ton tai. */
+    @Test
+    void tagNamesDifferingOnlyInCaseAreCurrentlyBothAllowed() {
+        assertThatCode(() -> {
+            jdbc.update("insert into core.tag (name) values ('zz-test-hoc')");
+            jdbc.update("insert into core.tag (name) values ('ZZ-TEST-HOC')");
+        }).doesNotThrowAnyException();
+    }
+
+    // ---- Dong hop le: CHECK khong chan nham ----
+
+    @Test
+    void validRowsAtTheEdgesAreAccepted() {
+        long task = insertTask();
+        long event = insertEvent();
+
+        assertThatCode(() -> {
+            // Goal, Project: COMPLETED co moc; ARCHIVED co hoac khong co moc; han trung ngay bat dau.
+            for (String table : List.of("goal", "project")) {
+                jdbc.update("insert into core." + table + " (name, status, completed_at) values ('zz-test', 'COMPLETED', " + T1 + ")");
+                jdbc.update("insert into core." + table + " (name, status) values ('zz-test', 'ARCHIVED')");
+                jdbc.update("insert into core." + table + " (name, status, completed_at) values ('zz-test', 'ARCHIVED', " + T1 + ")");
+                jdbc.update("insert into core." + table + " (name, start_date, due_date) values ('zz-test', '2031-01-10', '2031-01-10')");
+            }
+            // Task: DONE 100 co moc; CANCELLED giu tien do do dang; IN_PROGRESS 0 va 99; so phut 0.
+            jdbc.update("insert into core.task (title, status, progress, completed_at) values ('zz-test', 'DONE', 100, " + T1 + ")");
+            jdbc.update("insert into core.task (title, status, progress, cancelled_at) values ('zz-test', 'CANCELLED', 40, " + T1 + ")");
+            jdbc.update("insert into core.task (title, status, progress) values ('zz-test', 'IN_PROGRESS', 0)");
+            jdbc.update("insert into core.task (title, status, progress) values ('zz-test', 'IN_PROGRESS', 99)");
+            jdbc.update("insert into core.task (title, estimated_minutes, actual_minutes) values ('zz-test', 0, 0)");
+            // Su kien: co gio dai 0 phut; ca ngay dung mot ngay.
+            jdbc.update("insert into core.calendar_event (title, start_at, end_at) values ('zz-test', " + T1 + ", " + T1 + ")");
+            jdbc.update("insert into core.calendar_event (title, start_at, end_at, is_all_day) "
+                    + "values ('zz-test', '2031-03-19 17:00:00+00', '2031-03-20 17:00:00+00', true)");
+            // Nhac viec cho task hoac su kien, ba trang thai hop le; nhat ky gui SENT va FAILED.
+            jdbc.update("insert into core.reminder (task_id, remind_at, status) values (?, " + T1 + ", 'PENDING')", task);
+            jdbc.update("insert into core.reminder (event_id, remind_at, status) values (?, " + T1 + ", 'SENT')", event);
+            jdbc.update("insert into core.reminder (task_id, remind_at, status) values (?, " + T1 + ", 'FAILED')", task);
+            jdbc.update("insert into core.notification_log (message, status) values ('zz-test', 'SENT')");
+            jdbc.update("insert into core.notification_log (message, status) values ('zz-test', 'FAILED')");
+            // Lich su doi han: dat han lan dau (USER), bo han (AI).
+            jdbc.update("insert into core.task_reschedule_history (task_id, new_due_at, source) values (?, " + T1 + ", 'USER')", task);
+            jdbc.update("insert into core.task_reschedule_history (task_id, old_due_at, source) values (?, " + T1 + ", 'AI')", task);
+        }).doesNotThrowAnyException();
+    }
+
+    // ---- Ham phu ----
+
+    private long insertTask() {
+        return jdbc.queryForObject("insert into core.task (title) values ('zz-test-task') returning task_id", Long.class);
+    }
+
+    private long insertEvent() {
+        return jdbc.queryForObject("insert into core.calendar_event (title, start_at, end_at) values ('zz-test-event', "
+                + T1 + ", " + T2 + ") returning event_id", Long.class);
+    }
+
+    /** contype: 'c' la CHECK, 'u' la UNIQUE; chi lay schema core. */
+    private List<String> constraintNames(String type) {
+        return jdbc.queryForList("""
+                select c.conname
+                from pg_constraint c
+                join pg_namespace n on n.oid = c.connamespace
+                where n.nspname = 'core' and c.contype = ?
+                """, String.class, type);
+    }
+
+    /** Cau lenh phai bi DB tu choi voi dung ma loi PostgreSQL va dung ten rang buoc. */
+    private static void assertViolates(String sqlState, String constraint, ThrowingCallable statement) {
+        assertViolates(sqlState, Set.of(constraint), statement);
+    }
+
+    /** Nhu tren, nhung chap nhan mot trong cac ten (dong sai vi pham nhieu CHECK, PostgreSQL bao cai dau tien). */
+    private static void assertViolates(String sqlState, Set<String> constraints, ThrowingCallable statement) {
+        assertThatThrownBy(statement)
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .satisfies(error -> {
+                    Throwable cause = ((DataIntegrityViolationException) error).getMostSpecificCause();
+                    assertThat(cause).isInstanceOf(SQLException.class);
+                    assertThat(((SQLException) cause).getSQLState()).isEqualTo(sqlState);
+                    assertThat(constraints).anyMatch(name -> cause.getMessage().contains("\"" + name + "\""));
+                });
+    }
+}
