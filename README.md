@@ -205,6 +205,8 @@ Ghi chú hành vi: task có subtask khác CANCELLED thì `hasEligibleSubtasks = 
 
 **Chặn lẫn nhau** (`blockedByTaskId`): mỗi task bị chặn bởi tối đa một task, nhiều task có thể cùng chờ một task, được chặn xuyên Project và Inbox. `blocked = true` chỉ là **cờ hiển thị** tính khi đọc (task đang mở và task chặn còn mở), không ép buộc trạng thái. Backend từ chối (409) khi tạo vòng chờ nhau (vòng thẳng, vòng dài, vòng ngầm qua quan hệ cha chờ các con) và khi task cha và subtask của nó chặn nhau; tự chặn chính mình hoặc task chặn không tồn tại là 400. Xóa task chặn thì DB gỡ chặn cho các task đang chờ (`ON DELETE SET NULL`). Luật nằm ở `task/BlockingRules.java` (lớp thuần).
 
+**Mã lỗi nghiệp vụ (409):** phản hồi có dạng chuẩn RFC 9457 (`type`, `title`, `status`, `detail`) cộng trường **`code`** là một giá trị của `work/ConflictCode.java` (ví dụ `BLOCK_CYCLE`, `PARENT_CHILD_BLOCK`, `SUBTASK_DEPTH`, `HAS_SUBTASKS`, `PARENT_CANCELLED`, `PARENT_DERIVED`, `PROJECT_CLOSED`, `GOAL_CLOSED`, `TASK_CANCELLED`, `NOT_REOPENABLE`, `NOT_CANCELABLE`, `GOAL_HAS_ACTIVE_PROJECTS`, `PROJECT_HAS_OPEN_TASKS`, `INVALID_STATUS`; `CONFLICT` là mặc định). Giao diện đọc `code` để hiển thị đúng lý do (`describeApiError` nhận thêm bảng mã sang thông báo); `detail` chỉ dành cho lập trình viên. Tên mã là hợp đồng API nên đổi tên phải sửa cả giao diện. Lỗi 400, 404, 401 giữ nguyên, giao diện chỉ cần mã trạng thái.
+
 ### Chạy frontend
 Cần Node **22.22.0 trở lên** (yêu cầu của React Router 8). Các lệnh chạy trong thư mục `frontend/`.
 ```powershell
