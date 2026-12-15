@@ -34,6 +34,28 @@ const FORM_ERRORS = {
 
 const STALE = "Trạng thái đã thay đổi, danh sách đã được làm mới."
 
+/** Thông báo chính xác theo mã lỗi nghiệp vụ của backend (ConflictCode); ưu tiên hơn các câu chung theo mã trạng thái. */
+const CONFLICT_MESSAGES: Record<string, string> = {
+  BLOCK_CYCLE:
+    "Quan hệ chặn tạo vòng chờ nhau (A chờ B và B chờ lại A, trực tiếp hoặc qua nhiều task). Hãy chọn task chặn khác.",
+  PARENT_CHILD_BLOCK:
+    "Task cha và subtask của nó không chặn nhau (task cha vốn đã chờ các subtask).",
+  SUBTASK_DEPTH: "Subtask không thể có subtask (chỉ một cấp).",
+  HAS_SUBTASKS:
+    "Task đã có subtask nên không thể trở thành subtask của task khác.",
+  PARENT_CANCELLED: "Task cha đã hủy: hãy mở lại task cha trước.",
+  PARENT_DERIVED:
+    "Task cha tự tính trạng thái và tiến độ theo subtask, không đặt tay được. Hãy thao tác trên subtask.",
+  PROJECT_CLOSED:
+    "Project đã hoàn thành hoặc đã cất: hãy khôi phục Project trước.",
+  GOAL_CLOSED:
+    "Goal chứa Project đã hoàn thành hoặc đã cất: hãy khôi phục Goal trước.",
+  TASK_CANCELLED: "Task đã hủy: chỉ Mở lại được.",
+  NOT_REOPENABLE: "Chỉ mở lại được task đã xong hoặc đã hủy.",
+  NOT_CANCELABLE:
+    "Chỉ hủy được task đang mở (task đã xong phải mở lại trước, task đã hủy thì không hủy lại).",
+}
+
 /** 409 mang nghia khac nhau tuy thao tac. */
 function commandConflict(type: TaskCommand["type"]): string {
   switch (type) {
@@ -198,12 +220,16 @@ export function TaskPage() {
   }
 
   const commandMessage = command.isError
-    ? describeApiError(command.error, {
-        404: FORM_ERRORS[404],
-        409: command.variables
-          ? commandConflict(command.variables.type)
-          : STALE,
-      })
+    ? describeApiError(
+        command.error,
+        {
+          404: FORM_ERRORS[404],
+          409: command.variables
+            ? commandConflict(command.variables.type)
+            : STALE,
+        },
+        CONFLICT_MESSAGES
+      )
     : null
   const isRescheduleError = command.variables?.type === "reschedule"
   const pageCommandError = isRescheduleError ? null : commandMessage
@@ -240,7 +266,7 @@ export function TaskPage() {
             pending={updateTask.isPending}
             error={
               updateTask.isError
-                ? describeApiError(updateTask.error, FORM_ERRORS)
+                ? describeApiError(updateTask.error, FORM_ERRORS, CONFLICT_MESSAGES)
                 : null
             }
             onSubmit={(values) =>
@@ -298,7 +324,7 @@ export function TaskPage() {
           pending={createTask.isPending}
           error={
             createTask.isError
-              ? describeApiError(createTask.error, FORM_ERRORS)
+              ? describeApiError(createTask.error, FORM_ERRORS, CONFLICT_MESSAGES)
               : null
           }
           onSubmit={(values) =>
@@ -383,7 +409,7 @@ export function TaskPage() {
             pending={createTask.isPending}
             error={
               createTask.isError && panel === null
-                ? describeApiError(createTask.error, FORM_ERRORS)
+                ? describeApiError(createTask.error, FORM_ERRORS, CONFLICT_MESSAGES)
                 : null
             }
             onSubmit={(values) =>
@@ -438,7 +464,7 @@ export function TaskPage() {
       )}
       {deleteTask.isError && (
         <p role="alert" className="text-sm text-destructive">
-          {describeApiError(deleteTask.error, FORM_ERRORS)}
+          {describeApiError(deleteTask.error, FORM_ERRORS, CONFLICT_MESSAGES)}
         </p>
       )}
 

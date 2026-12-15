@@ -1,6 +1,24 @@
 import { ApiError } from "@/lib/api/errors"
 import { clearToken, getToken } from "@/lib/auth/token-store"
 
+/** Lay ma loi nghiep vu (truong "code") tu than loi JSON neu co; khong co hoac khong phai JSON thi undefined. */
+async function readErrorCode(response: Response): Promise<string | undefined> {
+  try {
+    const body: unknown = await response.json()
+    if (
+      typeof body === "object" &&
+      body !== null &&
+      "code" in body &&
+      typeof body.code === "string"
+    ) {
+      return body.code
+    }
+  } catch {
+    // Than loi rong hoac khong phai JSON (vi du 401 cua Spring Security): khong co ma.
+  }
+  return undefined
+}
+
 async function request<T>(
   method: string,
   path: string,
@@ -28,7 +46,11 @@ async function request<T>(
     clearToken()
   }
   if (!response.ok) {
-    throw new ApiError(response.status, response.statusText)
+    throw new ApiError(
+      response.status,
+      response.statusText,
+      await readErrorCode(response)
+    )
   }
   if (response.status === 204) {
     return undefined as T
