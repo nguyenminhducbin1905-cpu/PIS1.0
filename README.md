@@ -192,7 +192,7 @@ Tất cả endpoint cần token. Luật đầy đủ (R1 đến R12) ở `Docume
 | `GET` | `/` với lọc `projectId`, `inbox=true`, `parentTaskId`, `status` | 200, xếp ưu tiên cao trước, hạn gần trước |
 | `GET` | `/{id}` | 200, hoặc 404 |
 | `POST` | `/` | 201, task mới luôn TODO và progress 0; `dueAt` chỉ đặt được lúc tạo. 400 nếu dữ liệu sai (tiêu đề rỗng hoặc quá 255 ký tự, số phút âm, tag/project/cha không tồn tại); 409 nếu tạo việc mở trong khối đã đóng hoặc subtask của subtask |
-| `PUT` | `/{id}` | 200. Sửa nội dung, tag (thay toàn bộ), đổi Project hoặc cha; **không** có `status`, `progress`, `dueAt` |
+| `PUT` | `/{id}` | 200. Sửa nội dung, tag (thay toàn bộ), đổi Project, cha hoặc task chặn (`blockedByTaskId`, bỏ trống là gỡ chặn); **không** có `status`, `progress`, `dueAt` |
 | `PUT` | `/{id}/progress` | 200. Đặt 0 đến 100 cho task lá (R3) |
 | `PUT` | `/{id}/status` | 200. Đặt `TODO`, `IN_PROGRESS` hoặc `DONE` cho task lá |
 | `POST` | `/{id}/reopen` | 200. Mở lại task DONE hoặc CANCELLED (task lá về TODO, 0) |
@@ -202,6 +202,8 @@ Tất cả endpoint cần token. Luật đầy đủ (R1 đến R12) ở `Docume
 | `DELETE` | `/{id}` | 204. Xóa luôn subtask, nhắc việc, liên kết Tag, lịch sử dời hạn; tính lại task cha nếu là subtask |
 
 Ghi chú hành vi: task có subtask khác CANCELLED thì `hasEligibleSubtasks = true` và status, progress do subtask quyết định (đặt tay trả 409); subtask chỉ một cấp và luôn cùng Project với cha; việc mở không đưa được vào khối đã đóng (Project COMPLETED/ARCHIVED, Goal đã đóng, task cha CANCELLED) và việc đã đóng không mở lại được trong khối đó (409). Hủy là đóng việc nên được phép cả trong khối đã đóng.
+
+**Chặn lẫn nhau** (`blockedByTaskId`): mỗi task bị chặn bởi tối đa một task, nhiều task có thể cùng chờ một task, được chặn xuyên Project và Inbox. `blocked = true` chỉ là **cờ hiển thị** tính khi đọc (task đang mở và task chặn còn mở), không ép buộc trạng thái. Backend từ chối (409) khi tạo vòng chờ nhau (vòng thẳng, vòng dài, vòng ngầm qua quan hệ cha chờ các con) và khi task cha và subtask của nó chặn nhau; tự chặn chính mình hoặc task chặn không tồn tại là 400. Xóa task chặn thì DB gỡ chặn cho các task đang chờ (`ON DELETE SET NULL`). Luật nằm ở `task/BlockingRules.java` (lớp thuần).
 
 ### Chạy frontend
 Cần Node **22.22.0 trở lên** (yêu cầu của React Router 8). Các lệnh chạy trong thư mục `frontend/`.
@@ -214,14 +216,14 @@ npm run dev
 * **Sinh kiểu dữ liệu từ API:** chạy backend ở profile `dev` (xem mục Xác thực) rồi chạy `npm run gen:api`. Lệnh đọc `http://localhost:8080/v3/api-docs` và ghi `src/lib/api/schema.d.ts`. File này được commit và bị Prettier/ESLint bỏ qua; chạy lại mỗi khi API backend thay đổi.
 * **Gói `openapi-typescript`** khai báo cần TypeScript 5 trong khi dự án dùng TypeScript 6, nên `package.json` có khối `overrides` để npm không báo xung đột. Giữ khối này khi cài lại gói.
 * **Kiểm tra mã:** `npm run build` (kiểm kiểu rồi đóng gói) và `npm run lint`.
-* **Giao diện:** `/login` (đăng nhập bằng tài khoản trong `.env` của backend), `/goals` (Goal: thêm, sửa, xóa, Hoàn thành, Cất đi, Khôi phục, Mở lại, tiến độ), `/projects` (Project: như Goal, thêm bộ lọc và ô chọn Goal), `/tasks` (Task: xem theo Tất cả, Inbox hoặc một Project; subtask thụt vào dưới cha; đặt tiến độ, Xong, Mở lại, **Hủy việc là nút chính**, Đổi hạn kèm lịch sử, Thêm subtask, gắn Tag; **Xóa vĩnh viễn nằm trong menu "Thêm"** và có xác nhận nói rõ hậu quả, kèm số subtask) và `/tags`; đường dẫn khác chuyển về `/goals`. Mục đã cất ẩn mặc định (có ô tick để hiện); tiến độ vắng mặt hiển thị "Chưa có tiến độ". JWT lưu trong `localStorage`, không dùng refresh cookie. Mọi yêu cầu `/api` tự kèm `Authorization: Bearer ...`; gặp 401 thì xóa token và quay về `/login`.
+* **Giao diện:** `/login` (đăng nhập bằng tài khoản trong `.env` của backend), `/goals` (Goal: thêm, sửa, xóa, Hoàn thành, Cất đi, Khôi phục, Mở lại, tiến độ), `/projects` (Project: như Goal, thêm bộ lọc và ô chọn Goal), `/tasks` (Task: xem theo Tất cả, Inbox hoặc một Project; subtask thụt vào dưới cha; đặt tiến độ, Xong, Mở lại, **Hủy việc là nút chính**, Đổi hạn kèm lịch sử, Thêm subtask, gắn Tag, chọn task chặn (nhãn "Đang bị chặn bởi ..."); **Xóa vĩnh viễn nằm trong menu "Thêm"** và có xác nhận nói rõ hậu quả, kèm số subtask) và `/tags`; đường dẫn khác chuyển về `/goals`. Mục đã cất ẩn mặc định (có ô tick để hiện); tiến độ vắng mặt hiển thị "Chưa có tiến độ". JWT lưu trong `localStorage`, không dùng refresh cookie. Mọi yêu cầu `/api` tự kèm `Authorization: Bearer ...`; gặp 401 thì xóa token và quay về `/login`.
 * **Quy ước hợp đồng API:** trường trả về luôn có thì đánh dấu `@NotNull` (jakarta.validation) ở backend (xem `TagResponse`, `GoalResponse`), nếu không kiểu sinh ra sẽ có dấu `?` và frontend phải kiểm tra thừa. Trường tùy chọn (như `color`) để trống thì không xuất hiện trong JSON.
 
 ### Chạy kiểm thử
 Test `contextLoads` khởi động cả ứng dụng, nên dùng chính PostgreSQL ở trên (cùng `.env`), chưa có CSDL riêng cho test.
 * Docker Postgres phải chạy trước khi test (container `pis_postgres` ở trạng thái `healthy`).
 * `.env` phải có đủ ba biến xác thực (tên và mật khẩu không được trống). Test đăng nhập dùng chính tên và mật khẩu đó trên CSDL dev, nên lần chạy đầu cũng tạo tài khoản chủ trong CSDL.
-* `TagControllerTest` chạy trong một transaction của test và tự rollback sau mỗi ca, nên không để lại tag nào trong CSDL dev. Test dùng chung hàm đăng nhập ở `src/test/.../support/TestAuth.java`; test controller mới sau này dùng lại nó. `GoalControllerTest` và `ProjectControllerTest` cũng chạy trong transaction và rollback; `ProgressCalculatorTest`, `WorkStatusRulesTest` và `TaskStateRulesTest` là test thuần, không dùng Spring hay CSDL; `TaskControllerTest` chạy trong transaction và rollback như các test controller khác.
+* `TagControllerTest` chạy trong một transaction của test và tự rollback sau mỗi ca, nên không để lại tag nào trong CSDL dev. Test dùng chung hàm đăng nhập ở `src/test/.../support/TestAuth.java`; test controller mới sau này dùng lại nó. `GoalControllerTest` và `ProjectControllerTest` cũng chạy trong transaction và rollback; `ProgressCalculatorTest`, `WorkStatusRulesTest`, `TaskStateRulesTest` và `BlockingRulesTest` là test thuần, không dùng Spring hay CSDL; `TaskControllerTest` và `TaskBlockingControllerTest` chạy trong transaction và rollback như các test controller khác (hàm gọi API dùng chung ở `support/ApiCalls.java`).
 * Chạy lệnh trong thư mục `backend/` (nơi có `pom.xml`) để ứng dụng tìm thấy `../.env`.
 * Lệnh test:
   ```powershell
