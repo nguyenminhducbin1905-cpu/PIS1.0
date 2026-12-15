@@ -50,7 +50,7 @@ Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestData
   * `user/`: entity `AppUser` và `AppUserRepository`.
   * `tag/`: CRUD Tag (`Tag`, `TagRepository`, `TagService`, `TagController`, `TagRequest`, `TagResponse`).
   * `goal/`, `project/`: CRUD Goal và Project, có hành động trạng thái (`complete`, `archive`, `restore`, `reopen`) và tiến độ.
-  * `task/`: entity `Task` (mới ánh xạ, CRUD ở lát sau), `ProgressCalculator` (công thức tiến độ, lớp thuần) và `ProgressService`.
+  * `task/`: CRUD Task (`Task`, `TaskService`, `TaskController`, các `Task*Request`/`TaskResponse`), `TaskStateRules` (luật status/progress của task lá và cách suy task cha, lớp thuần), `ProgressCalculator` (công thức tiến độ Goal/Project/task cha, lớp thuần), `ProgressService`.
   * `work/`: `WorkStatus` và `WorkStatusRules` (luật chuyển trạng thái Goal, Project, lớp thuần); `common/TimeConfig.java`: bean `Clock` dùng chung.
   * `security/SecurityConfig.java`: mã hóa mật khẩu, khóa và bộ ký/kiểm JWT, quy tắc truy cập.
   * `docs/OpenApiConfig.java`: thông tin tài liệu API và nút Authorize (bearer JWT) của Swagger UI.
@@ -62,7 +62,7 @@ Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestData
   * `src/lib/api/schema.d.ts`: kiểu dữ liệu API **do máy sinh** (`npm run gen:api`), không sửa tay.
   * `src/lib/api/client.ts`, `errors.ts`: lớp gọi API (gắn token, xử lý 401) và dịch lỗi sang thông báo.
   * `src/lib/auth/token-store.ts`: giữ JWT trong `localStorage` (khóa `pis.accessToken`).
-  * `src/features/auth/`, `src/features/tag/`, `src/features/goal/`, `src/features/project/`: trang đăng nhập, Tag, Goal, Project, chia thư mục theo tính năng giống backend; `src/features/work/` chứa phần dùng chung của Goal và Project (biểu mẫu, nhãn trạng thái, thanh tiến độ, nhóm nút hành động); `src/components/layout/app-layout.tsx` là khung chung có điều hướng và nút Đăng xuất.
+  * `src/features/auth/`, `src/features/tag/`, `src/features/goal/`, `src/features/project/`, `src/features/task/`: trang đăng nhập, Tag, Goal, Project, Task, chia thư mục theo tính năng giống backend; `src/features/work/` chứa phần dùng chung của Goal và Project (biểu mẫu, nhãn trạng thái, thanh tiến độ, nhóm nút hành động, làm mới chéo ba danh sách); `src/components/layout/app-layout.tsx` là khung chung có điều hướng và nút Đăng xuất.
 * `db/init/01-init-schemas.sql`: Docker chạy một lần khi tạo volume mới, để tạo schema `core`, `ai` và extension `vector`.
 * `docker-compose.yaml`: dựng PostgreSQL (container `pis_postgres`, cổng máy chủ `5433`).
 * `.env.example`: mẫu biến môi trường; sao chép thành `.env` (file `.env` không được commit).
@@ -184,6 +184,25 @@ Tất cả endpoint cần token. Luật đầy đủ (R1 đến R12) ở `Docume
 
 `progress` (0 đến 100) là trung bình tiến độ các task lá khác CANCELLED; Goal tính mọi Project, kể cả ARCHIVED. **Không có trường `progress` trong JSON** nghĩa là chưa có tiến độ (không phải 0%). Công thức chỉ nằm ở `task/ProgressCalculator.java`.
 
+### API Task
+Tất cả endpoint cần token. Luật đầy đủ (R1 đến R12) ở `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`; mọi thay đổi `status`, `progress`, `completedAt`, `cancelledAt` đi qua `task/TaskStateRules.java`.
+
+| Method | Đường dẫn (`/api/tasks`) | Kết quả |
+|---|---|---|
+| `GET` | `/` với lọc `projectId`, `inbox=true`, `parentTaskId`, `status` | 200, xếp ưu tiên cao trước, hạn gần trước |
+| `GET` | `/{id}` | 200, hoặc 404 |
+| `POST` | `/` | 201, task mới luôn TODO và progress 0; `dueAt` chỉ đặt được lúc tạo. 400 nếu dữ liệu sai (tiêu đề rỗng hoặc quá 255 ký tự, số phút âm, tag/project/cha không tồn tại); 409 nếu tạo việc mở trong khối đã đóng hoặc subtask của subtask |
+| `PUT` | `/{id}` | 200. Sửa nội dung, tag (thay toàn bộ), đổi Project hoặc cha; **không** có `status`, `progress`, `dueAt` |
+| `PUT` | `/{id}/progress` | 200. Đặt 0 đến 100 cho task lá (R3) |
+| `PUT` | `/{id}/status` | 200. Đặt `TODO`, `IN_PROGRESS` hoặc `DONE` cho task lá |
+| `POST` | `/{id}/reopen` | 200. Mở lại task DONE hoặc CANCELLED (task lá về TODO, 0) |
+| `POST` | `/{id}/cancel` | 200. Hủy task đang mở (task DONE trả 409, phải Mở lại trước). Task cha hủy luôn các subtask đang mở với cùng một `cancelledAt`; subtask DONE giữ nguyên (R6) |
+| `PUT` | `/{id}/due-at` | 200. Đổi hạn, **đường duy nhất** đổi `dueAt` sau lúc tạo: ghi một dòng lịch sử cùng transaction (kể cả đặt hạn lần đầu và bỏ hạn); `dueAt` rỗng là bỏ hạn; `reason` tùy chọn tối đa 255 ký tự; hạn không đổi thì không ghi gì |
+| `GET` | `/{id}/reschedules` | 200, lịch sử dời hạn, mới nhất trước (`oldDueAt` vắng mặt = lần đặt đầu, `newDueAt` vắng mặt = bỏ hạn) |
+| `DELETE` | `/{id}` | 204. Xóa luôn subtask, nhắc việc, liên kết Tag, lịch sử dời hạn; tính lại task cha nếu là subtask |
+
+Ghi chú hành vi: task có subtask khác CANCELLED thì `hasEligibleSubtasks = true` và status, progress do subtask quyết định (đặt tay trả 409); subtask chỉ một cấp và luôn cùng Project với cha; việc mở không đưa được vào khối đã đóng (Project COMPLETED/ARCHIVED, Goal đã đóng, task cha CANCELLED) và việc đã đóng không mở lại được trong khối đó (409). Hủy là đóng việc nên được phép cả trong khối đã đóng.
+
 ### Chạy frontend
 Cần Node **22.22.0 trở lên** (yêu cầu của React Router 8). Các lệnh chạy trong thư mục `frontend/`.
 ```powershell
@@ -195,14 +214,14 @@ npm run dev
 * **Sinh kiểu dữ liệu từ API:** chạy backend ở profile `dev` (xem mục Xác thực) rồi chạy `npm run gen:api`. Lệnh đọc `http://localhost:8080/v3/api-docs` và ghi `src/lib/api/schema.d.ts`. File này được commit và bị Prettier/ESLint bỏ qua; chạy lại mỗi khi API backend thay đổi.
 * **Gói `openapi-typescript`** khai báo cần TypeScript 5 trong khi dự án dùng TypeScript 6, nên `package.json` có khối `overrides` để npm không báo xung đột. Giữ khối này khi cài lại gói.
 * **Kiểm tra mã:** `npm run build` (kiểm kiểu rồi đóng gói) và `npm run lint`.
-* **Giao diện:** `/login` (đăng nhập bằng tài khoản trong `.env` của backend), `/goals` (Goal: thêm, sửa, xóa, Hoàn thành, Cất đi, Khôi phục, Mở lại, tiến độ), `/projects` (Project: như Goal, thêm bộ lọc và ô chọn Goal) và `/tags`; đường dẫn khác chuyển về `/goals`. Mục đã cất ẩn mặc định (có ô tick để hiện); tiến độ vắng mặt hiển thị "Chưa có tiến độ". JWT lưu trong `localStorage`, không dùng refresh cookie. Mọi yêu cầu `/api` tự kèm `Authorization: Bearer ...`; gặp 401 thì xóa token và quay về `/login`.
+* **Giao diện:** `/login` (đăng nhập bằng tài khoản trong `.env` của backend), `/goals` (Goal: thêm, sửa, xóa, Hoàn thành, Cất đi, Khôi phục, Mở lại, tiến độ), `/projects` (Project: như Goal, thêm bộ lọc và ô chọn Goal), `/tasks` (Task: xem theo Tất cả, Inbox hoặc một Project; subtask thụt vào dưới cha; đặt tiến độ, Xong, Mở lại, **Hủy việc là nút chính**, Đổi hạn kèm lịch sử, Thêm subtask, gắn Tag; **Xóa vĩnh viễn nằm trong menu "Thêm"** và có xác nhận nói rõ hậu quả, kèm số subtask) và `/tags`; đường dẫn khác chuyển về `/goals`. Mục đã cất ẩn mặc định (có ô tick để hiện); tiến độ vắng mặt hiển thị "Chưa có tiến độ". JWT lưu trong `localStorage`, không dùng refresh cookie. Mọi yêu cầu `/api` tự kèm `Authorization: Bearer ...`; gặp 401 thì xóa token và quay về `/login`.
 * **Quy ước hợp đồng API:** trường trả về luôn có thì đánh dấu `@NotNull` (jakarta.validation) ở backend (xem `TagResponse`, `GoalResponse`), nếu không kiểu sinh ra sẽ có dấu `?` và frontend phải kiểm tra thừa. Trường tùy chọn (như `color`) để trống thì không xuất hiện trong JSON.
 
 ### Chạy kiểm thử
 Test `contextLoads` khởi động cả ứng dụng, nên dùng chính PostgreSQL ở trên (cùng `.env`), chưa có CSDL riêng cho test.
 * Docker Postgres phải chạy trước khi test (container `pis_postgres` ở trạng thái `healthy`).
 * `.env` phải có đủ ba biến xác thực (tên và mật khẩu không được trống). Test đăng nhập dùng chính tên và mật khẩu đó trên CSDL dev, nên lần chạy đầu cũng tạo tài khoản chủ trong CSDL.
-* `TagControllerTest` chạy trong một transaction của test và tự rollback sau mỗi ca, nên không để lại tag nào trong CSDL dev. Test dùng chung hàm đăng nhập ở `src/test/.../support/TestAuth.java`; test controller mới sau này dùng lại nó. `GoalControllerTest` và `ProjectControllerTest` cũng chạy trong transaction và rollback; `ProgressCalculatorTest` và `WorkStatusRulesTest` là test thuần, không dùng Spring hay CSDL.
+* `TagControllerTest` chạy trong một transaction của test và tự rollback sau mỗi ca, nên không để lại tag nào trong CSDL dev. Test dùng chung hàm đăng nhập ở `src/test/.../support/TestAuth.java`; test controller mới sau này dùng lại nó. `GoalControllerTest` và `ProjectControllerTest` cũng chạy trong transaction và rollback; `ProgressCalculatorTest`, `WorkStatusRulesTest` và `TaskStateRulesTest` là test thuần, không dùng Spring hay CSDL; `TaskControllerTest` chạy trong transaction và rollback như các test controller khác.
 * Chạy lệnh trong thư mục `backend/` (nơi có `pom.xml`) để ứng dụng tìm thấy `../.env`.
 * Lệnh test:
   ```powershell
