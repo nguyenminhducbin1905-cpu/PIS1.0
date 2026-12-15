@@ -11,11 +11,13 @@ import java.util.Set;
  * va dueAt (luat R10). tagIds thay toan bo tap Tag; rong la go het.
  *
  * <p>Doi cha: parentTaskId khac gia tri hien tai thi gan hoac go cha (go cha thi dung projectId o day).
- * Task dang la subtask thi projectId bi bo qua vi luon theo cha.
+ * Task dang la subtask thi projectId bi bo qua vi luon theo cha. blockedByTaskId la task ma task nay phai cho;
+ * rong la go chan (PUT thay toan bo).
  */
 public record TaskUpdateRequest(
         Long projectId,
         Long parentTaskId,
+        Long blockedByTaskId,
         @NotBlank @Size(max = 255) String title,
         String description,
         @NotNull Priority priority,

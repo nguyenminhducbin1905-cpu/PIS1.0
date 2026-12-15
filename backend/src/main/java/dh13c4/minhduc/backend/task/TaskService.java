@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -101,9 +102,19 @@ public class TaskService {
         // Task moi la viec mo, nen khong duoc dat vao khoi da dong (R7).
         requireOpenBlock(projectId, parent);
 
+        // Chan lan nhau (lat C): task chan phai ton tai; subtask khong bi chan boi chinh cha cua no.
+        Long blockerId = request.blockedByTaskId();
+        if (blockerId != null) {
+            requireBlocker(blockerId);
+            if (parent != null && blockerId.equals(parent.getId())) {
+                throw new WorkTransitionException("Subtask khong bi chan boi cha cua no (cha von da cho cac con)");
+            }
+        }
+
         Task task = new Task();
         task.setProjectId(projectId);
         task.setParentTaskId(parent == null ? null : parent.getId());
+        task.setBlockedByTaskId(blockerId);
         task.setTitle(request.title().strip());
         task.setDescription(request.description());
         task.setPriority(request.priority() == null ? Priority.MEDIUM : request.priority());
@@ -153,9 +164,28 @@ public class TaskService {
             requireOpenBlock(targetProject, null);
         }
 
+        // Chan lan nhau (lat C): kiem tra HET truoc khi sua gi, de loi thi khong de lai trang thai do dang.
+        Long blockerId = request.blockedByTaskId();
+        if (blockerId != null) {
+            if (blockerId.equals(task.getId())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Task khong the bi chan boi chinh no");
+            }
+            requireBlocker(blockerId);
+            if (!Objects.equals(blockerId, task.getBlockedByTaskId())) {
+                BlockingRules.requireCanBlock(graph(), task.getId(), blockerId);
+            }
+            if (newParent != null && blockerId.equals(newParent.getId())) {
+                throw new WorkTransitionException("Subtask khong bi chan boi cha cua no (cha von da cho cac con)");
+            }
+        }
+        if (parentChanges && newParent != null) {
+            BlockingRules.requireCanBeSubtask(graph(), task.getId(), newParent.getId(), blockerId);
+        }
+
         Set<Long> newTags = resolveTags(request.tagIds());
 
         task.setParentTaskId(newParent == null ? null : newParent.getId());
+        task.setBlockedByTaskId(blockerId);
         task.setProjectId(targetProject);
         task.setTitle(request.title().strip());
         task.setDescription(request.description());
@@ -405,8 +435,37 @@ public class TaskService {
         return new LinkedHashSet<>(tagIds);
     }
 
+    /** Task chan phai ton tai (400); duoc phep o Project khac hoac Inbox. */
+    private Task requireBlocker(Long blockerId) {
+        return tasks.findById(blockerId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Task chan khong ton tai"));
+    }
+
+    /** Doc cau truc chan va cha-con tu DB cho {@link BlockingRules}. */
+    private BlockingRules.Graph graph() {
+        return new BlockingRules.Graph() {
+            @Override
+            public Long blockedBy(Long taskId) {
+                return tasks.findById(taskId).map(Task::getBlockedByTaskId).orElse(null);
+            }
+
+            @Override
+            public Long parent(Long taskId) {
+                return tasks.findById(taskId).map(Task::getParentTaskId).orElse(null);
+            }
+
+            @Override
+            public List<Long> children(Long taskId) {
+                return tasks.findByParentTaskId(taskId).stream().map(Task::getId).toList();
+            }
+        };
+    }
+
     private TaskResponse toResponse(Task task) {
-        return TaskResponse.from(task, hasEligibleChildren(task));
+        Task blocker = task.getBlockedByTaskId() == null
+                ? null
+                : tasks.findById(task.getBlockedByTaskId()).orElse(null);
+        return TaskResponse.from(task, hasEligibleChildren(task), blocker);
     }
 
     private List<TaskResponse> toResponses(List<Task> found) {
@@ -416,8 +475,20 @@ public class TaskService {
         List<Long> ids = found.stream().map(Task::getId).toList();
         Map<Long, Long> eligibleChildren = tasks.countChildrenExcluding(ids, TaskStatus.CANCELLED).stream()
                 .collect(Collectors.toMap(ChildCount::parentId, ChildCount::count));
+        // Lay task chan cua ca danh sach trong mot truy van.
+        Set<Long> blockerIds = found.stream()
+                .map(Task::getBlockedByTaskId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, Task> blockers = blockerIds.isEmpty()
+                ? Map.of()
+                : tasks.findAllById(blockerIds).stream()
+                        .collect(Collectors.toMap(Task::getId, Function.identity()));
         return found.stream()
-                .map(task -> TaskResponse.from(task, eligibleChildren.getOrDefault(task.getId(), 0L) > 0))
+                .map(task -> TaskResponse.from(
+                        task,
+                        eligibleChildren.getOrDefault(task.getId(), 0L) > 0,
+                        task.getBlockedByTaskId() == null ? null : blockers.get(task.getBlockedByTaskId())))
                 .toList();
     }
 
