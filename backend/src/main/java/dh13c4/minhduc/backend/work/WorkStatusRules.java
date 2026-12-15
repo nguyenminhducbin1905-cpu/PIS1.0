@@ -44,7 +44,7 @@ public final class WorkStatusRules {
 
     private static void require(boolean condition, String message) {
         if (!condition) {
-            throw new WorkTransitionException(message);
+            throw new WorkTransitionException(ConflictCode.INVALID_STATUS, message);
         }
     }
 }

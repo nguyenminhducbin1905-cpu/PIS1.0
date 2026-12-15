@@ -1,5 +1,6 @@
 package dh13c4.minhduc.backend.task;
 
+import dh13c4.minhduc.backend.work.ConflictCode;
 import dh13c4.minhduc.backend.work.WorkTransitionException;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -34,30 +35,32 @@ public final class BlockingRules {
 
     /**
      * Kiem tra mot task co the bi chan boi mot task khac (taskId khac blockerId, ca hai da ton tai). Tra 409 khi:
-     * cha va subtask cua no chan nhau (thua, cha von da cho con), hoac them canh nay tao vong.
+     * cha va subtask cua no chan nhau (PARENT_CHILD_BLOCK, thua vi cha von da cho con), hoac them canh nay tao
+     * vong (BLOCK_CYCLE).
      */
     public static void requireCanBlock(Graph graph, Long taskId, Long blockerId) {
         if (areParentAndChild(graph, taskId, blockerId)) {
-            throw new WorkTransitionException("Task cha va subtask cua no khong chan nhau (cha von da cho cac con)");
+            throw parentChildBlock();
         }
         if (reaches(graph, blockerId, taskId)) {
-            throw new WorkTransitionException("Quan he chan tao ra vong cho nhau");
+            throw new WorkTransitionException(ConflictCode.BLOCK_CYCLE, "Quan he chan tao ra vong cho nhau");
         }
     }
 
     /**
      * Kiem tra task co the thanh subtask cua parentId (them canh cha den con). blockerId la task chan no sau
-     * thay doi (co the null). Tra 409 khi cha bi chan boi chinh no, no bi chan boi cha, hoac tao vong.
+     * thay doi (co the null). Tra 409 khi cha bi chan boi chinh no hoac no bi chan boi cha (PARENT_CHILD_BLOCK),
+     * hoac tao vong (BLOCK_CYCLE).
      */
     public static void requireCanBeSubtask(Graph graph, Long taskId, Long parentId, Long blockerId) {
         boolean parentBlockedByTask = taskId.equals(graph.blockedBy(parentId));
         boolean taskBlockedByParent = blockerId != null && blockerId.equals(parentId);
         if (parentBlockedByTask || taskBlockedByParent) {
-            throw new WorkTransitionException("Task cha va subtask cua no khong chan nhau (cha von da cho cac con)");
+            throw parentChildBlock();
         }
         // Canh moi: cha cho task. Vong neu tu task di theo canh chan co the toi cha.
         if (blockerId != null && reaches(graph, blockerId, parentId)) {
-            throw new WorkTransitionException("Gan subtask nay tao ra vong cho nhau");
+            throw new WorkTransitionException(ConflictCode.BLOCK_CYCLE, "Gan subtask nay tao ra vong cho nhau");
         }
     }
 
@@ -85,5 +88,10 @@ public final class BlockingRules {
 
     private static boolean areParentAndChild(Graph graph, Long first, Long second) {
         return second.equals(graph.parent(first)) || first.equals(graph.parent(second));
+    }
+
+    private static WorkTransitionException parentChildBlock() {
+        return new WorkTransitionException(
+                ConflictCode.PARENT_CHILD_BLOCK, "Task cha va subtask cua no khong chan nhau (cha von da cho cac con)");
     }
 }

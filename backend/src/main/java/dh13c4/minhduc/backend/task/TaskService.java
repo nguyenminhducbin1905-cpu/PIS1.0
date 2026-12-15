@@ -5,6 +5,7 @@ import dh13c4.minhduc.backend.project.Project;
 import dh13c4.minhduc.backend.project.ProjectRepository;
 import dh13c4.minhduc.backend.tag.TagRepository;
 import dh13c4.minhduc.backend.task.TaskStateRules.State;
+import dh13c4.minhduc.backend.work.ConflictCode;
 import dh13c4.minhduc.backend.work.WorkStatus;
 import dh13c4.minhduc.backend.work.WorkTransitionException;
 import java.time.Clock;
@@ -107,7 +108,8 @@ public class TaskService {
         if (blockerId != null) {
             requireBlocker(blockerId);
             if (parent != null && blockerId.equals(parent.getId())) {
-                throw new WorkTransitionException("Subtask khong bi chan boi cha cua no (cha von da cho cac con)");
+                throw new WorkTransitionException(
+                        ConflictCode.PARENT_CHILD_BLOCK, "Subtask khong bi chan boi cha cua no (cha von da cho cac con)");
             }
         }
 
@@ -146,10 +148,12 @@ public class TaskService {
             }
             // Task da co dong con (ke ca con da huy) thi khong thanh subtask duoc (R2).
             if (tasks.existsByParentTaskId(task.getId())) {
-                throw new WorkTransitionException("Task da co subtask nen khong the thanh subtask");
+                throw new WorkTransitionException(
+                        ConflictCode.HAS_SUBTASKS, "Task da co subtask nen khong the thanh subtask");
             }
             if (open && newParent.getStatus() == TaskStatus.CANCELLED) {
-                throw new WorkTransitionException("Task cha da huy, hay mo lai task cha truoc");
+                throw new WorkTransitionException(
+                        ConflictCode.PARENT_CANCELLED, "Task cha da huy, hay mo lai task cha truoc");
             }
         }
 
@@ -175,7 +179,8 @@ public class TaskService {
                 BlockingRules.requireCanBlock(graph(), task.getId(), blockerId);
             }
             if (newParent != null && blockerId.equals(newParent.getId())) {
-                throw new WorkTransitionException("Subtask khong bi chan boi cha cua no (cha von da cho cac con)");
+                throw new WorkTransitionException(
+                        ConflictCode.PARENT_CHILD_BLOCK, "Subtask khong bi chan boi cha cua no (cha von da cho cac con)");
             }
         }
         if (parentChanges && newParent != null) {
@@ -247,7 +252,8 @@ public class TaskService {
             return applyState(task, TaskStateRules.reopen(stateOf(task)));
         }
         if (task.getStatus() != TaskStatus.CANCELLED) {
-            throw new WorkTransitionException("Task cha tu cap nhat theo subtask, hay mo lai subtask");
+            throw new WorkTransitionException(
+                    ConflictCode.PARENT_DERIVED, "Task cha tu cap nhat theo subtask, hay mo lai subtask");
         }
         State derived = deriveFromChildren(task);
         if (derived.status().isOpen()) {
@@ -381,7 +387,8 @@ public class TaskService {
     /** Task co subtask du dieu kien thi status va progress do con quyet dinh, khong dat tay duoc (R4). */
     private void requireLeaf(Task task) {
         if (hasEligibleChildren(task)) {
-            throw new WorkTransitionException("Task cha tu cap nhat theo subtask, khong dat tay duoc");
+            throw new WorkTransitionException(
+                    ConflictCode.PARENT_DERIVED, "Task cha tu cap nhat theo subtask, khong dat tay duoc");
         }
     }
 
@@ -390,7 +397,8 @@ public class TaskService {
         Task parent = tasks.findById(parentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Task cha khong ton tai"));
         if (parent.getParentTaskId() != null) {
-            throw new WorkTransitionException("Subtask khong the co subtask (chi mot cap)");
+            throw new WorkTransitionException(
+                    ConflictCode.SUBTASK_DEPTH, "Subtask khong the co subtask (chi mot cap)");
         }
         return parent;
     }
@@ -406,19 +414,22 @@ public class TaskService {
      */
     private void requireOpenBlock(Long projectId, Task parent) {
         if (parent != null && parent.getStatus() == TaskStatus.CANCELLED) {
-            throw new WorkTransitionException("Task cha da huy, hay mo lai task cha truoc");
+            throw new WorkTransitionException(
+                    ConflictCode.PARENT_CANCELLED, "Task cha da huy, hay mo lai task cha truoc");
         }
         if (projectId == null) {
             return;
         }
         Project project = requireProject(projectId);
         if (project.getStatus() != WorkStatus.ACTIVE) {
-            throw new WorkTransitionException("Project da dong, hay khoi phuc Project truoc");
+            throw new WorkTransitionException(
+                    ConflictCode.PROJECT_CLOSED, "Project da dong, hay khoi phuc Project truoc");
         }
         if (project.getGoalId() != null) {
             goals.findById(project.getGoalId()).ifPresent(goal -> {
                 if (goal.getStatus() != WorkStatus.ACTIVE) {
-                    throw new WorkTransitionException("Goal da dong, hay khoi phuc Goal truoc");
+                    throw new WorkTransitionException(
+                            ConflictCode.GOAL_CLOSED, "Goal da dong, hay khoi phuc Goal truoc");
                 }
             });
         }

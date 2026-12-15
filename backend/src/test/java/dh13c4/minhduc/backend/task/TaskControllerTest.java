@@ -221,7 +221,8 @@ class TaskControllerTest {
     void cancelledTaskRejectsStateChangesExceptReopen() throws Exception {
         long id = saveTask(TaskTestData.task(null, null, TaskStatus.CANCELLED, 10));
 
-        setProgress(id, 50).andExpect(status().isConflict());
+        setProgress(id, 50).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("TASK_CANCELLED"));
         setStatus(id, "TODO").andExpect(status().isConflict());
 
         doPost(BASE + "/" + id + "/reopen", null).andExpect(status().isOk())
@@ -234,7 +235,8 @@ class TaskControllerTest {
     void reopenAnOpenTaskIsConflict() throws Exception {
         long id = createTask(null, null, TITLE, null);
 
-        doPost(BASE + "/" + id + "/reopen", null).andExpect(status().isConflict());
+        doPost(BASE + "/" + id + "/reopen", null).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("NOT_REOPENABLE"));
     }
 
     // ---- Task cha (R4, R5) ----
@@ -274,9 +276,12 @@ class TaskControllerTest {
         long parent = createTask(null, null, TITLE, null);
         createTask(null, parent, TITLE + "-1", null);
 
-        setProgress(parent, 50).andExpect(status().isConflict());
-        setStatus(parent, "DONE").andExpect(status().isConflict());
-        doPost(BASE + "/" + parent + "/reopen", null).andExpect(status().isConflict());
+        setProgress(parent, 50).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PARENT_DERIVED"));
+        setStatus(parent, "DONE").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PARENT_DERIVED"));
+        doPost(BASE + "/" + parent + "/reopen", null).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PARENT_DERIVED"));
     }
 
     @Test
@@ -301,9 +306,11 @@ class TaskControllerTest {
         long other = createTask(null, null, TITLE + "-khac", null);
 
         // Subtask khong co subtask.
-        doPost(BASE, createJson(null, child, TITLE + "-chau", null)).andExpect(status().isConflict());
+        doPost(BASE, createJson(null, child, TITLE + "-chau", null)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SUBTASK_DEPTH"));
         // Task da co con khong thanh subtask duoc.
-        doPut(BASE + "/" + parent, updateJson(null, other, TITLE)).andExpect(status().isConflict());
+        doPut(BASE + "/" + parent, updateJson(null, other, TITLE)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("HAS_SUBTASKS"));
         // Task khong la cha cua chinh no.
         doPut(BASE + "/" + other, updateJson(null, other, TITLE)).andExpect(status().isBadRequest());
     }
@@ -417,10 +424,14 @@ class TaskControllerTest {
         long projectInClosedGoal = saveProjectInGoal(goalId);
         long cancelledParent = saveTask(TaskTestData.task(null, null, TaskStatus.CANCELLED, 0));
 
-        doPost(BASE, createJson(completedProject, null, TITLE, null)).andExpect(status().isConflict());
-        doPost(BASE, createJson(archivedProject, null, TITLE, null)).andExpect(status().isConflict());
-        doPost(BASE, createJson(projectInClosedGoal, null, TITLE, null)).andExpect(status().isConflict());
-        doPost(BASE, createJson(null, cancelledParent, TITLE, null)).andExpect(status().isConflict());
+        doPost(BASE, createJson(completedProject, null, TITLE, null)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PROJECT_CLOSED"));
+        doPost(BASE, createJson(archivedProject, null, TITLE, null)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PROJECT_CLOSED"));
+        doPost(BASE, createJson(projectInClosedGoal, null, TITLE, null)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("GOAL_CLOSED"));
+        doPost(BASE, createJson(null, cancelledParent, TITLE, null)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PARENT_CANCELLED"));
     }
 
     @Test

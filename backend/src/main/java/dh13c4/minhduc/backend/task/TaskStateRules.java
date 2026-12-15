@@ -1,5 +1,6 @@
 package dh13c4.minhduc.backend.task;
 
+import dh13c4.minhduc.backend.work.ConflictCode;
 import dh13c4.minhduc.backend.work.WorkTransitionException;
 import java.time.Instant;
 import java.util.List;
@@ -53,13 +54,15 @@ public final class TaskStateRules {
     public static State reopen(State current) {
         require(
                 current.status() == TaskStatus.DONE || current.status() == TaskStatus.CANCELLED,
+                ConflictCode.NOT_REOPENABLE,
                 "Chi mo lai duoc task DONE hoac CANCELLED");
         return new State(TaskStatus.TODO, 0, null, null);
     }
 
     /** Huy task dang mo; task DONE phai mo lai truoc, DONE sang CANCELLED khong duoc. */
     public static State cancel(State current, Instant now) {
-        require(current.status().isOpen(), "Chi huy duoc task dang mo (TODO, IN_PROGRESS)");
+        require(current.status().isOpen(), ConflictCode.NOT_CANCELABLE,
+                "Chi huy duoc task dang mo (TODO, IN_PROGRESS)");
         return new State(TaskStatus.CANCELLED, current.progress(), null, now);
     }
 
@@ -97,12 +100,13 @@ public final class TaskStateRules {
     }
 
     private static void requireNotCancelled(State current) {
-        require(current.status() != TaskStatus.CANCELLED, "Task da CANCELLED, chi Mo lai duoc");
+        require(current.status() != TaskStatus.CANCELLED, ConflictCode.TASK_CANCELLED,
+                "Task da CANCELLED, chi Mo lai duoc");
     }
 
-    private static void require(boolean condition, String message) {
+    private static void require(boolean condition, ConflictCode code, String message) {
         if (!condition) {
-            throw new WorkTransitionException(message);
+            throw new WorkTransitionException(code, message);
         }
     }
 }

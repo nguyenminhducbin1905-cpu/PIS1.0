@@ -5,6 +5,7 @@ import dh13c4.minhduc.backend.goal.GoalRepository;
 import dh13c4.minhduc.backend.task.ProgressService;
 import dh13c4.minhduc.backend.task.TaskRepository;
 import dh13c4.minhduc.backend.task.TaskStatus;
+import dh13c4.minhduc.backend.work.ConflictCode;
 import dh13c4.minhduc.backend.work.WorkDates;
 import dh13c4.minhduc.backend.work.WorkStatus;
 import dh13c4.minhduc.backend.work.WorkStatusRules;
@@ -101,7 +102,7 @@ public class ProjectService {
         Project project = find(id);
         State next = WorkStatusRules.complete(stateOf(project), Instant.now(clock));
         if (tasks.countByProjectIdAndStatusIn(id, OPEN_STATUSES) > 0) {
-            throw new WorkTransitionException("Project con task dang mo");
+            throw new WorkTransitionException(ConflictCode.PROJECT_HAS_OPEN_TASKS, "Project con task dang mo");
         }
         return apply(project, next);
     }
@@ -139,7 +140,7 @@ public class ProjectService {
     /** R7: khong dua duoc Project dang mo vao Goal da dong (COMPLETED hoac ARCHIVED). */
     private static void requireGoalAllowsOpenProject(Goal goal) {
         if (goal.getStatus() != WorkStatus.ACTIVE) {
-            throw new WorkTransitionException("Goal da dong, hay khoi phuc Goal truoc");
+            throw new WorkTransitionException(ConflictCode.GOAL_CLOSED, "Goal da dong, hay khoi phuc Goal truoc");
         }
     }
 

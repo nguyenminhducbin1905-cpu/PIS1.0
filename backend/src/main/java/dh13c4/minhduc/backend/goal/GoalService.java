@@ -3,6 +3,7 @@ package dh13c4.minhduc.backend.goal;
 import dh13c4.minhduc.backend.project.Project;
 import dh13c4.minhduc.backend.project.ProjectRepository;
 import dh13c4.minhduc.backend.task.ProgressService;
+import dh13c4.minhduc.backend.work.ConflictCode;
 import dh13c4.minhduc.backend.work.WorkDates;
 import dh13c4.minhduc.backend.work.WorkStatus;
 import dh13c4.minhduc.backend.work.WorkStatusRules;
@@ -77,7 +78,7 @@ public class GoalService {
         Goal goal = find(id);
         State next = WorkStatusRules.complete(stateOf(goal), Instant.now(clock));
         if (projects.countByGoalIdAndStatus(id, WorkStatus.ACTIVE) > 0) {
-            throw new WorkTransitionException("Goal con Project ACTIVE");
+            throw new WorkTransitionException(ConflictCode.GOAL_HAS_ACTIVE_PROJECTS, "Goal con Project ACTIVE");
         }
         return apply(goal, next);
     }

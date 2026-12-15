@@ -162,9 +162,11 @@ class TaskBlockingControllerTest {
         long c = createTask(null, null, b, "zz-test-c");
 
         // a cho b, b cho c, c cho a se khep vong.
-        api.put(BASE + "/" + a, updateJson(null, null, c, "zz-test-a")).andExpect(status().isConflict());
+        api.put(BASE + "/" + a, updateJson(null, null, c, "zz-test-a")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("BLOCK_CYCLE"));
         // Vong thang: a cho b trong khi b da cho a.
-        api.put(BASE + "/" + a, updateJson(null, null, b, "zz-test-a")).andExpect(status().isConflict());
+        api.put(BASE + "/" + a, updateJson(null, null, b, "zz-test-a")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("BLOCK_CYCLE"));
 
         api.get(BASE + "/" + a).andExpect(jsonPath("$.blockedByTaskId").doesNotExist());
     }
@@ -176,12 +178,15 @@ class TaskBlockingControllerTest {
         long sibling = createTask(null, parent, null, "zz-test-anh-em");
 
         // Tao moi subtask bi chan boi cha.
-        api.post(BASE, createJson(null, parent, parent, "zz-test-moi")).andExpect(status().isConflict());
+        api.post(BASE, createJson(null, parent, parent, "zz-test-moi")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PARENT_CHILD_BLOCK"));
         // Sua: con cho cha, cha cho con.
         api.put(BASE + "/" + child, updateJson(null, parent, parent, "zz-test-con"))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PARENT_CHILD_BLOCK"));
         api.put(BASE + "/" + parent, updateJson(null, null, child, "zz-test-cha"))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PARENT_CHILD_BLOCK"));
         // Anh em cho nhau thi duoc.
         api.put(BASE + "/" + sibling, updateJson(null, parent, child, "zz-test-anh-em"))
                 .andExpect(status().isOk())
@@ -196,7 +201,8 @@ class TaskBlockingControllerTest {
 
         // task cho other, other cho parent; gan task lam con cua parent thi parent cho task: vong.
         api.put(BASE + "/" + task, updateJson(null, parent, other, "zz-test-task"))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("BLOCK_CYCLE"));
         // Khong gan duoc thi van la task thuong.
         api.get(BASE + "/" + task).andExpect(jsonPath("$.parentTaskId").doesNotExist());
     }

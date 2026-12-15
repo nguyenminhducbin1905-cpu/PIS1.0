@@ -1,0 +1,22 @@
+package dh13c4.minhduc.backend.common;
+
+import dh13c4.minhduc.backend.work.WorkTransitionException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/**
+ * Doi loi nghiep vu thanh phan hoi chuan RFC 9457 (ProblemDetail), them truong "code" de giao dien hien dung
+ * ly do. Cac loi khac (400, 404, 401) giu nguyen cach tra ve hien co: giao dien chi can ma trang thai.
+ */
+@RestControllerAdvice
+public class ApiExceptionHandler {
+
+    @ExceptionHandler(WorkTransitionException.class)
+    ProblemDetail handleWorkTransition(WorkTransitionException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+        problem.setProperty("code", exception.code().name());
+        return problem;
+    }
+}
