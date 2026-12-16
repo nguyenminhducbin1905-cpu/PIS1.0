@@ -95,11 +95,20 @@ Chỉ hành động **Mở lại** mới đưa về TODO/0 một cách vô đi�
 
 **R11. Việc bỏ dở và nhập nhầm.** Bỏ dở: Hủy (nút chính). Chỉ xóa thật khi nhập nhầm (Xóa vĩnh viễn ở menu phụ, có xác nhận nói đúng hậu quả theo A3). Xóa thật cũng xóa lịch sử dời hạn, là dữ liệu hành vi cho L2B.
 
-**R12. Reminder (ghi nhận cho lát sau).**
-* Reminder có trạng thái cuối `SKIPPED` (thêm vào CHECK khi làm lát Reminder).
-* Reminder của task DONE hoặc CANCELLED không được gửi (cùng transaction với việc đổi trạng thái: `PENDING` thành `SKIPPED`).
-* Khi dời hạn phải quyết định số phận `remind_at` đang `PENDING` (cộng cùng độ lệch hay giữ nguyên).
-* Reminder của task thuộc Project hoặc Goal ARCHIVED: chốt ở lát Reminder.
+**R12. Reminder và Telegram (bản chốt ngày 16/12/2026, áp dụng ở lát Reminder)** **[Mới]**
+* **Đích.** Mỗi nhắc gắn đúng một task **hoặc** một sự kiện (`ck_reminder_target`); cả hai loại đều được dùng. Xóa task hoặc sự kiện thì nhắc bị xóa theo (A3); hộp xác nhận xóa nói rõ "N nhắc việc bị xóa theo".
+* **Trạng thái.** `PENDING`, `SENT`, `FAILED`, `SKIPPED` (`V6` thêm `SKIPPED` vào CHECK và cập nhật `SchemaCheckConstraintsTest` cùng lúc). "Gửi lại" đưa `FAILED` về `PENDING`.
+* **Xét lúc gửi** (thay cho luật cũ "đổi `PENDING` thành `SKIPPED` cùng transaction khi task đóng"). Đến giờ nhắc, nếu task đích đã `DONE` hoặc `CANCELLED`, hoặc Project hay Goal chứa nó không còn `ACTIVE`, thì ghi `SKIPPED` kèm lý do trong nhật ký. Mở lại task hay khôi phục khối **trước** giờ nhắc thì nhắc vẫn đi, không cần luật khôi phục. Nhắc của sự kiện chỉ mất khi sự kiện bị xóa. Lý do đổi: luật nằm ở một chỗ (bộ lập lịch), không phải sửa nhắc hàng loạt mỗi khi đóng, mở, cất hay khôi phục.
+* **Dời hạn.** Khi có cả hạn cũ và hạn mới, các nhắc `PENDING` của task dời cùng độ lệch (hạn mới trừ hạn cũ), trong cùng transaction với dòng lịch sử dời hạn. Đặt hạn lần đầu hoặc bỏ hạn: nhắc giữ nguyên.
+* **Trễ do máy tắt.** Nhắc `PENDING` đã qua giờ: trễ không quá **12 giờ** (cấu hình được) thì gửi bù kèm ghi chú "trễ X"; quá thì `SKIPPED`, để một lần máy tắt lâu không dội cả loạt nhắc đã hết ý nghĩa.
+* **Gửi ít nhất một lần** (thà trùng còn hơn mất). Giữ `PENDING` cho đến khi gửi thành công, rồi ghi `SENT` và nhật ký trong cùng transaction; sập giữa chừng thì lần quét sau gửi lại. Chỉ một bộ lập lịch, quét kiểu lần sau bắt đầu khi lần trước xong, nên không có hai luồng gửi cùng lúc.
+* **Lỗi gửi.** Thử lại vài lần trong khoảng 15 phút, vẫn lỗi thì `FAILED`; mỗi lần thử ghi `notification_log`. Giao diện hiện banner "N nhắc gửi lỗi" kèm nút Gửi lại: nhắc không tới mà không ai biết là lỗi tệ nhất của tính năng này.
+* **Kênh gửi.** Interface `NotificationSender`, bản đầu là Telegram. Bot token chỉ nằm trong `.env` (không commit, không in ra log). `chat_id` lưu ở `app_user.telegram_chat_id`, đồng bộ từ `.env` khi khởi động như tên đăng nhập. Mọi giờ trong tin nhắn theo `app_user.timezone`. Kênh này cũng dùng để báo lỗi backup khi đã có.
+* **Kiểm tra kênh (16/12/2026).** Từ máy chạy bản thật, bot gọi được `getMe`, `getUpdates`, `sendMessage`; tin đến iPhone dùng dữ liệu di động Viettel. Telegram từng bị chặn ở Việt Nam từ 25/5 đến 10/7/2025, mức chặn khác nhau theo nhà mạng, và chưa thấy thông báo rút lệnh, nên việc hiện `FAILED` trên giao diện là bắt buộc chứ không phải tùy chọn.
+
+## Bảo mật API **[Mới]**
+
+Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (thiếu, sai, hết hạn token) là **401**; **403 không áp dụng trong 1.0** (CSRF tắt vì dùng bearer token, không có luật theo vai trò, không cấu hình CORS). Bản chạy một cổng chỉ mở thêm đường dẫn file tĩnh; mọi đường dưới `/api` (kể cả đường không tồn tại) vẫn trả 401 khi không có token, không bao giờ rơi về `index.html`. Swagger (`/v3/api-docs`, `/swagger-ui`) chỉ có ở profile `dev`.
 
 ## Thống kê (ghi nhận)
 
@@ -111,6 +120,7 @@ Chỉ hành động **Mở lại** mới đưa về TODO/0 một cách vô đi�
 1. Luật "mở lại task DONE thì về TODO, progress 0" áp cho **task lá**; task cha theo R4.
 2. Tiến độ Goal **không** loại Project ARCHIVED (giữ đúng A5 gốc); đã cân nhắc loại và bỏ vì tiến độ Goal sẽ tụt khi người dùng chỉ cất một Project đã hoàn thành.
 3. Thêm hai mốc thời gian (`cancelled_at`, `completed_at` của Goal và Project) vì mốc đã qua không thể lấp lại, cần cho L2B.
+4. R12: bỏ luật "đổi nhắc sang `SKIPPED` ngay khi task đóng", chuyển sang **xét lúc gửi** (16/12/2026).
 
 ---
 
