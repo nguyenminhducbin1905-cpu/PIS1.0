@@ -2,6 +2,11 @@ import { useState } from "react"
 
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
+import { useEvents } from "@/features/event/event-api"
+import {
+  countEventsLinkedToProject,
+  keptEventsSentence,
+} from "@/features/event/event-links"
 import { useGoals } from "@/features/goal/goal-api"
 import { useTasks } from "@/features/task/task-api"
 import { StatusBadge } from "@/features/work/status-badge"
@@ -47,6 +52,8 @@ export function ProjectPage() {
   const { data: goals } = useGoals()
   // Dung de dem so task se ve Inbox khi xoa Project.
   const { data: allTasks } = useTasks("all")
+  // Dem su kien se mat lien ket Project khi xoa (SRS E5).
+  const { data: events } = useEvents()
   const createProject = useCreateProject()
   const updateProject = useUpdateProject()
   const deleteProject = useDeleteProject()
@@ -102,7 +109,10 @@ export function ProjectPage() {
         ? `${taskCount} task trong Project sẽ về Inbox.`
         : "Project chưa có task nào."
     const confirmed = window.confirm(
-      `Xóa Project "${project.name}"? ${consequence}`
+      `Xóa Project "${project.name}"? ${consequence} ` +
+        keptEventsSentence(
+          countEventsLinkedToProject(events ?? [], project.id)
+        )
     )
     if (confirmed) {
       deleteProject.mutate(project.id)

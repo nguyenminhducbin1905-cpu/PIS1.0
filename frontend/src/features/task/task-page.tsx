@@ -2,6 +2,11 @@ import { useState } from "react"
 
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
+import { useEvents } from "@/features/event/event-api"
+import {
+  countEventsLinkedToTask,
+  keptEventsSentence,
+} from "@/features/event/event-links"
 import { useProjects } from "@/features/project/project-api"
 import { useTags } from "@/features/tag/tag-api"
 import { describeApiError } from "@/lib/api/errors"
@@ -90,6 +95,8 @@ export function TaskPage() {
   const { data: tasks, isPending, isError, error } = useTasks(scope)
   // Danh sach day du de chon task chan (cho phep chan xuyen Project, Inbox) va dem task dang cho khi xoa.
   const { data: allTasks } = useTasks("all")
+  // Dem su kien se mat lien ket khi xoa task (SRS E5).
+  const { data: events } = useEvents()
   const { data: projects } = useProjects()
   const { data: tags } = useTags()
   const createTask = useCreateTask()
@@ -212,6 +219,9 @@ export function TaskPage() {
         (waiting > 0
           ? `${waiting} task đang chờ task này sẽ được mở chặn. `
           : "") +
+        keptEventsSentence(
+          countEventsLinkedToTask(events ?? [], allTasks ?? [], task.id)
+        ) +
         "Cũng xóa nhắc việc, liên kết Tag và lịch sử dời hạn của task. Nếu chỉ bỏ dở việc, hãy dùng Hủy việc."
     )
     if (confirmed) {

@@ -40,6 +40,14 @@ export function useAgenda(range: AgendaRange) {
   })
 }
 
+/** Moi su kien (khong loc), dung de dem su kien se mat lien ket khi xoa task hoac Project (SRS E5). */
+export function useEvents() {
+  return useQuery({
+    queryKey: [...EVENTS_KEY, "list"],
+    queryFn: () => api.get<CalendarEvent[]>(EVENTS_URL),
+  })
+}
+
 /** Sau khi them/sua/xoa su kien: lam moi moi danh sach su kien (agenda moi khoang, danh sach theo task, Project). */
 function useRefreshEvents() {
   const queryClient = useQueryClient()
