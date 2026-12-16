@@ -292,5 +292,6 @@ Các việc đã nhận ra nhưng chủ ý chưa làm, ghi lại để không b�
 * **Tag trùng tên chỉ khác hoa thường** (ví dụ "học" và "Học"): tên Tag hiện phân biệt hoa thường. Muốn coi là một thì cần migration chỉ mục duy nhất trên `lower(name)`, sau khi gộp hoặc xóa các Tag trùng.
 * **"Hủy N việc còn mở rồi hoàn thành" cho Project:** cần một thao tác nguyên tử ở backend.
 * **Swagger chưa ghi tài liệu phản hồi 409** (`ProblemDetail` kèm `code`): thêm `@ResponseStatus(HttpStatus.CONFLICT)` vào `ApiExceptionHandler` nếu muốn có kiểu trong `schema.d.ts`.
+* **Hộp xóa sự kiện nói đúng số nhắc việc bị xóa theo** (luật R12): hiện ghi chung "nhắc việc (nếu có)" vì chưa có API nhắc việc để đếm; làm cùng bước 5.2. Hai hộp xóa task và Project cũng nên nói số nhắc việc khi đó.
 * **Lịch:** lưới tháng, hiển thị hạn của Task trong lịch, phát hiện trùng giờ; chuyển sang cột `DATE` cho sự kiện cả ngày khi gặp điều kiện ở luật E7.
 * **Tài liệu tự cập nhật tay:** dán `SRS_A3-A5_cap_nhat.md` (kể cả mục E1 đến E8) vào `PIS.docx` và file xlsx; cập nhật `PIS_Entities_Attributes.xlsx`; xuất lại ảnh ERD từ DBML.
