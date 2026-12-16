@@ -1,0 +1,92 @@
+/**
+ * Ham thuan tren ngay lich dang chuoi "YYYY-MM-DD" (ngay theo mui gio TAI KHOAN, do may chu tra ve).
+ * Khong dung mui gio trinh duyet: moi phep tinh di qua Date.UTC va cac ham getUTC*, nen ket qua giong nhau
+ * o moi mui gio. Khong dung toISOString().slice(0, 10) (o UTC+7 no tra ve ngay hom truoc cua 00:00 dia phuong).
+ */
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+const WEEKDAYS = [
+  "Chủ nhật",
+  "Thứ Hai",
+  "Thứ Ba",
+  "Thứ Tư",
+  "Thứ Năm",
+  "Thứ Sáu",
+  "Thứ Bảy",
+]
+
+function toUtcMillis(date: string): number {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
+  if (!match) {
+    throw new Error(`Ngày không hợp lệ: ${date}`)
+  }
+  return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+}
+
+function pad(value: number): string {
+  return String(value).padStart(2, "0")
+}
+
+function fromUtcMillis(millis: number): string {
+  const day = new Date(millis)
+  return `${day.getUTCFullYear()}-${pad(day.getUTCMonth() + 1)}-${pad(day.getUTCDate())}`
+}
+
+/** Cong (hoac tru, khi days am) so ngay vao mot ngay lich. */
+export function addDays(date: string, days: number): string {
+  return fromUtcMillis(toUtcMillis(date) + days * DAY_MS)
+}
+
+/** So ngay tu from den to, ca hai dau bao gom (from = to la 1). */
+export function daysInclusive(from: string, to: string): number {
+  return Math.round((toUtcMillis(to) - toUtcMillis(from)) / DAY_MS) + 1
+}
+
+/** Ten thu trong tuan cua mot ngay lich, vi du "Thứ Tư". */
+export function weekdayLabel(date: string): string {
+  return WEEKDAYS[new Date(toUtcMillis(date)).getUTCDay()]
+}
+
+/** Tieu de mot ngay, vi du "Thứ Tư, 16/12/2026". */
+export function dayHeading(date: string): string {
+  const [year, month, day] = date.split("-")
+  return `${weekdayLabel(date)}, ${day}/${month}/${year}`
+}
+
+/** "HH:mm:ss" hoac "HH:mm" sang "HH:mm". */
+export function hhmm(time: string): string {
+  return time.slice(0, 5)
+}
+
+/** Phan thoi gian cua mot muc agenda tren mot ngay (khop AgendaItemResponse cua backend). */
+export type AgendaTiming = {
+  allDay: boolean
+  startTime?: string
+  endTime?: string
+  continuesFromPreviousDay: boolean
+  continuesToNextDay: boolean
+}
+
+/**
+ * Nhan gio cua mot muc tren mot ngay. Backend da tinh san theo mui gio tai khoan: startTime vang mat la bat dau
+ * tu hom truoc, endTime vang mat la keo sang hom sau hoac ket thuc dung 00:00 hom sau (het ngay).
+ */
+export function timeRangeLabel(timing: AgendaTiming): string {
+  if (timing.allDay) {
+    return "Cả ngày"
+  }
+  const start = timing.startTime ? hhmm(timing.startTime) : "hôm trước"
+  const end = timing.endTime
+    ? hhmm(timing.endTime)
+    : timing.continuesToNextDay
+      ? "hôm sau"
+      : "hết ngày"
+  if (timing.startTime && timing.endTime && start === end) {
+    return start
+  }
+  if (timing.startTime && timing.endTime) {
+    return `${start}–${end}`
+  }
+  return `${start} → ${end}`
+}

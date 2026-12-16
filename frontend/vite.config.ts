@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { resolve } from "node:path"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
@@ -17,5 +18,9 @@ export default defineConfig({
     proxy: {
       "/api": "http://localhost:8080",
     },
+  },
+  test: {
+    // Mui gio "kho" (UTC+14) cho test: ham ngay nao lo dung mui gio trinh duyet se lech ngay va do.
+    env: { TZ: "Pacific/Kiritimati" },
   },
 })

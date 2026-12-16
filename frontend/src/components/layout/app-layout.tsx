@@ -9,6 +9,7 @@ const NAV_LINKS = [
   { to: "/goals", label: "Goal" },
   { to: "/projects", label: "Project" },
   { to: "/tasks", label: "Task" },
+  { to: "/calendar", label: "Lịch" },
   { to: "/tags", label: "Tag" },
 ]
 

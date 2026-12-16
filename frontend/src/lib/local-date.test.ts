@@ -1,0 +1,122 @@
+import { describe, expect, it } from "vitest"
+
+import {
+  addDays,
+  dayHeading,
+  daysInclusive,
+  hhmm,
+  timeRangeLabel,
+  weekdayLabel,
+} from "./local-date"
+
+// vite.config.ts dat TZ cua test la Pacific/Kiritimati (UTC+14): neu ham nao lo dung mui gio trinh duyet
+// (new Date("YYYY-MM-DD"), toISOString().slice) thi ket qua lech ngay va test do.
+
+describe("addDays", () => {
+  it("cong tru trong thang", () => {
+    expect(addDays("2026-12-16", 1)).toBe("2026-12-17")
+    expect(addDays("2026-12-16", -1)).toBe("2026-12-15")
+    expect(addDays("2026-12-16", 0)).toBe("2026-12-16")
+  })
+
+  it("qua thang va qua nam", () => {
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01")
+    expect(addDays("2027-01-01", -1)).toBe("2026-12-31")
+    expect(addDays("2026-12-16", 31)).toBe("2027-01-16")
+  })
+
+  it("nam nhuan", () => {
+    expect(addDays("2028-02-28", 1)).toBe("2028-02-29")
+    expect(addDays("2028-03-01", -1)).toBe("2028-02-29")
+    expect(addDays("2027-02-28", 1)).toBe("2027-03-01")
+  })
+
+  it("tu choi chuoi khong dung dinh dang", () => {
+    expect(() => addDays("16/12/2026", 1)).toThrow()
+  })
+})
+
+describe("daysInclusive", () => {
+  it("dem ca hai dau", () => {
+    expect(daysInclusive("2026-12-16", "2026-12-16")).toBe(1)
+    expect(daysInclusive("2026-12-16", "2027-01-15")).toBe(31)
+    expect(daysInclusive("2028-01-01", "2028-12-31")).toBe(366)
+  })
+})
+
+describe("weekdayLabel va dayHeading", () => {
+  it("dung thu cua ngay lich, khong lech do mui gio", () => {
+    expect(weekdayLabel("2026-12-16")).toBe("Thứ Tư")
+    expect(weekdayLabel("2026-12-20")).toBe("Chủ nhật")
+    expect(weekdayLabel("2026-12-21")).toBe("Thứ Hai")
+    expect(dayHeading("2026-12-16")).toBe("Thứ Tư, 16/12/2026")
+  })
+})
+
+describe("timeRangeLabel", () => {
+  const timed = {
+    allDay: false,
+    continuesFromPreviousDay: false,
+    continuesToNextDay: false,
+  }
+
+  it("su kien ca ngay", () => {
+    expect(
+      timeRangeLabel({
+        allDay: true,
+        continuesFromPreviousDay: true,
+        continuesToNextDay: true,
+      })
+    ).toBe("Cả ngày")
+  })
+
+  it("su kien trong ngay, ke ca 00:30", () => {
+    expect(
+      timeRangeLabel({ ...timed, startTime: "00:30:00", endTime: "01:30:00" })
+    ).toBe("00:30–01:30")
+  })
+
+  it("su kien dai 0 phut chi hien mot gio", () => {
+    expect(
+      timeRangeLabel({ ...timed, startTime: "10:00", endTime: "10:00" })
+    ).toBe("10:00")
+  })
+
+  it("su kien qua nua dem: hai nua o hai ngay", () => {
+    expect(
+      timeRangeLabel({
+        ...timed,
+        startTime: "23:30:00",
+        continuesToNextDay: true,
+      })
+    ).toBe("23:30 → hôm sau")
+    expect(
+      timeRangeLabel({
+        ...timed,
+        endTime: "01:00:00",
+        continuesFromPreviousDay: true,
+      })
+    ).toBe("hôm trước → 01:00")
+  })
+
+  it("ket thuc dung 00:00 hom sau la het ngay, khong lan sang hom sau", () => {
+    expect(timeRangeLabel({ ...timed, startTime: "22:00:00" })).toBe(
+      "22:00 → hết ngày"
+    )
+  })
+
+  it("ngay giua cua su kien co gio keo dai nhieu ngay", () => {
+    expect(
+      timeRangeLabel({
+        ...timed,
+        continuesFromPreviousDay: true,
+        continuesToNextDay: true,
+      })
+    ).toBe("hôm trước → hôm sau")
+  })
+
+  it("hhmm bo phan giay", () => {
+    expect(hhmm("07:05:00")).toBe("07:05")
+    expect(hhmm("07:05")).toBe("07:05")
+  })
+})
