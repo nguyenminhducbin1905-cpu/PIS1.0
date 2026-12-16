@@ -116,6 +116,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_4"];
+        put: operations["update_4"];
+        post?: never;
+        delete: operations["delete_4"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks": {
         parameters: {
             query?: never;
@@ -340,6 +356,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_4"];
+        put?: never;
+        post: operations["create_4"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -364,6 +396,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["reschedules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/agenda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["agenda"];
         put?: never;
         post?: never;
         delete?: never;
@@ -512,6 +560,48 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        EventRequest: {
+            title: string;
+            description?: string;
+            location?: string;
+            /** Format: int64 */
+            projectId?: number;
+            /** Format: int64 */
+            taskId?: number;
+            allDay: boolean;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string;
+            /** Format: time-local */
+            startTime?: string;
+            /** Format: time-local */
+            endTime?: string;
+        };
+        EventResponse: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            description?: string;
+            location?: string;
+            /** Format: int64 */
+            projectId?: number;
+            /** Format: int64 */
+            taskId?: number;
+            allDay: boolean;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string;
+            /** Format: time-local */
+            startTime?: string;
+            /** Format: time-local */
+            endTime?: string;
+            /** Format: date-time */
+            startAt: string;
+            /** Format: date-time */
+            endAt: string;
+        };
         TaskCreateRequest: {
             /** Format: int64 */
             projectId?: number;
@@ -552,6 +642,30 @@ export interface components {
             source: "USER" | "AI";
             /** Format: date-time */
             createdAt: string;
+        };
+        AgendaDayResponse: {
+            /** Format: date */
+            date: string;
+            items: components["schemas"]["AgendaItemResponse"][];
+        };
+        AgendaItemResponse: {
+            event: components["schemas"]["EventResponse"];
+            /** Format: time-local */
+            startTime?: string;
+            /** Format: time-local */
+            endTime?: string;
+            continuesFromPreviousDay: boolean;
+            continuesToNextDay: boolean;
+        };
+        AgendaResponse: {
+            timezone: string;
+            /** Format: date */
+            today: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            days: components["schemas"]["AgendaDayResponse"][];
         };
     };
     responses: never;
@@ -893,6 +1007,74 @@ export interface operations {
         };
     };
     delete_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EventResponse"];
+                };
+            };
+        };
+    };
+    update_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EventResponse"];
+                };
+            };
+        };
+    };
+    delete_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -1315,6 +1497,53 @@ export interface operations {
             };
         };
     };
+    list_4: {
+        parameters: {
+            query?: {
+                taskId?: number;
+                projectId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EventResponse"][];
+                };
+            };
+        };
+    };
+    create_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EventResponse"];
+                };
+            };
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -1357,6 +1586,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RescheduleResponse"][];
+                };
+            };
+        };
+    };
+    agenda: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AgendaResponse"];
                 };
             };
         };
