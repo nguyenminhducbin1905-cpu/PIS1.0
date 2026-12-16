@@ -2,14 +2,43 @@ import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { useProjects } from "@/features/project/project-api"
+import { useTasks } from "@/features/task/task-api"
+import { isOpenStatus } from "@/features/task/task-labels"
 import { describeApiError } from "@/lib/api/errors"
-import { addDays, dayHeading, daysInclusive, timeRangeLabel } from "@/lib/local-date"
+import {
+  addDays,
+  dayHeading,
+  daysInclusive,
+  timeRangeLabel,
+} from "@/lib/local-date"
 import { cn } from "@/lib/utils"
-import { useAgenda, type AgendaItem, type AgendaRange } from "./event-api"
+import {
+  useAgenda,
+  useCreateEvent,
+  useDeleteEvent,
+  useUpdateEvent,
+  type AgendaItem,
+  type AgendaRange,
+  type CalendarEvent,
+} from "./event-api"
+import {
+  EventForm,
+  type EventProjectOption,
+  type EventTaskOption,
+} from "./event-form"
+import { emptyEventValues, valuesFromEvent } from "./event-values"
 
 const AGENDA_ERRORS = {
   400: "Khoảng xem không hợp lệ (tối đa 366 ngày).",
 }
+
+const EVENT_ERRORS = {
+  400: "Dữ liệu không hợp lệ: giờ kết thúc trước giờ bắt đầu, thiếu giờ, Project hoặc task không tồn tại, hoặc Project khác Project của task.",
+  404: "Sự kiện không còn tồn tại.",
+}
+
+/** Panel dang mo: tao moi, hoac sua mot su kien ngay duoi lan xuat hien duoc bam (su kien nhieu ngay hien nhieu lan). */
+type Panel = { kind: "create" } | { kind: "edit"; eventId: number; date: string }
 
 /** Hien mot ngay dang "16/12" de ghi khoang xem. */
 function shortDate(date: string): string {
@@ -20,9 +49,15 @@ function shortDate(date: string): string {
 function AgendaEntry({
   item,
   projectName,
+  busy,
+  onEdit,
+  onDelete,
 }: {
   item: AgendaItem
   projectName?: string
+  busy: boolean
+  onEdit: () => void
+  onDelete: () => void
 }) {
   const { event } = item
   const timing = timeRangeLabel({
@@ -34,7 +69,7 @@ function AgendaEntry({
   })
 
   return (
-    <li className="flex gap-3">
+    <div className="flex flex-wrap items-start gap-3">
       <span
         className={cn(
           "w-32 shrink-0 text-sm tabular-nums",
@@ -43,7 +78,7 @@ function AgendaEntry({
       >
         {timing}
       </span>
-      <div className="flex min-w-0 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <span className="font-medium">{event.title}</span>
         {(event.location || projectName) && (
           <span className="text-xs text-muted-foreground">
@@ -51,23 +86,81 @@ function AgendaEntry({
           </span>
         )}
       </div>
-    </li>
+      <div className="flex items-center gap-1">
+        <Button size="sm" variant="ghost" disabled={busy} onClick={onEdit}>
+          Sửa
+        </Button>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={onDelete}>
+          Xóa
+        </Button>
+      </div>
+    </div>
   )
 }
 
 /**
- * Lich dang danh sach theo ngay (chi xem). Ngay va gio deu do may chu tinh theo mui gio tai khoan; giao dien chi
- * cong tru ngay bang ham thuan tren chuoi YYYY-MM-DD (lib/local-date.ts).
+ * Lich dang danh sach theo ngay. Ngay va gio deu do may chu tinh theo mui gio tai khoan; giao dien chi cong tru
+ * ngay bang ham thuan tren chuoi YYYY-MM-DD (lib/local-date.ts).
  */
 export function AgendaPage() {
   const [range, setRange] = useState<AgendaRange>(null)
   const [showEmptyDays, setShowEmptyDays] = useState(false)
+  const [panel, setPanel] = useState<Panel | null>(null)
   const { data, isPending, isError, error, isFetching } = useAgenda(range)
   const { data: projects } = useProjects()
+  const { data: tasks } = useTasks("all")
+  const createEvent = useCreateEvent()
+  const updateEvent = useUpdateEvent()
+  const deleteEvent = useDeleteEvent()
 
-  const projectNames = new Map(
-    (projects ?? []).map((project) => [project.id, project.name])
+  const projectOptions: EventProjectOption[] = (projects ?? []).map(
+    (project) => ({
+      id: project.id,
+      name: project.name,
+      closed: project.status !== "ACTIVE",
+    })
   )
+  const projectNames = new Map(
+    projectOptions.map((project) => [project.id, project.name])
+  )
+
+  /** Task dang mo (tu moi Project va Inbox), giu task dang gan du da dong de form hien dung gia tri. */
+  function taskOptionsFor(currentTaskId?: number): EventTaskOption[] {
+    return (tasks ?? [])
+      .filter(
+        (task) => isOpenStatus(task.status) || task.id === currentTaskId
+      )
+      .map((task) => ({
+        id: task.id,
+        title: task.title,
+        projectId: task.projectId,
+        where:
+          task.projectId === undefined
+            ? "Inbox"
+            : (projectNames.get(task.projectId) ?? ""),
+      }))
+  }
+
+  function openPanel(next: Panel | null) {
+    createEvent.reset()
+    updateEvent.reset()
+    setPanel(next)
+  }
+
+  function handleDelete(event: CalendarEvent) {
+    const confirmed = window.confirm(
+      `Xóa sự kiện "${event.title}"? Nhắc việc gắn với sự kiện này (nếu có) cũng bị xóa theo. Việc này không hoàn tác được.`
+    )
+    if (confirmed) {
+      deleteEvent.mutate(event.id, {
+        onSuccess: () => {
+          if (panel?.kind === "edit" && panel.eventId === event.id) {
+            setPanel(null)
+          }
+        },
+      })
+    }
+  }
 
   function shift(direction: -1 | 1) {
     if (!data) {
@@ -86,6 +179,33 @@ export function AgendaPage() {
     (day) => showEmptyDays || day.items.length > 0 || day.date === data?.today
   )
   const hasEvents = (data?.days ?? []).some((day) => day.items.length > 0)
+  const busy = deleteEvent.isPending
+
+  function renderEditPanel(event: CalendarEvent) {
+    return (
+      <div className="rounded-lg border p-3">
+        <EventForm
+          initial={valuesFromEvent(event)}
+          projects={projectOptions}
+          tasks={taskOptionsFor(event.taskId)}
+          submitLabel="Lưu"
+          pending={updateEvent.isPending}
+          error={
+            updateEvent.isError
+              ? describeApiError(updateEvent.error, EVENT_ERRORS)
+              : null
+          }
+          onSubmit={(input) =>
+            updateEvent.mutate(
+              { id: event.id, input },
+              { onSuccess: () => setPanel(null) }
+            )
+          }
+          onCancel={() => openPanel(null)}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -97,6 +217,37 @@ export function AgendaPage() {
           </span>
         )}
       </div>
+
+      {data && panel?.kind !== "create" && (
+        <Button
+          variant="outline"
+          className="self-start"
+          onClick={() => openPanel({ kind: "create" })}
+        >
+          Thêm sự kiện
+        </Button>
+      )}
+      {data && panel?.kind === "create" && (
+        <div className="flex flex-col gap-3 rounded-lg border p-3">
+          <h2 className="text-sm font-medium">Thêm sự kiện</h2>
+          <EventForm
+            initial={emptyEventValues(data.today)}
+            projects={projectOptions}
+            tasks={taskOptionsFor()}
+            submitLabel="Thêm sự kiện"
+            pending={createEvent.isPending}
+            error={
+              createEvent.isError
+                ? describeApiError(createEvent.error, EVENT_ERRORS)
+                : null
+            }
+            onSubmit={(input) =>
+              createEvent.mutate(input, { onSuccess: () => setPanel(null) })
+            }
+            onCancel={() => openPanel(null)}
+          />
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <Button
@@ -144,6 +295,11 @@ export function AgendaPage() {
         </label>
       </div>
 
+      {deleteEvent.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {describeApiError(deleteEvent.error, EVENT_ERRORS)}
+        </p>
+      )}
       {isPending && (
         <p className="text-sm text-muted-foreground">Đang tải...</p>
       )}
@@ -185,15 +341,29 @@ export function AgendaPage() {
                 ) : (
                   <ul className="flex flex-col gap-2">
                     {day.items.map((item) => (
-                      <AgendaEntry
-                        key={item.event.id}
-                        item={item}
-                        projectName={
-                          item.event.projectId === undefined
-                            ? undefined
-                            : projectNames.get(item.event.projectId)
-                        }
-                      />
+                      <li key={item.event.id} className="flex flex-col gap-2">
+                        <AgendaEntry
+                          item={item}
+                          projectName={
+                            item.event.projectId === undefined
+                              ? undefined
+                              : projectNames.get(item.event.projectId)
+                          }
+                          busy={busy}
+                          onEdit={() =>
+                            openPanel({
+                              kind: "edit",
+                              eventId: item.event.id,
+                              date: day.date,
+                            })
+                          }
+                          onDelete={() => handleDelete(item.event)}
+                        />
+                        {panel?.kind === "edit" &&
+                          panel.eventId === item.event.id &&
+                          panel.date === day.date &&
+                          renderEditPanel(item.event)}
+                      </li>
                     ))}
                   </ul>
                 )}

@@ -1,4 +1,9 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query"
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 
 import { api } from "@/lib/api/client"
 import type { components } from "@/lib/api/schema"
@@ -7,6 +12,7 @@ import { EVENTS_KEY } from "@/features/work/work-queries"
 type Schemas = components["schemas"]
 
 export type CalendarEvent = Schemas["EventResponse"]
+export type EventInput = Schemas["EventRequest"]
 export type Agenda = Schemas["AgendaResponse"]
 export type AgendaDay = Schemas["AgendaDayResponse"]
 export type AgendaItem = Schemas["AgendaItemResponse"]
@@ -31,5 +37,41 @@ export function useAgenda(range: AgendaRange) {
     queryKey: [...EVENTS_KEY, "agenda", range?.from ?? "default", range?.to ?? "default"],
     queryFn: () => api.get<Agenda>(agendaUrl(range)),
     placeholderData: keepPreviousData,
+  })
+}
+
+/** Sau khi them/sua/xoa su kien: lam moi moi danh sach su kien (agenda moi khoang, danh sach theo task, Project). */
+function useRefreshEvents() {
+  const queryClient = useQueryClient()
+
+  return () => queryClient.invalidateQueries({ queryKey: EVENTS_KEY })
+}
+
+export function useCreateEvent() {
+  const refresh = useRefreshEvents()
+
+  return useMutation({
+    mutationFn: (input: EventInput) => api.post<CalendarEvent>(EVENTS_URL, input),
+    onSuccess: refresh,
+  })
+}
+
+export function useUpdateEvent() {
+  const refresh = useRefreshEvents()
+
+  return useMutation({
+    mutationFn: ({ id, input }: { id: number; input: EventInput }) =>
+      api.put<CalendarEvent>(`${EVENTS_URL}/${id}`, input),
+    onSuccess: refresh,
+  })
+}
+
+export function useDeleteEvent() {
+  const refresh = useRefreshEvents()
+
+  return useMutation({
+    mutationFn: (id: number) => api.delete(`${EVENTS_URL}/${id}`),
+    // Ke ca khi loi 404 (da bi xoa o noi khac) cung tai lai de danh sach dung voi may chu.
+    onSettled: refresh,
   })
 }
