@@ -78,6 +78,14 @@ public class SecurityConfig {
                     if (dev) {
                         auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
                     }
+                    // Moi duong duoi /api (ke ca duong khong ton tai) can token, khong bao gio roi ve index.html.
+                    auth.requestMatchers("/api/**").authenticated();
+                    // Ban that (khong co profile dev): tai lieu API va actuator van khoa.
+                    auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").authenticated();
+                    auth.requestMatchers("/actuator/**").authenticated();
+                    // Phan con lai la file tinh va duong cua giao dien React (SpaWebConfig): chi mo GET.
+                    // Moi controller phai nam duoi /api; ApiPathConventionTest bao loi neu co controller lot ra ngoai.
+                    auth.requestMatchers(HttpMethod.GET, "/**").permitAll();
                     auth.anyRequest().authenticated();
                 })
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));
