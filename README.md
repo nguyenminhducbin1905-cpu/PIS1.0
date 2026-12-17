@@ -4,11 +4,12 @@ Hệ thống quản lý mục tiêu, dự án, công việc và lịch trình c�
 
 ## 🛠️ Công nghệ & Công cụ
 * **Hệ quản trị CSDL:** PostgreSQL 16 (image `pgvector/pgvector:pg16`) chạy bằng **Docker Compose**
-* **Backend:** Spring Boot 4.1.2, Java 21, Spring Data JPA
+* **Backend:** Spring Boot 4.1.2, Java 21 (LTS, `maven-enforcer-plugin` chặn JDK khác 21), Spring Data JPA
 * **Quản lý phiên bản CSDL:** Flyway (migration tự chạy khi ứng dụng khởi động)
 * **Xác thực:** Spring Security + JWT ký HS256, dùng module OAuth2 Resource Server của Spring (không thêm thư viện JWT riêng)
 * **Tài liệu API:** springdoc-openapi (Swagger UI), chỉ bật khi chạy profile `dev`
 * **Frontend:** React 19, TypeScript, Vite 8, Tailwind 4, shadcn/ui; React Router 8 và TanStack Query 5 (đã cài, sẽ nối vào giao diện ở bước sau); kiểu dữ liệu API sinh bằng `openapi-typescript`
+* **Bản chạy thật:** một cổng, Spring Boot trả luôn giao diện React; đóng gói bằng `Dockerfile` nhiều tầng (Node 24.11.0, JDK 21, JRE 21)
 * **Quản trị CSDL (tùy chọn):** pgAdmin 4
 * **Thiết kế sơ đồ:** dbdiagram.io (DBML) & draw.io
 
@@ -54,6 +55,7 @@ Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestData
   * `task/`: CRUD Task (`Task`, `TaskService`, `TaskController`, các `Task*Request`/`TaskResponse`), `TaskStateRules` (luật status/progress của task lá và cách suy task cha, lớp thuần), `ProgressCalculator` (công thức tiến độ Goal/Project/task cha, lớp thuần), `ProgressService`.
   * `work/`: `WorkStatus` và `WorkStatusRules` (luật chuyển trạng thái Goal, Project, lớp thuần); `common/TimeConfig.java`: bean `Clock` dùng chung.
   * `security/SecurityConfig.java`: mã hóa mật khẩu, khóa và bộ ký/kiểm JWT, quy tắc truy cập.
+  * `web/SpaWebConfig.java`: bản một cổng, trả file giao diện trong `static/` của jar, đường của giao diện không có file thì trả `index.html`, đặt bộ nhớ đệm (xem mục [Bản chạy một cổng](#bản-chạy-một-cổng-docker)).
   * `docs/OpenApiConfig.java`: thông tin tài liệu API và nút Authorize (bearer JWT) của Swagger UI.
   * `backend/src/main/resources/application-dev.properties`: chỉ nạp ở profile `dev`, bật tài liệu API.
   * `backend/src/main/resources/application.properties`: cấu hình datasource, Flyway, xác thực.
@@ -66,6 +68,7 @@ Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestData
   * `src/features/auth/`, `src/features/tag/`, `src/features/goal/`, `src/features/project/`, `src/features/task/`, `src/features/event/`: trang đăng nhập, Tag, Goal, Project, Task, Lịch, chia thư mục theo tính năng giống backend; `src/features/work/` chứa phần dùng chung của Goal và Project (biểu mẫu, nhãn trạng thái, thanh tiến độ, nhóm nút hành động, làm mới chéo ba danh sách); `src/components/layout/app-layout.tsx` là khung chung có điều hướng và nút Đăng xuất.
 * `db/init/01-init-schemas.sql`: Docker chạy một lần khi tạo volume mới, để tạo schema `core`, `ai` và extension `vector`; `db/init/02-create-test-db.sql` tạo database riêng cho test `pis_test` (cùng cấu trúc khởi tạo).
 * `docker-compose.yaml`: dựng PostgreSQL (container `pis_postgres`, cổng máy chủ `5433`).
+* `Dockerfile`, `.dockerignore`: đóng gói bản chạy một cổng (giao diện nằm trong jar); `.dockerignore` chặn `.env` ở mọi cấp thư mục.
 * `.env.example`: mẫu biến môi trường; sao chép thành `.env` (file `.env` không được commit).
 * `DocumentTestDatabase/`: tài liệu thiết kế.
   * `PIS_Logical_ERD.dbml`: mã nguồn sơ đồ DBML dùng trên dbdiagram.io (khớp các migration V1 đến V5).
@@ -132,7 +135,14 @@ $r.accessToken
 
 **Đặc điểm của token:** ký HS256, sống 30 ngày (đổi ở `app.auth.jwt-ttl-days` trong `application.properties`), không có refresh token. Không thu hồi được từng token; muốn vô hiệu hóa tất cả thì đổi `APP_JWT_SECRET` rồi khởi động lại.
 
-**Quy tắc truy cập:** chỉ `POST /api/auth/login` (và `/error`, để lỗi 400/404 không bị đổi thành 401) được mở; mọi đường dẫn khác cần token. Chạy với profile `dev` thì mở thêm `/v3/api-docs/**`, `/swagger-ui/**` và `/swagger-ui.html`; bản thật (không có profile `dev`) tắt hẳn tài liệu API. Chạy dev:
+**Quy tắc truy cập** (theo thứ tự trong `SecurityConfig`, luật khớp đầu tiên thắng):
+1. Mở `POST /api/auth/login` và `/error` (để lỗi 400/404 không bị đổi thành 401).
+2. Profile `dev`: mở `/v3/api-docs/**`, `/swagger-ui/**`, `/swagger-ui.html`.
+3. Mọi đường dưới `/api` (kể cả đường không tồn tại) cần token, không bao giờ rơi về `index.html`.
+4. Không có profile `dev` (bản thật): tài liệu API và `/actuator/**` vẫn cần token.
+5. Phần còn lại (file tĩnh và đường của giao diện React): chỉ mở `GET`. Mọi phương thức khác (kể cả `HEAD`) cần token.
+
+Vì luật 5 mở `GET` cho mọi đường ngoài `/api`, **mọi controller phải nằm dưới `/api`**: `web/ApiPathConventionTest` duyệt toàn bộ ánh xạ của Spring MVC và đỏ nếu có controller lọt ra ngoài (ngoại lệ ghi tường minh: `/error`, đường của Swagger). Chạy dev:
 ```powershell
 $env:SPRING_PROFILES_ACTIVE = "dev"
 .\mvnw.cmd spring-boot:run
@@ -223,7 +233,7 @@ Tất cả endpoint cần token. Luật đầy đủ (E1 đến E8) ở `Documen
 Phản hồi của sự kiện có cả giờ địa phương (`startDate` đến `endTime`) và mốc tuyệt đối trong DB (`startAt`, `endAt`, trong đó `endAt` **loại trừ**: cả ngày "20 đến 22" có `endAt` là 00:00 ngày 23 theo giờ địa phương). Ghi chú hành vi: có `taskId` mà `projectId` trống thì máy chủ tự điền Project của task; sau khi lưu, task đổi Project hay bị xóa thì sự kiện vẫn giữ Project đã lưu; xóa task hoặc Project chỉ gỡ liên kết (`SET NULL`); đổi trạng thái task không đổi sự kiện. Trong agenda, sự kiện qua nửa đêm hoặc nhiều ngày hiện ở mỗi ngày nó phủ (`startTime` vắng mặt nếu bắt đầu từ hôm trước, `endTime` vắng mặt nếu kéo sang hôm sau), sự kiện cả ngày nằm đầu ngày.
 
 ### Chạy frontend
-Cần Node **22.22.0 trở lên** (yêu cầu của React Router 8). Các lệnh chạy trong thư mục `frontend/`.
+Dùng Node **24.11.0**, cùng bản với `Dockerfile` (tối thiểu 22.22.0 do React Router 8). Nâng Node ở máy dev thì sửa dòng `FROM node:...` trong `Dockerfile` cùng lúc. Các lệnh chạy trong thư mục `frontend/`.
 ```powershell
 cd frontend
 npm install
@@ -251,12 +261,42 @@ Test dùng **database riêng `pis_test`** trong cùng container, không bao gi�
 * `TagControllerTest` chạy trong một transaction của test và tự rollback sau mỗi ca. Test dùng chung hàm đăng nhập ở `src/test/.../support/TestAuth.java`; test controller mới sau này dùng lại nó. `GoalControllerTest` và `ProjectControllerTest` cũng chạy trong transaction và rollback; `ProgressCalculatorTest`, `WorkStatusRulesTest`, `TaskStateRulesTest`, `BlockingRulesTest` và `EventTimesTest` (bộ test biên múi giờ của lịch) là test thuần, không dùng Spring hay CSDL; `TaskControllerTest`, `TaskBlockingControllerTest` và `EventControllerTest` chạy trong transaction và rollback như các test controller khác (hàm gọi API dùng chung ở `support/ApiCalls.java`).
 * **Frontend:** `cd frontend; npm test` (Vitest). Test chạy với múi giờ cố ý "khó" `Pacific/Kiritimati` (UTC+14, đặt trong `vite.config.ts`), để hàm ngày nào lỡ dùng múi giờ trình duyệt sẽ lệch ngày và đỏ. `src/features/event/event-values.ts` (kiểm tra và chuyển dữ liệu form sự kiện) cũng có test. `src/lib/local-date.ts` là nơi **duy nhất** ở giao diện cộng trừ ngày (chuỗi `YYYY-MM-DD`, qua `Date.UTC`) và đặt nhãn giờ của lịch; trang lịch không dùng các hàm theo múi giờ trình duyệt trong `lib/format.ts`.
 * **Đặc tả chạy được của schema:** `schema/SchemaCheckConstraintsTest` ghi thẳng bằng SQL (không qua service) để chứng minh DB tự từ chối dữ liệu sai: mỗi CHECK và UNIQUE có một ca sai (kiểm mã lỗi PostgreSQL và **tên** ràng buộc) và các dòng hợp lệ ở biên. Một ca đọc danh mục `pg_constraint`: thêm CHECK hoặc UNIQUE mới trong migration mà chưa viết đặc tả thì test đỏ. `schema/ForeignKeyDeleteRulesTest` làm tương tự cho **12 quy tắc `ON DELETE`**: mỗi quy tắc một ca (xóa dòng cha bằng SQL rồi kiểm dòng con bị xóa theo hay chỉ mất liên kết), một ca dây chuyền (xóa task cha kéo theo subtask và nhắc việc của nó, nhật ký gửi vẫn còn), và một ca so kiểu xóa thật của từng khóa ngoại trong danh mục với bản đã chốt.
+* **Bản một cổng:** `web/SpaFallbackTest` kiểm đường của giao diện trả `index.html` không cần token, file thiếu trả 404 (không phải `index.html`), `/api/...` không token trả 401 và có token trả 404, phương thức khác `GET` ngoài `/api` trả 401, actuator trả 401, và header bộ nhớ đệm. Giao diện trong test là file mẫu `src/test/resources/static/` (không vào jar thật). `web/ApiPathConventionTest` giữ quy ước mọi controller nằm dưới `/api`.
+* **Phiên bản Java:** `mvnw` chạy bằng JDK khác 21 thì dừng ngay (`maven-enforcer-plugin`). Kiểm tra JDK Maven đang dùng: `.\mvnw.cmd -v`. Đổi `JAVA_HOME` xong phải mở lại terminal (và IntelliJ), vì cửa sổ cũ giữ giá trị cũ.
 * Chạy lệnh trong thư mục `backend/` (nơi có `pom.xml`) để ứng dụng tìm thấy `../.env`.
 * Lệnh test:
   ```powershell
   cd backend
   .\mvnw.cmd test
   ```
+
+### Bản chạy một cổng (Docker)
+Bản thật là **một tiến trình, một cổng**: Spring Boot trả cả API lẫn giao diện. Khi dev vẫn dùng hai cổng như cũ (Vite 5173 và proxy `/api` sang 8080).
+
+**Cách đóng gói** (`Dockerfile` ở thư mục gốc, ba tầng): Node 24.11.0 build giao diện (`npm ci`, `npm run build`); JDK 21 build jar và chép `dist` vào `static/` (bỏ qua biên dịch và chạy test bằng `-Dmaven.test.skip=true`, vì trong image không có DB); tầng cuối chỉ có JRE 21 và `app.jar`, chạy bằng user `pis` (không phải root). File khai báo phụ thuộc (`package.json`, `package-lock.json`, `pom.xml`) được chép trước để lần build sau dùng lại lớp đã cache.
+
+**Luật trả file** (`web/SpaWebConfig.java`):
+* File có thật thì trả file. `/assets/*` (tên có mã băm nội dung do Vite đặt) cache 1 năm; `index.html` và phần còn lại `no-cache`, để sau mỗi lần cập nhật trình duyệt lấy ngay bản mới (không bị trang trắng do `index.html` cũ trỏ tới file JS đã xóa).
+* Đường của giao diện (`/tasks`, `/calendar`...) không có file thì trả `index.html`, React Router tự xử lý (tải lại trang ở bất kỳ đường nào vẫn chạy).
+* Đường `/api...` và đường có dấu chấm ở đoạn cuối mà không có file (ví dụ `/assets/cu.js`) trả **404**, không bao giờ trả `index.html`.
+
+**Quy trình phát hành** (bước trước chưa xanh thì không làm bước sau):
+1. `cd backend; .\mvnw.cmd test` xanh (image không chạy test).
+2. `cd frontend; npm test; npm run lint` xanh.
+3. Ở thư mục gốc: `docker build -t pis:local .` **trên laptop hoặc PC**, không build trên máy ảo (Maven và Vite tranh RAM với bản đang chạy).
+4. Chạy thử trên máy dev (bên dưới), rồi mới đưa image lên máy chủ (bước 3.2).
+
+**Chạy thử trên máy dev** (nối vào Postgres dev, cổng 8081 để không đụng backend dev). Bí mật vào qua biến môi trường lúc chạy, không nằm trong image:
+```powershell
+docker run --rm -d --name pis-smoke -p 127.0.0.1:8081:8080 --env-file .env -e POSTGRES_HOST=host.docker.internal pis:local
+docker logs -f pis-smoke   # chờ "Started BackendApplication", Ctrl+C
+$u = "http://localhost:8081"
+foreach ($p in "/", "/tasks", "/assets/khong-co.js", "/api/tasks", "/actuator/health") {
+  "{0,-22} {1}" -f $p, (curl.exe -s -o NUL -w "%{http_code}" "$u$p")
+}
+docker stop pis-smoke
+```
+Kết quả đúng: `/` và `/tasks` 200, file thiếu 404, `/api/...` và `/actuator/...` 401. Dùng `GET` (không dùng `curl -I`, vì `HEAD` ngoài `/api` cũng cần token). Mở `http://localhost:8081/tasks`, đăng nhập, chuyển sang `/calendar` rồi F5: trang phải hiện lại bình thường. Trong `--env-file`, dấu nháy quanh giá trị được giữ nguyên, nên `.env` không đặt giá trị trong dấu nháy.
 
 ### Làm lại CSDL từ đầu
 ```powershell
