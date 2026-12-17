@@ -104,7 +104,7 @@ Chỉ hành động **Mở lại** mới đưa về TODO/0 một cách vô đi�
 * **Gửi ít nhất một lần** (thà trùng còn hơn mất). Giữ `PENDING` cho đến khi gửi thành công, rồi ghi `SENT` và nhật ký trong cùng transaction; sập giữa chừng thì lần quét sau gửi lại. Chỉ một bộ lập lịch, quét kiểu lần sau bắt đầu khi lần trước xong, nên không có hai luồng gửi cùng lúc.
 * **Lỗi gửi.** Thử lại vài lần trong khoảng 15 phút, vẫn lỗi thì `FAILED`; mỗi lần thử ghi `notification_log`. Giao diện hiện banner "N nhắc gửi lỗi" kèm nút Gửi lại: nhắc không tới mà không ai biết là lỗi tệ nhất của tính năng này.
 * **Kênh gửi.** Interface `NotificationSender`, bản đầu là Telegram. Bot token chỉ nằm trong `.env` (không commit, không in ra log). `chat_id` lưu ở `app_user.telegram_chat_id`, đồng bộ từ `.env` khi khởi động như tên đăng nhập. Mọi giờ trong tin nhắn theo `app_user.timezone`. Kênh này cũng dùng để báo lỗi backup khi đã có.
-* **Kiểm tra kênh (16/12/2026).** Từ máy chạy bản thật, bot gọi được `getMe`, `getUpdates`, `sendMessage`; tin đến iPhone dùng dữ liệu di động Viettel. Telegram từng bị chặn ở Việt Nam từ 25/5 đến 10/7/2025, mức chặn khác nhau theo nhà mạng, và chưa thấy thông báo rút lệnh, nên việc hiện `FAILED` trên giao diện là bắt buộc chứ không phải tùy chọn.
+* **Kiểm tra kênh.** 16/12/2026, từ laptop dev: bot gọi được `getMe`, `getUpdates`, `sendMessage`; tin đến iPhone dùng dữ liệu di động Viettel. 18/12/2026, từ máy chạy bản thật (máy ảo Ubuntu trên Hyper-V ở máy bàn): `getMe` và `sendMessage` đều `ok`, tin đến iPhone. Telegram từng bị chặn ở Việt Nam từ 25/5 đến 10/7/2025, mức chặn khác nhau theo nhà mạng, và chưa thấy thông báo rút lệnh, nên việc hiện `FAILED` trên giao diện là bắt buộc chứ không phải tùy chọn.
 
 ## Bảo mật API **[Mới]**
 
