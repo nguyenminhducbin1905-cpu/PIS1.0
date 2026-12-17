@@ -1,0 +1,23 @@
+# Chi gui vao Docker nhung gi Dockerfile can (frontend/ va backend/).
+
+# Bi mat: khong bao gio dua vao image. Ban that nhan bi mat qua bien moi truong luc chay.
+.env
+**/.env
+**/.env.*
+!.env.example
+
+# Ket qua build va thu vien: image tu build lai ben trong
+**/node_modules
+**/dist
+**/target
+
+# Test khong chay trong image (khong co DB); chay mvnw test truoc docker build
+backend/src/test
+
+# Khong can cho build
+.git
+.idea
+.vscode
+DocumentTestDatabase
+db
+*.md
