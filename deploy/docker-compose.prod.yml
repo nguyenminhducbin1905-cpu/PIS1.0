@@ -1,0 +1,61 @@
+# PIS ban that, chay tren may chu (may ao).
+# deploy/release.ps1 chep file nay thanh ~/pis/docker-compose.yml MOI LAN PHAT HANH: khong sua tay tren may chu.
+#   ~/pis/app.env : bi mat (tao tay mot lan, quyen 600, script khong bao gio ghi de).
+#   ~/pis/.env    : chi co PIS_VERSION, do script ghi; Compose tu doc file nay de dien ${PIS_VERSION}.
+# Hai quy tac cung: Postgres KHONG mo cong nao; app chi nghe o 127.0.0.1 (ra ngoai bang "tailscale serve").
+# Cong Docker mo ra ngoai se vuot qua UFW, nen tuyet doi khong them "ports" cho db.
+
+name: pis
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    env_file: app.env
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Chi chay khi volume con trong: tao schema core, ai va extension vector (giong CSDL dev).
+      - ./init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 512m
+    logging: *default-logging
+
+  app:
+    image: pis:${PIS_VERSION:?Chua co PIS_VERSION trong ~/pis/.env}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: app.env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      TZ: Asia/Ho_Chi_Minh
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=70"
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      # Spring Boot chi mo cong web SAU KHI khoi dong xong (ke ca Flyway), nen GET / tra 200 nghia la ban moi da len.
+      # Dung bash /dev/tcp vi image JRE khong chac co curl; actuator van khoa token, khong can mo.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET / HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    mem_limit: 1g
+    logging: *default-logging
+
+volumes:
+  pgdata:
