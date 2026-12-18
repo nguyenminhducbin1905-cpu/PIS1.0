@@ -69,6 +69,8 @@ Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestData
 * `db/init/01-init-schemas.sql`: Docker chạy một lần khi tạo volume mới, để tạo schema `core`, `ai` và extension `vector`; `db/init/02-create-test-db.sql` tạo database riêng cho test `pis_test` (cùng cấu trúc khởi tạo).
 * `docker-compose.yaml`: dựng PostgreSQL (container `pis_postgres`, cổng máy chủ `5433`).
 * `Dockerfile`, `.dockerignore`: đóng gói bản chạy một cổng (giao diện nằm trong jar); `.dockerignore` chặn `.env` ở mọi cấp thư mục.
+* `deploy/`: phát hành lên máy chủ (xem mục [Phát hành lên máy chủ](#phát-hành-lên-máy-chủ)). `docker-compose.prod.yml` (compose bản thật), `release.ps1` (chạy trên laptop hoặc PC), `remote-release.sh` (chạy trên máy chủ, do `release.ps1` chép lên và gọi).
+* `.gitattributes`: file `.sh` luôn xuống dòng LF (CRLF làm bash trên Linux báo lỗi).
 * `.env.example`: mẫu biến môi trường; sao chép thành `.env` (file `.env` không được commit).
 * `DocumentTestDatabase/`: tài liệu thiết kế.
   * `PIS_Logical_ERD.dbml`: mã nguồn sơ đồ DBML dùng trên dbdiagram.io (khớp các migration V1 đến V5).
@@ -284,7 +286,7 @@ Bản thật là **một tiến trình, một cổng**: Spring Boot trả cả A
 1. `cd backend; .\mvnw.cmd test` xanh (image không chạy test).
 2. `cd frontend; npm test; npm run lint` xanh.
 3. Ở thư mục gốc: `docker build -t pis:local .` **trên laptop hoặc PC**, không build trên máy ảo (Maven và Vite tranh RAM với bản đang chạy).
-4. Chạy thử trên máy dev (bên dưới), rồi mới đưa image lên máy chủ (bước 3.2).
+4. Chạy thử trên máy dev (bên dưới), rồi mới đưa image lên máy chủ (mục [Phát hành lên máy chủ](#phát-hành-lên-máy-chủ); `release.ps1` tự chạy bước 1 đến 3).
 
 **Chạy thử trên máy dev** (nối vào Postgres dev, cổng 8081 để không đụng backend dev). Bí mật vào qua biến môi trường lúc chạy, không nằm trong image:
 ```powershell
@@ -297,6 +299,66 @@ foreach ($p in "/", "/tasks", "/assets/khong-co.js", "/api/tasks", "/actuator/he
 docker stop pis-smoke
 ```
 Kết quả đúng: `/` và `/tasks` 200, file thiếu 404, `/api/...` và `/actuator/...` 401. Dùng `GET` (không dùng `curl -I`, vì `HEAD` ngoài `/api` cũng cần token). Mở `http://localhost:8081/tasks`, đăng nhập, chuyển sang `/calendar` rồi F5: trang phải hiện lại bình thường. Trong `--env-file`, dấu nháy quanh giá trị được giữ nguyên, nên `.env` không đặt giá trị trong dấu nháy.
+
+### Phát hành lên máy chủ
+Máy chủ là máy ảo Ubuntu (Hyper-V trên máy bàn), vào bằng `ssh pis` qua Tailscale. Máy chủ **không có mã nguồn, không có git, không có khóa đọc kho** (kho riêng tư): image build trên laptop hoặc PC rồi chép sang bằng `scp`, cùng đường với file compose và script. Máy chủ bị xâm nhập cũng không lộ kho.
+
+**Thư mục `~/pis/` trên máy chủ:**
+
+| File | Ai ghi | Nội dung |
+|---|---|---|
+| `docker-compose.yml` | Script, mỗi lần phát hành | Chép từ `deploy/docker-compose.prod.yml`. **Không sửa tay** trên máy chủ |
+| `.env` | Script | Chỉ có `PIS_VERSION=...`; Compose tự đọc, nên mọi lệnh `docker compose` gõ tay đều đúng bản đang chạy |
+| `app.env` | **Bạn**, tạo một lần, quyền `600` | Bí mật; script không bao giờ ghi đè. Cả hai service đọc qua `env_file` |
+| `init/01-init-schemas.sql` | Script | Tạo schema `core`, `ai`, extension `vector` khi volume còn trống (giống CSDL dev; không có `pis_test`) |
+| `backups/` | Script | Bản dump trước mỗi lần phát hành, giữ 10 bản gần nhất |
+| `incoming/` | `release.ps1` | File vừa chép lên; image `.tar` bị xóa sau khi nạp |
+
+**Hai quy tắc cứng của `docker-compose.prod.yml`:** Postgres **không** có `ports` (chỉ nối nội bộ trong mạng của compose); app chỉ nghe ở `127.0.0.1:8080` và ra ngoài bằng `tailscale serve` (HTTPS). Cổng Docker mở ra ngoài sẽ vượt qua UFW. Kiểm tra: `sudo ss -ltnp | grep -E ':(5432|8080)\b'` chỉ được có `127.0.0.1:8080`. Giới hạn RAM (máy ảo 4 GB): `db` 512 MB, `app` 1 GB với `-XX:MaxRAMPercentage=70`; log xoay vòng 3 file x 10 MB; `TZ=Asia/Ho_Chi_Minh` cho log. Health check của app gọi `GET /` qua `bash /dev/tcp` (image JRE không chắc có `curl`): Spring Boot chỉ mở cổng web sau khi khởi động xong (kể cả Flyway), nên 200 nghĩa là bản mới đã lên; actuator vẫn khóa token.
+
+**Cài đặt một lần trên máy chủ** (trong `ssh pis`). Mật khẩu CSDL và khóa JWT sinh ngẫu nhiên ngay trên máy chủ, không đi qua laptop hay chat:
+```bash
+mkdir -p ~/pis && cd ~/pis
+umask 077
+cat > app.env <<EOF
+POSTGRES_DB=pis_db
+POSTGRES_USER=pis_user
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+APP_ADMIN_USERNAME=DOI_TEN_DANG_NHAP
+APP_ADMIN_PASSWORD=DOI_MAT_KHAU_DANG_NHAP
+APP_JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')
+EOF
+chmod 600 app.env
+nano app.env    # sửa hai dòng DOI_...
+```
+Sau lần phát hành đầu: `sudo tailscale serve --bg 8080` (giữ qua khởi động lại), rồi mở `https://pisserver1.<tên-mạng>.ts.net`. Bản thật có CSDL riêng, không chung dữ liệu với bản dev. `POSTGRES_PASSWORD` chỉ có tác dụng lúc tạo volume lần đầu; đổi về sau phải `ALTER USER` trong Postgres.
+
+**Mỗi lần phát hành** (trên laptop hoặc PC, ở thư mục gốc):
+```powershell
+git tag v0.1.2            # HEAD phải có đúng một tag vX.Y.Z
+git push origin v0.1.2
+powershell -ExecutionPolicy Bypass -File .\deploy\release.ps1
+```
+`release.ps1` từ chối chạy nếu HEAD không có tag hoặc phần đưa vào image (`frontend`, `backend`, `deploy`, `db/init`, `Dockerfile`, `.dockerignore`) còn thay đổi chưa commit. Nó chạy `mvnw test`, `npm test`, `npm run lint`, `docker build`, `docker save -o` (không nối ống: PowerShell 5.1 làm hỏng dữ liệu nhị phân), `scp`, rồi `ssh -t pis` chạy `remote-release.sh`. Trên máy chủ, script: kiểm tra `app.env` (quyền 600); **dump CSDL bằng cấu hình cũ** (dump rỗng thì dừng; lần đầu bỏ qua); `docker load`; cài compose, `init/`, `.env` mới; `up -d`; chờ healthy tối đa 3 phút; giữ 3 image `pis` mới nhất. Bạn sẽ được hỏi passphrase SSH ba lần (trừ khi bật `ssh-agent`) và mật khẩu sudo một lần. Chỉ đổi script phát hành cũng cần tag mới (bản vá, ví dụ `v0.1.1`).
+
+**Quay lui** (làm tay; script in sẵn các lệnh này kèm tên bản cũ và file dump khi bản mới không healthy). Chỉ đổi image là chưa đủ nếu migration mới đã chạy, nên đường quay lui thật là image cũ cộng bản dump ngay trước lần phát hành (dữ liệu nhập sau thời điểm dump sẽ mất):
+```bash
+cd ~/pis
+sudo docker compose stop app
+sudo docker compose cp backups/pre-<ban moi>-<thoi diem>.dump db:/tmp/pis-restore.dump
+sudo docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists /tmp/pis-restore.dump' < /dev/null
+printf 'PIS_VERSION=%s\n' <ban cu> > .env
+sudo docker compose up -d
+```
+Diễn tập khôi phục thật là một phần của bước backup (3.3).
+
+**Bẫy `sudo` trên máy chủ:** Ubuntu mới dùng `sudo-rs`, chạy lệnh trong terminal giả (pty). **Không bao giờ cho dữ liệu nhị phân đi qua `sudo`** (`sudo docker compose exec ... > file` hoặc `< file`): lệnh có thể treo hoặc hỏng dữ liệu. Ghi file bên trong container rồi `sudo docker compose cp` ra (hoặc vào), và thêm `< /dev/null` cho mọi `exec` không cần bàn phím. Kiểm tra một bản dump đọc được:
+```bash
+cd ~/pis
+sudo docker compose cp backups/<file>.dump db:/tmp/check.dump
+sudo docker compose exec -T db pg_restore --list /tmp/check.dump < /dev/null | head -15
+sudo docker compose exec -T db rm -f /tmp/check.dump < /dev/null
+```
 
 ### Làm lại CSDL từ đầu
 ```powershell
