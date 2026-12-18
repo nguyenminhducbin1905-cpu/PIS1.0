@@ -28,7 +28,8 @@ print_rollback() {
     echo "  cd $PIS_DIR"
     echo "  sudo docker compose stop app"
     if [ -n "$DUMP" ]; then
-        echo "  sudo docker compose exec -T db sh -c 'pg_restore -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" --clean --if-exists' < $DUMP"
+        echo "  sudo docker compose cp $DUMP db:/tmp/pis-restore.dump"
+        echo "  sudo docker compose exec -T db sh -c 'pg_restore -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" --clean --if-exists /tmp/pis-restore.dump' < /dev/null"
     fi
     echo "  printf 'PIS_VERSION=%s\\n' $OLD_VERSION > .env"
     echo "  sudo docker compose up -d"
@@ -63,9 +64,12 @@ fi
 if grep -qx db <<<"$running"; then
     mkdir -p backups
     DUMP="backups/pre-$VERSION-$(date +%Y%m%d-%H%M%S).dump"
-    # Chu y: chuyen huong ">" chay bang user hien tai (khong phai root), nen file dump thuoc ve user nay (co y).
-    # shellcheck disable=SC2024
-    sudo docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$DUMP.tmp"
+    # Du lieu nhi phan KHONG di qua sudo: sudo-rs chay lenh trong terminal gia (pty), lam treo hoac hong du lieu.
+    # pg_dump ghi file ben trong container, roi "compose cp" chep ra; moi exec dong stdin bang < /dev/null.
+    sudo docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -f /tmp/pis-release.dump' < /dev/null
+    sudo docker compose cp db:/tmp/pis-release.dump "$DUMP.tmp"
+    sudo chown "$(id -u):$(id -g)" "$DUMP.tmp"
+    sudo docker compose exec -T db rm -f /tmp/pis-release.dump < /dev/null
     [ -s "$DUMP.tmp" ] || die "Ban dump rong, dung phat hanh."
     mv "$DUMP.tmp" "$DUMP"
     echo "Da dump: $DUMP ($(du -h "$DUMP" | cut -f1))"
