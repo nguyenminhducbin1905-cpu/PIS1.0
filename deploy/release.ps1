@@ -69,21 +69,24 @@ Step "Build image pis:$version"
 docker build -t "pis:$version" .
 Assert-Ok "docker build"
 
-Step "Luu image ra file"
 $tar = Join-Path $env:TEMP "pis-$version.tar"
-docker save -o $tar "pis:$version"
-Assert-Ok "docker save"
-Write-Host ("{0:N0} MB" -f ((Get-Item $tar).Length / 1MB))
+try {
+    Step "Luu image ra file"
+    docker save -o $tar "pis:$version"
+    Assert-Ok "docker save"
+    Write-Host ("{0:N0} MB" -f ((Get-Item $tar).Length / 1MB))
 
-Step "Chep len may chu ($SshHost)"
-ssh $SshHost "mkdir -p pis/incoming"
-Assert-Ok "ssh mkdir"
-scp -r $tar deploy/docker-compose.prod.yml deploy/remote-release.sh db/init/01-init-schemas.sql deploy/backup "${SshHost}:pis/incoming/"
-Assert-Ok "scp"
+    Step "Chep len may chu ($SshHost)"
+    ssh $SshHost "mkdir -p pis/incoming"
+    Assert-Ok "ssh mkdir"
+    scp -r $tar deploy/docker-compose.prod.yml deploy/remote-release.sh db/init/01-init-schemas.sql deploy/backup "${SshHost}:pis/incoming/"
+    Assert-Ok "scp"
 
-Step "Chay ban moi tren may chu"
-ssh -t $SshHost "bash pis/incoming/remote-release.sh $version"
-Assert-Ok "remote-release.sh"
-
-Remove-Item $tar
+    Step "Chay ban moi tren may chu"
+    ssh -t $SshHost "bash pis/incoming/remote-release.sh $version"
+    Assert-Ok "remote-release.sh"
+} finally {
+    # Luon xoa file image tam (~170 MB tren o C), ke ca khi phat hanh hong giua chung.
+    Remove-Item $tar -Force -ErrorAction SilentlyContinue
+}
 Step "Da phat hanh v$version"
