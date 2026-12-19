@@ -10,6 +10,7 @@ Hệ thống quản lý mục tiêu, dự án, công việc và lịch trình c�
 * **Tài liệu API:** springdoc-openapi (Swagger UI), chỉ bật khi chạy profile `dev`
 * **Frontend:** React 19, TypeScript, Vite 8, Tailwind 4, shadcn/ui; React Router 8 và TanStack Query 5 (đã cài, sẽ nối vào giao diện ở bước sau); kiểu dữ liệu API sinh bằng `openapi-typescript`
 * **Bản chạy thật:** một cổng, Spring Boot trả luôn giao diện React; đóng gói bằng `Dockerfile` nhiều tầng (Node 24.11.0, JDK 21, JRE 21)
+* **Sao lưu:** `pg_dump` hằng đêm, mã hóa bằng age (khóa hậu lượng tử), lưu lên Backblaze B2 bằng rclone; healthchecks.io theo dõi backup và máy chủ, báo qua Telegram (xem mục [Backup](#backup))
 * **Quản trị CSDL (tùy chọn):** pgAdmin 4
 * **Thiết kế sơ đồ:** dbdiagram.io (DBML) & draw.io
 
@@ -69,8 +70,8 @@ Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestData
 * `db/init/01-init-schemas.sql`: Docker chạy một lần khi tạo volume mới, để tạo schema `core`, `ai` và extension `vector`; `db/init/02-create-test-db.sql` tạo database riêng cho test `pis_test` (cùng cấu trúc khởi tạo).
 * `docker-compose.yaml`: dựng PostgreSQL (container `pis_postgres`, cổng máy chủ `5433`).
 * `Dockerfile`, `.dockerignore`: đóng gói bản chạy một cổng (giao diện nằm trong jar); `.dockerignore` chặn `.env` ở mọi cấp thư mục.
-* `deploy/`: phát hành lên máy chủ (xem mục [Phát hành lên máy chủ](#phát-hành-lên-máy-chủ)). `docker-compose.prod.yml` (compose bản thật), `release.ps1` (chạy trên laptop hoặc PC), `remote-release.sh` (chạy trên máy chủ, do `release.ps1` chép lên và gọi).
-* `.gitattributes`: file `.sh` luôn xuống dòng LF (CRLF làm bash trên Linux báo lỗi).
+* `deploy/`: phát hành lên máy chủ (xem mục [Phát hành lên máy chủ](#phát-hành-lên-máy-chủ)). `docker-compose.prod.yml` (compose bản thật), `release.ps1` (chạy trên laptop hoặc PC), `remote-release.sh` (chạy trên máy chủ, do `release.ps1` chép lên và gọi), `common.ps1` (hàm dùng chung của các script PowerShell), `restore-drill.ps1` (diễn tập khôi phục trên laptop), `backup/` (script sao lưu và heartbeat, 5 unit systemd, luật lifecycle B2, mẫu `backup.env`, khóa công khai age, `test/` với các lệnh giả lập).
+* `.gitattributes`: file `.sh`, `.service`, `.timer` và mọi file trong `deploy/backup/` luôn xuống dòng LF (CRLF làm bash và systemd đọc sai).
 * `.env.example`: mẫu biến môi trường; sao chép thành `.env` (file `.env` không được commit).
 * `DocumentTestDatabase/`: tài liệu thiết kế.
   * `PIS_Logical_ERD.dbml`: mã nguồn sơ đồ DBML dùng trên dbdiagram.io (khớp các migration V1 đến V5).
@@ -264,6 +265,7 @@ Test dùng **database riêng `pis_test`** trong cùng container, không bao gi�
 * **Frontend:** `cd frontend; npm test` (Vitest). Test chạy với múi giờ cố ý "khó" `Pacific/Kiritimati` (UTC+14, đặt trong `vite.config.ts`), để hàm ngày nào lỡ dùng múi giờ trình duyệt sẽ lệch ngày và đỏ. `src/features/event/event-values.ts` (kiểm tra và chuyển dữ liệu form sự kiện) cũng có test. `src/lib/local-date.ts` là nơi **duy nhất** ở giao diện cộng trừ ngày (chuỗi `YYYY-MM-DD`, qua `Date.UTC`) và đặt nhãn giờ của lịch; trang lịch không dùng các hàm theo múi giờ trình duyệt trong `lib/format.ts`.
 * **Đặc tả chạy được của schema:** `schema/SchemaCheckConstraintsTest` ghi thẳng bằng SQL (không qua service) để chứng minh DB tự từ chối dữ liệu sai: mỗi CHECK và UNIQUE có một ca sai (kiểm mã lỗi PostgreSQL và **tên** ràng buộc) và các dòng hợp lệ ở biên. Một ca đọc danh mục `pg_constraint`: thêm CHECK hoặc UNIQUE mới trong migration mà chưa viết đặc tả thì test đỏ. `schema/ForeignKeyDeleteRulesTest` làm tương tự cho **12 quy tắc `ON DELETE`**: mỗi quy tắc một ca (xóa dòng cha bằng SQL rồi kiểm dòng con bị xóa theo hay chỉ mất liên kết), một ca dây chuyền (xóa task cha kéo theo subtask và nhắc việc của nó, nhật ký gửi vẫn còn), và một ca so kiểu xóa thật của từng khóa ngoại trong danh mục với bản đã chốt.
 * **Bản một cổng:** `web/SpaFallbackTest` kiểm đường của giao diện trả `index.html` không cần token, file thiếu trả 404 (không phải `index.html`), `/api/...` không token trả 401 và có token trả 404, phương thức khác `GET` ngoài `/api` trả 401, actuator trả 401, và header bộ nhớ đệm. Giao diện trong test là file mẫu `src/test/resources/static/` (không vào jar thật). `web/ApiPathConventionTest` giữ quy ước mọi controller nằm dưới `/api`.
+* **Backup:** từ thư mục gốc, `docker run --rm -v "${PWD}:/w" -w /w ubuntu:24.04 bash deploy/backup/test/run-tests.sh` (34 kiểm tra) và `.../run-heartbeat-tests.sh` (7). `docker`, `rclone`, `age`, `curl`, `date` là lệnh giả lập trong `deploy/backup/test/stubs/`, không chạm tới B2 hay healthchecks thật; `stubs/rclone` từ chối `copyto` thiếu `--no-check-dest`, giống B2 thật với khóa không có quyền đọc.
 * **Phiên bản Java:** `mvnw` chạy bằng JDK khác 21 thì dừng ngay (`maven-enforcer-plugin`). Kiểm tra JDK Maven đang dùng: `.\mvnw.cmd -v`. Đổi `JAVA_HOME` xong phải mở lại terminal (và IntelliJ), vì cửa sổ cũ giữ giá trị cũ.
 * Chạy lệnh trong thư mục `backend/` (nơi có `pom.xml`) để ứng dụng tìm thấy `../.env`.
 * Lệnh test:
@@ -339,7 +341,7 @@ git tag v0.1.2            # HEAD phải có đúng một tag vX.Y.Z
 git push origin v0.1.2
 powershell -ExecutionPolicy Bypass -File .\deploy\release.ps1
 ```
-`release.ps1` từ chối chạy nếu HEAD không có tag hoặc phần đưa vào image (`frontend`, `backend`, `deploy`, `db/init`, `Dockerfile`, `.dockerignore`) còn thay đổi chưa commit. Nó chạy `mvnw test`, `npm test`, `npm run lint`, `docker build`, `docker save -o` (không nối ống: PowerShell 5.1 làm hỏng dữ liệu nhị phân), `scp`, rồi `ssh -t pis` chạy `remote-release.sh`. Trên máy chủ, script: kiểm tra `app.env` (quyền 600); **dump CSDL bằng cấu hình cũ** (dump rỗng thì dừng; lần đầu bỏ qua); `docker load`; cài compose, `init/`, `.env` mới; `up -d`; chờ healthy tối đa 3 phút; giữ 3 image `pis` mới nhất. Bạn sẽ được hỏi passphrase SSH ba lần (trừ khi bật `ssh-agent`) và mật khẩu sudo một lần. Chỉ đổi script phát hành cũng cần tag mới (bản vá, ví dụ `v0.1.1`).
+`release.ps1` từ chối chạy nếu HEAD không có tag hoặc phần đưa vào image (`frontend`, `backend`, `deploy`, `db/init`, `Dockerfile`, `.dockerignore`) còn thay đổi chưa commit. Nó chạy `mvnw test`, `npm test`, `npm run lint`, `docker build`, `docker save -o` (không nối ống: PowerShell 5.1 làm hỏng dữ liệu nhị phân), `scp`, rồi `ssh -t pis` chạy `remote-release.sh`. Trước đó nó kiểm tra `deploy/backup/age-recipient.txt` chỉ chứa khóa công khai. File `.tar` trên laptop luôn được xóa, kể cả khi phát hành hỏng giữa chừng. Trên máy chủ, script: kiểm tra `app.env` (quyền 600); **dump CSDL bằng cấu hình cũ** (dump rỗng thì dừng; lần đầu bỏ qua); `docker load`; cài compose, `init/`, `.env` mới; `up -d`; chờ healthy tối đa 3 phút; **cài backup và heartbeat rồi chạy thử một lần backup** (mục [Backup](#backup)); giữ 3 image `pis` mới nhất. Bạn sẽ được hỏi passphrase SSH ba lần (trừ khi bật `ssh-agent`) và mật khẩu sudo một lần. Chỉ đổi script phát hành cũng cần tag mới (bản vá, ví dụ `v0.1.1`).
 
 **Quay lui** (làm tay; script in sẵn các lệnh này kèm tên bản cũ và file dump khi bản mới không healthy). Chỉ đổi image là chưa đủ nếu migration mới đã chạy, nên đường quay lui thật là image cũ cộng bản dump ngay trước lần phát hành (dữ liệu nhập sau thời điểm dump sẽ mất):
 ```bash
@@ -350,7 +352,7 @@ sudo docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGR
 printf 'PIS_VERSION=%s\n' <ban cu> > .env
 sudo docker compose up -d
 ```
-Diễn tập khôi phục thật là một phần của bước backup (3.3).
+Khôi phục từ bản sao lưu hằng đêm và diễn tập khôi phục: xem mục [Backup](#backup).
 
 **Bẫy `sudo` trên máy chủ:** Ubuntu mới dùng `sudo-rs`, chạy lệnh trong terminal giả (pty). **Không bao giờ cho dữ liệu nhị phân đi qua `sudo`** (`sudo docker compose exec ... > file` hoặc `< file`): lệnh có thể treo hoặc hỏng dữ liệu. Ghi file bên trong container rồi `sudo docker compose cp` ra (hoặc vào), và thêm `< /dev/null` cho mọi `exec` không cần bàn phím. Kiểm tra một bản dump đọc được:
 ```bash
@@ -359,6 +361,150 @@ sudo docker compose cp backups/<file>.dump db:/tmp/check.dump
 sudo docker compose exec -T db pg_restore --list /tmp/check.dump < /dev/null | head -15
 sudo docker compose exec -T db rm -f /tmp/check.dump < /dev/null
 ```
+
+### Backup
+Mỗi đêm máy chủ tự sao lưu CSDL, mã hóa rồi đẩy lên Backblaze B2; healthchecks.io theo dõi và báo qua Telegram khi backup hỏng hoặc máy chủ ngừng chạy. Khóa giải mã **không bao giờ nằm trên máy chủ**: máy chủ bị chiếm cũng không đọc được các bản trên B2.
+
+**Luồng chạy** (`deploy/backup/pis-backup.sh`, cài thành `/usr/local/sbin/pis-backup`, chạy bằng root nên không dính bẫy `sudo-rs`):
+1. 03:15 mỗi đêm (`pis-backup.timer`, trễ ngẫu nhiên tối đa 10 phút; máy tắt đúng giờ đó thì chạy bù khi bật lại, nhờ `Persistent=true`): báo `/start` cho healthchecks.
+2. Chờ CSDL sẵn sàng (tối đa 3 phút); `pg_dump -Fc` bên trong container; kiểm tra bằng `pg_restore --list`, chữ ký `PGDMP` và kích thước tối thiểu; `compose cp` ra ngoài.
+3. Lưu bản tại chỗ vào `/var/backups/pis/` (thư mục 700, file 600).
+4. Mã hóa bằng `age` với khóa công khai.
+5. Đẩy lên `daily/`; tháng này chưa có bản nào trong `monthly/` thì đẩy thêm một bản (bản thành công đầu tiên của mỗi tháng). Mỗi lần đẩy đều so kích thước trên B2 với bản tại chỗ.
+6. Chỉ sau khi đẩy thành công mới dọn bản tại chỗ, giữ 7 bản mới nhất.
+7. Báo thành công kèm tóm tắt (`OK <tên> (N byte); ban thang: ...; tai cho: N ban`). Bước nào hỏng thì báo `/fail` kèm tên bước.
+
+Tên file: `pis-YYYYMMDD-HHMMSS.dump.age`. Bản cũ trên B2 do luật lifecycle của bucket dọn, không phải script.
+
+**Heartbeat** (`deploy/backup/pis-heartbeat.sh`, cài thành `/usr/local/sbin/pis-heartbeat`): mỗi 5 phút (`pis-heartbeat.timer`, bắt đầu 2 phút sau khi bật máy) gọi `GET http://127.0.0.1:8080/`; trả 200 thì ping healthchecks, không thì im lặng, để app khởi động lại vài giây lúc phát hành không gây báo giả. Máy ảo **tắt đúng cách** thì `pis-heartbeat-pause.service` gọi API healthchecks tạm dừng check; lần ping sau tự theo dõi lại (Telegram có gửi tin lúc chuyển từ tạm dừng sang xanh, là bình thường). Mất điện, treo máy, mất mạng, app chết, hoặc máy bàn **Sleep** thì không ai tạm dừng, nên khoảng 35 phút sau có cảnh báo.
+
+**Các file trên máy chủ:**
+
+| Đường dẫn | Ai ghi | Nội dung |
+|---|---|---|
+| `/etc/pis/backup.env` | **Bạn**, một lần, root `600` | 5 biến, mẫu ở `deploy/backup/backup.env.example`: `PIS_DIR`, `B2_TARGET`, `HC_BACKUP_URL`, `HC_HEARTBEAT_URL`, `HC_API_KEY`. Hai URL phải ở dạng UUID (`https://hc-ping.com/<uuid>`), vì lệnh tạm dừng lấy UUID từ cuối URL |
+| `/etc/pis/rclone.conf` | **Bạn**, một lần, root `600` | Remote `b2pis` dùng khóa B2 `pis-vm` (`sudo rclone config --config /etc/pis/rclone.conf`) |
+| `/etc/pis/age-recipient.txt` | Script phát hành, `644` | Khóa **công khai** age, chép từ `deploy/backup/age-recipient.txt` |
+| `/usr/local/sbin/pis-backup`, `/usr/local/sbin/pis-heartbeat` | Script phát hành, `755` | |
+| `/etc/systemd/system/pis-backup.{service,timer}`, `pis-heartbeat.{service,timer}`, `pis-heartbeat-pause.service` | Script phát hành, `644` | |
+| `/var/backups/pis/` | `pis-backup`, root `700` | 7 bản dump gần nhất, **chưa mã hóa** |
+
+Script phát hành không bao giờ ghi đè `backup.env` và `rclone.conf`. Sau khi app healthy, `remote-release.sh` cài các file trên, bật hai timer và unit tạm dừng, rồi chạy thử một lần backup: in `Backup thu: dat`, hoặc in cảnh báo (cảnh báo không làm hỏng lần phát hành).
+
+**Khóa và nơi giữ:**
+
+| Khóa | Nơi giữ | Quyền, ghi chú |
+|---|---|---|
+| Khóa riêng age (`AGE-SECRET-KEY-PQ-1...`) | Bitwarden (`PIS - age backup key`) và một bản giấy hoặc USB cất riêng | Chỉ dùng trên laptop khi khôi phục. **Không bao giờ** lên máy chủ, vào git hay vào chat. Mất khóa này là mất mọi bản backup |
+| Khóa công khai age (`age1pq1...`) | `deploy/backup/age-recipient.txt` (được commit) | Hậu lượng tử (ML-KEM-768 + X25519), cần age từ 1.3. `release.ps1` từ chối phát hành nếu file này chứa khóa riêng |
+| Khóa B2 `pis-vm` | `/etc/pis/rclone.conf` và Bitwarden | Chỉ bucket `pis-backup-k7wcdjvs`; `listBuckets, listAllBucketNames, listFiles, writeFiles`: ghi được, **không đọc, không xóa hẳn** |
+| Khóa B2 `pis-restore` | Bitwarden | Tạo trên web, loại Read Only, chỉ bucket trên. Chỉ dùng trên laptop khi diễn tập hoặc khôi phục |
+| Khóa chủ B2 | **Không lưu** | Tạo khi cần tạo khóa con; dùng xong thì tạo khóa chủ mới để vô hiệu bản vừa dùng (khóa con không bị ảnh hưởng) |
+| Ping URL và API key healthchecks | `/etc/pis/backup.env` và Bitwarden (`PIS - healthchecks`) | API key (read-write) thuộc riêng project "PIS heartbeat": lộ ra cũng chỉ đụng được check heartbeat |
+
+**Tạo lại khóa `pis-vm`.** Trên web chỉ chọn được Read and Write, Read Only hoặc Write Only, không chọn đúng 4 quyền được, nên dùng B2 CLI. Tạo khóa chủ tạm trên web, rồi trên laptop (Docker Desktop đang chạy):
+```powershell
+$env:B2_APPLICATION_KEY_ID = Read-Host "keyID cua khoa chu"
+$env:B2_APPLICATION_KEY = (New-Object System.Net.NetworkCredential('', (Read-Host "applicationKey cua khoa chu" -AsSecureString))).Password
+docker run --rm -e B2_APPLICATION_KEY_ID -e B2_APPLICATION_KEY backblazeit/b2:latest b2v4 key create --bucket pis-backup-k7wcdjvs pis-vm listBuckets,listAllBucketNames,listFiles,writeFiles
+Remove-Item Env:B2_APPLICATION_KEY_ID, Env:B2_APPLICATION_KEY
+```
+Kết quả là một dòng `<keyID> <applicationKey>`: lưu vào Bitwarden (keyID ở ô Username, applicationKey ở ô Password), sửa `rclone.conf` trên máy chủ, tạo khóa chủ mới trên web, rồi xóa lịch sử clipboard (`Win+V`, Clear all).
+
+**Backblaze B2:** bucket riêng tư `pis-backup-k7wcdjvs`. Luật lifecycle (`deploy/backup/b2-lifecycle.json`): `daily/` ẩn sau 30 ngày, xóa 90 ngày sau khi ẩn; `monthly/` ẩn sau 400 ngày, xóa 90 ngày sau khi ẩn. Không bao giờ đặt luật với tiền tố rỗng (sẽ áp cho cả bucket).
+
+**healthchecks.io** (chỉ gửi Telegram, đã bỏ email):
+
+| Project | Check | Chu kỳ, ân hạn | Báo khi |
+|---|---|---|---|
+| PIS | `pis-backup` | 1 ngày, 12 giờ | Backup báo `/fail`, hoặc quá 36 giờ không có backup thành công |
+| PIS heartbeat | `pis-heartbeat` | 5 phút, 30 phút | App không trả 200, hoặc máy ảo ngừng chạy mà không tắt đúng cách |
+
+**Công cụ trên máy chủ (không dùng bản của Ubuntu).** Ubuntu 26.04 chỉ có rclone 1.60.1 và age 1.2.1:
+* rclone 1.60 đăng nhập B2 bằng API v1, mà khóa tạo bằng B2 CLI mới (có `--bucket`) là loại Multi-Bucket, chỉ dùng được với API v4 (lỗi `This request is not currently supported on API version number 1`). rclone hỗ trợ loại khóa này từ **1.73.0**.
+* age 1.2 không mã hóa được cho khóa hậu lượng tử; cần từ **1.3.0**.
+
+Cài (đã gỡ bản apt bằng `sudo apt remove -y rclone age`):
+```bash
+# rclone: goi .deb chinh thuc, kiem chu ky phat hanh
+mkdir -p /tmp/rc && cd /tmp/rc
+VER=$(curl -fsS https://downloads.rclone.org/version.txt | awk '{print $2}'); echo "$VER"
+curl -fsSLO "https://downloads.rclone.org/$VER/rclone-$VER-linux-amd64.deb"
+curl -fsSLO "https://downloads.rclone.org/$VER/SHA256SUMS"
+curl -fsS https://rclone.org/KEYS | gpg --import
+gpg --verify SHA256SUMS
+h=$(gpg --decrypt SHA256SUMS 2>/dev/null) && echo "$h" | sha256sum -c --ignore-missing -
+sudo dpkg -i "rclone-$VER-linux-amd64.deb"
+```
+`gpg --verify` phải báo `Good signature` với khóa `FBF737ECE9F8AB18604BD2AC93935E02FF3B54FA`; dòng cuối của lệnh kiểm mã băm phải là `rclone-...-linux-amd64.deb: OK`.
+```bash
+# age: ban phat hanh tren GitHub, so SHA256 voi ma GitHub hien canh file tren trang Releases
+AGEVER=v1.4.0
+EXPECTED=<sha256 cua age-v1.4.0-linux-amd64.tar.gz tren trang Releases>
+mkdir -p /tmp/age && cd /tmp/age
+curl -fsSLO "https://github.com/FiloSottile/age/releases/download/$AGEVER/age-$AGEVER-linux-amd64.tar.gz"
+echo "$EXPECTED  age-$AGEVER-linux-amd64.tar.gz" | sha256sum -c -
+tar -xzf "age-$AGEVER-linux-amd64.tar.gz"
+sudo install -m 755 -o root -g root age/age /usr/local/bin/age
+cd ~ && rm -rf /tmp/rc /tmp/age
+```
+Đang chạy (19/12/2026): rclone v1.76.1, age v1.4.0. Hai công cụ này **không** được unattended-upgrades cập nhật: kiểm tra mỗi quý cùng buổi diễn tập. rclone: `sudo rclone selfupdate --package deb` (tự kiểm mã băm và chữ ký); age: làm lại khối lệnh trên với phiên bản mới.
+
+**Vì sao `copyto --no-check-dest`.** Trước khi đẩy, rclone mặc định HEAD file đích để xem đã có chưa; với B2 việc này cần quyền `readFiles`, mà khóa `pis-vm` cố ý không có (lỗi `failed to HEAD for download: 401`). Tên file theo từng giây nên không bao giờ trùng; việc xác nhận file đã lên đủ làm bằng `lsf --format sp` (chỉ cần `listFiles`). Ca thử 17 trong `deploy/backup/test/run-tests.sh` giữ cờ này.
+
+**Hyper-V (máy bàn).** Mặc định Hyper-V **lưu trạng thái** máy ảo khi Windows tắt, nên Ubuntu không được tắt đúng cách và heartbeat báo giả. Đã đặt (chỉ đổi được khi máy ảo đang tắt), trong PowerShell quyền Administrator:
+```powershell
+Set-VM -Name PIS -AutomaticStopAction ShutDown -AutomaticStartAction Start
+```
+Từ đó tắt Windows thì Ubuntu tắt đúng cách, bật Windows thì máy ảo tự bật. Máy bàn để **Sleep** vẫn gây cảnh báo: muốn PIS chạy thì tắt chế độ Sleep, hoặc Shut down hẳn.
+
+**Vận hành** (trong `ssh pis`):
+```bash
+systemctl list-timers 'pis-*' --no-pager                    # phai co 2 timer
+sudo systemctl start pis-backup.service                      # backup ngay (khoang 1 phut)
+systemctl show pis-backup.service -p Result --no-pager       # Result=success
+sudo journalctl -u pis-backup -n 50 --no-pager               # nhat ky (khong chua khoa)
+sudo rclone --config /etc/pis/rclone.conf lsf --format sp b2pis:pis-backup-k7wcdjvs/daily/
+```
+
+**Thử cảnh báo** (đã làm ngày 19/12/2026; làm lại sau mỗi lần đổi cấu hình backup hoặc healthchecks):
+* Backup: `sudo bash -c '. /etc/pis/backup.env && curl -fsS -m 10 --data-raw "Thu canh bao" "$HC_BACKUP_URL/fail"'`, Telegram báo DOWN; rồi `sudo systemctl start pis-backup.service`, Telegram báo UP.
+* Heartbeat: `cd ~/pis && sudo docker compose stop app`, khoảng 35 phút sau Telegram báo DOWN; `sudo docker compose start app`, khoảng 5 phút sau báo UP. Trong lúc thử, PIS không truy cập được.
+* Tắt đúng cách: `Stop-VM -Name PIS` trên máy bàn, check chuyển sang "paused", không có cảnh báo; `Start-VM -Name PIS`, check xanh lại.
+
+**Diễn tập khôi phục** (mỗi quý, trên laptop, chỉ dùng thông tin trong Bitwarden). Cần Docker Desktop đang chạy, `winget install Rclone.Rclone` và `winget install --id FiloSottile.age`:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\deploy\restore-drill.ps1
+```
+Script hỏi keyID và applicationKey của `pis-restore`, rồi dòng `AGE-SECRET-KEY-PQ-1...` (một dòng, gõ ẩn). Nó tải bản `daily/` mới nhất, giải mã, nạp vào một Postgres tạm (`pgvector/pgvector:pg16`, không mở cổng), kiểm tra schema `core` có từ 11 bảng, Flyway từ V5, đúng 1 tài khoản chủ, in số dòng, rồi xóa container, file tạm và khóa. Đạt thì in `DIEN TAP DAT` kèm một dòng để chép vào bảng dưới. Xong thì xóa lịch sử clipboard.
+
+| Ngày | Bản backup | Số dòng khôi phục | Kết quả | Ghi chú |
+|---|---|---|---|---|
+| 2026-12-19 | `pis-20261219-192945.dump.age` | 0 goal, 0 project, 0 task, 0 tag, 0 sự kiện | đạt | Chưa có dữ liệu thật: mới chứng minh cấu trúc (bảng, Flyway V5, tài khoản chủ). Lần sau (hạn 2027-03-19) đối chiếu số dòng với app |
+
+**Khôi phục thật lên máy chủ:**
+* **Máy ảo còn chạy:** dùng bản tại chỗ, không cần B2. Làm như phần Quay lui ở mục [Phát hành lên máy chủ](#phát-hành-lên-máy-chủ), nhưng chép từ `/var/backups/pis/`: `sudo docker compose cp /var/backups/pis/<file>.dump db:/tmp/pis-restore.dump`, và giữ nguyên `PIS_VERSION` nếu không đổi bản.
+* **Mất máy ảo:** dựng máy mới và phát hành như mục Phát hành (tạo `app.env` mới: đặt lại tài khoản chủ, mọi JWT cũ mất hiệu lực), cấu hình backup như trên, rồi tải và giải mã trên laptop:
+```powershell
+. .\deploy\common.ps1
+$env:RCLONE_B2_ACCOUNT = Read-Host "keyID cua pis-restore"
+$env:RCLONE_B2_KEY = Read-Secret "applicationKey cua pis-restore"
+rclone lsf ":b2:pis-backup-k7wcdjvs/daily/"
+$f = "<ten file>.dump.age"
+rclone copyto ":b2:pis-backup-k7wcdjvs/daily/$f" "$env:TEMP\$f"
+# Copy dong AGE-SECRET-KEY-PQ-1... trong Bitwarden roi moi chay dong duoi
+Get-Clipboard | Set-Content -Encoding ascii $env:TEMP\khoa.txt
+age -d -i $env:TEMP\khoa.txt -o $env:TEMP\restore.dump "$env:TEMP\$f"
+Remove-Item $env:TEMP\khoa.txt
+scp $env:TEMP\restore.dump pis:pis/backups/
+Remove-Item "$env:TEMP\restore.dump", "$env:TEMP\$f"; Remove-Item Env:RCLONE_B2_ACCOUNT, Env:RCLONE_B2_KEY
+```
+rồi làm như phần Quay lui với `backups/restore.dump`. Đường này **chưa diễn tập trọn trên máy chủ**: buổi diễn tập chỉ khôi phục vào Postgres tạm trên laptop.
+
+**Giới hạn đã biết:**
+* Khóa `pis-vm` có `writeFiles` nên **ẩn** được file trên B2, và file ẩn bị lifecycle xóa sau 90 ngày. Kẻ chiếm được máy chủ không đọc và không xóa ngay được bản sao lưu, nhưng có thể làm mất chúng sau 90 ngày nếu không ai để ý (backlog: Object Lock).
+* `/var/backups/pis/` chứa bản chưa mã hóa (chỉ root đọc được), ngang với chính CSDL nằm trên cùng máy.
+* Chỉ sao lưu CSDL. `app.env` không được sao lưu; dựng lại máy chủ thì tạo mới.
 
 ### Làm lại CSDL từ đầu
 ```powershell
@@ -397,3 +543,5 @@ Các việc đã nhận ra nhưng chủ ý chưa làm, ghi lại để không b�
 * **Hộp xóa sự kiện nói đúng số nhắc việc bị xóa theo** (luật R12): hiện ghi chung "nhắc việc (nếu có)" vì chưa có API nhắc việc để đếm; làm cùng bước 5.2. Hai hộp xóa task và Project cũng nên nói số nhắc việc khi đó.
 * **Lịch:** lưới tháng, hiển thị hạn của Task trong lịch, phát hiện trùng giờ; chuyển sang cột `DATE` cho sự kiện cả ngày khi gặp điều kiện ở luật E7.
 * **Tài liệu tự cập nhật tay:** dán `SRS_A3-A5_cap_nhat.md` (kể cả mục E1 đến E8) vào `PIS.docx` và file xlsx; cập nhật `PIS_Entities_Attributes.xlsx`; xuất lại ảnh ERD từ DBML.
+* **Object Lock cho bucket B2.** Khóa `pis-vm` không xóa hẳn được, nhưng có `writeFiles` nên ẩn được file, và file ẩn bị lifecycle xóa sau 90 ngày. Object Lock (giữ mỗi bản tối thiểu N ngày) chặn cả việc này. Cần xem chi phí lưu trữ tăng thêm và cách nó đi cùng luật lifecycle.
+* **PIS chạy 24/7.** PIS nằm trên máy bàn nên tắt máy là tắt PIS: không vào được app; nhắc việc đến hạn lúc máy tắt chỉ gửi bù nếu trễ không quá 12 giờ (R12); backup 03:15 chạy bù khi bật lại. Muốn liên tục thì cần một máy luôn bật (mini PC, VPS).

@@ -103,7 +103,7 @@ Chỉ hành động **Mở lại** mới đưa về TODO/0 một cách vô đi�
 * **Trễ do máy tắt.** Nhắc `PENDING` đã qua giờ: trễ không quá **12 giờ** (cấu hình được) thì gửi bù kèm ghi chú "trễ X"; quá thì `SKIPPED`, để một lần máy tắt lâu không dội cả loạt nhắc đã hết ý nghĩa.
 * **Gửi ít nhất một lần** (thà trùng còn hơn mất). Giữ `PENDING` cho đến khi gửi thành công, rồi ghi `SENT` và nhật ký trong cùng transaction; sập giữa chừng thì lần quét sau gửi lại. Chỉ một bộ lập lịch, quét kiểu lần sau bắt đầu khi lần trước xong, nên không có hai luồng gửi cùng lúc.
 * **Lỗi gửi.** Thử lại vài lần trong khoảng 15 phút, vẫn lỗi thì `FAILED`; mỗi lần thử ghi `notification_log`. Giao diện hiện banner "N nhắc gửi lỗi" kèm nút Gửi lại: nhắc không tới mà không ai biết là lỗi tệ nhất của tính năng này.
-* **Kênh gửi.** Interface `NotificationSender`, bản đầu là Telegram. Bot token chỉ nằm trong `.env` (không commit, không in ra log). `chat_id` lưu ở `app_user.telegram_chat_id`, đồng bộ từ `.env` khi khởi động như tên đăng nhập. Mọi giờ trong tin nhắn theo `app_user.timezone`. Kênh này cũng dùng để báo lỗi backup khi đã có.
+* **Kênh gửi.** Interface `NotificationSender`, bản đầu là Telegram. Bot token chỉ nằm trong `.env` (không commit, không in ra log). `chat_id` lưu ở `app_user.telegram_chat_id`, đồng bộ từ `.env` khi khởi động như tên đăng nhập. Mọi giờ trong tin nhắn theo `app_user.timezone`. **[Mới 19/12/2026]** Cảnh báo backup và cảnh báo máy chủ ngừng chạy **không** đi qua kênh này mà qua tích hợp Telegram của healthchecks.io: tín hiệu phải đến từ bên ngoài máy được theo dõi, vì khi máy ảo hay app chết thì bot của PIS cũng chết theo và không báo được gì.
 * **Kiểm tra kênh.** 16/12/2026, từ laptop dev: bot gọi được `getMe`, `getUpdates`, `sendMessage`; tin đến iPhone dùng dữ liệu di động Viettel. 18/12/2026, từ máy chạy bản thật (máy ảo Ubuntu trên Hyper-V ở máy bàn): `getMe` và `sendMessage` đều `ok`, tin đến iPhone. Telegram từng bị chặn ở Việt Nam từ 25/5 đến 10/7/2025, mức chặn khác nhau theo nhà mạng, và chưa thấy thông báo rút lệnh, nên việc hiện `FAILED` trên giao diện là bắt buộc chứ không phải tùy chọn.
 
 ## Bảo mật API **[Mới]**
@@ -121,6 +121,7 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
 2. Tiến độ Goal **không** loại Project ARCHIVED (giữ đúng A5 gốc); đã cân nhắc loại và bỏ vì tiến độ Goal sẽ tụt khi người dùng chỉ cất một Project đã hoàn thành.
 3. Thêm hai mốc thời gian (`cancelled_at`, `completed_at` của Goal và Project) vì mốc đã qua không thể lấp lại, cần cho L2B.
 4. R12: bỏ luật "đổi nhắc sang `SKIPPED` ngay khi task đóng", chuyển sang **xét lúc gửi** (16/12/2026).
+5. R12: cảnh báo backup chuyển từ bot Telegram của PIS sang healthchecks.io (19/12/2026).
 
 ---
 
