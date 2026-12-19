@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# ghi lai URL (doi so cuoi) va noi dung --data-raw
+body=""; prev=""; for a in "$@"; do [ "$prev" = --data-raw ] && body="$a"; prev="$a"; done
+last="${*: -1}"
+echo "$last | $body" >> "$CURL_LOG"

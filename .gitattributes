@@ -1,2 +1,6 @@
-# Script chay tren Linux phai xuong dong LF; CRLF lam bash bao loi kieu "$'\r': command not found".
+# File chay tren Linux (may chu) phai xuong dong LF; CRLF lam bash va systemd doc sai
+# (bash: "$'\r': command not found"; systemd: gia tri co ky tu \r o cuoi).
 *.sh text eol=lf
+*.service text eol=lf
+*.timer text eol=lf
+deploy/backup/** text eol=lf

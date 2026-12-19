@@ -1,0 +1,10 @@
+# PIS: bao "con song" cho healthchecks.io neu app tra 200 (deploy/backup/pis-heartbeat.sh).
+[Unit]
+Description=PIS: heartbeat
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pis-heartbeat ping
+TimeoutStartSec=2min

@@ -1,0 +1,11 @@
+# Heartbeat moi 5 phut; check tren healthchecks: chu ky 5 phut, an han 30 phut.
+[Unit]
+Description=PIS: lich heartbeat
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

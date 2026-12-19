@@ -1,0 +1,14 @@
+[
+  {
+    "fileNamePrefix": "daily/",
+    "daysFromUploadingToHiding": 30,
+    "daysFromHidingToDeleting": 90,
+    "daysFromStartingToCancelingUnfinishedLargeFiles": null
+  },
+  {
+    "fileNamePrefix": "monthly/",
+    "daysFromUploadingToHiding": 400,
+    "daysFromHidingToDeleting": 90,
+    "daysFromStartingToCancelingUnfinishedLargeFiles": null
+  }
+]

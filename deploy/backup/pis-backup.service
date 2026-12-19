@@ -1,0 +1,12 @@
+# PIS: sao luu CSDL len B2 (deploy/backup/pis-backup.sh). Cai boi deploy/remote-release.sh, khong sua tay.
+# Chay tay: sudo systemctl start pis-backup.service ; xem nhat ky: sudo journalctl -u pis-backup -n 50
+[Unit]
+Description=PIS: sao luu CSDL len B2
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pis-backup
+Nice=10
+TimeoutStartSec=30min

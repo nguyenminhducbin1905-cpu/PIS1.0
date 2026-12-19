@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# age -R file -o out in
+[ -n "${FAIL_AGE:-}" ] && exit 1
+out="$4"; in="$5"; { echo "age-encryption.org/v1"; cat "$in"; } > "$out"

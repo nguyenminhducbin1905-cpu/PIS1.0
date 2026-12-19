@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Gia lap "docker compose ..." cho test. Container fs = $FAKE_CT
+[ "$1" = compose ] || exit 99; shift
+case "$1" in
+  exec)
+    shift; [ "$1" = -T ] && shift; shift  # bo qua ten service (luon la db)
+    if [ "$1" = sh ] && [ "$2" = -c ]; then
+      script="$3"
+      if [[ "$script" == *pg_isready* ]]; then [ -n "${FAIL_READY:-}" ] && exit 1; exit 0; fi
+      if [[ "$script" == *pg_dump* ]]; then
+        [ -n "${FAIL_DUMP:-}" ] && { echo "pg_dump: error" >&2; exit 1; }
+        target="$5"; mkdir -p "$FAKE_CT$(dirname "$target")"
+        { printf 'PGDMP'; head -c "${DUMP_PAD:-30000}" /dev/zero; } > "$FAKE_CT$target"; exit 0
+      fi
+      exit 98
+    fi
+    if [ "$1" = pg_restore ]; then [ -n "${FAIL_LIST:-}" ] && exit 1; [ -f "$FAKE_CT$3" ] || exit 1; exit 0; fi
+    if [ "$1" = rm ]; then rm -f "$FAKE_CT$3"; exit 0; fi
+    exit 97 ;;
+  cp) src="${2#db:}"; cp "$FAKE_CT$src" "$3"; echo "[+] copy 1/1" ;;
+  *) exit 96 ;;
+esac

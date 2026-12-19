@@ -3,11 +3,12 @@ Phat hanh PIS len may chu (may ao). Chay o thu muc goc du an, tren laptop hoac P
     .\deploy\release.ps1
 Dieu kien:
   * HEAD co dung mot tag dang vX.Y.Z (vi du: git tag v0.1.0).
-  * Khong co thay doi chua commit, hay file chua theo doi, trong phan dua vao image
+  * Khong co thay doi chua commit, hay file chua theo doi, trong phan dua vao image va len may chu
     (frontend, backend, deploy, db/init, Dockerfile, .dockerignore).
+  * deploy/backup/age-recipient.txt chua khoa CONG KHAI age (age1...), khong bao gio chua khoa rieng.
   * Docker Desktop va pis_postgres (cho test) dang chay; "ssh pis" vao duoc may chu.
-Tu dong: test backend, test va lint frontend, build image, chep image + compose + script len may chu bang scp,
-roi chay deploy/remote-release.sh tren may chu (dump CSDL truoc khi doi ban).
+Tu dong: test backend, test va lint frontend, build image, chep image + compose + script + deploy/backup len may chu
+bang scp, roi chay deploy/remote-release.sh tren may chu (dump CSDL truoc khi doi ban, cai backup, chay thu backup).
 Viet cho PowerShell 5.1: khong noi ong du lieu nhi phan giua hai lenh (5.1 lam hong), luu image ra file roi scp.
 #>
 param(
@@ -15,19 +16,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. "$PSScriptRoot\common.ps1"
 Set-Location (Split-Path -Parent $PSScriptRoot)
-
-function Step([string]$text) {
-    Write-Host ""
-    Write-Host "== $text" -ForegroundColor Cyan
-}
-
-# PowerShell 5.1 khong tu dung khi lenh ngoai (git, docker, ssh...) loi: phai kiem tra ma thoat sau moi lenh.
-function Assert-Ok([string]$what) {
-    if ($LASTEXITCODE -ne 0) {
-        throw "$what that bai (ma thoat $LASTEXITCODE). Dung phat hanh."
-    }
-}
 
 Step "Kiem tra phien ban va ma nguon"
 $tags = @(git tag --points-at HEAD | Where-Object { $_ -match '^v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$' })
@@ -40,7 +30,18 @@ $dirty = @(git status --porcelain -- frontend backend deploy db/init Dockerfile 
 Assert-Ok "git status"
 if ($dirty.Count -gt 0) {
     $dirty | ForEach-Object { Write-Host "  $_" }
-    throw "Con thay doi chua commit trong phan dua vao image. Commit hoac bo di truoc khi phat hanh."
+    throw "Con thay doi chua commit trong phan dua vao image hoac len may chu. Commit hoac bo di truoc khi phat hanh."
+}
+$recipientFile = "deploy/backup/age-recipient.txt"
+if (-not (Test-Path $recipientFile)) {
+    throw "Chua co $recipientFile. Dan khoa cong khai age (age1pq1...) tu Bitwarden vao file nay (xem README, muc Backup)."
+}
+if (Select-String -Path $recipientFile -Pattern 'AGE-SECRET-KEY' -Quiet) {
+    throw "NGUY HIEM: $recipientFile chua khoa RIENG age. Xoa ngay, tao cap khoa moi, va xoa khoa khoi lich su git."
+}
+$recipient = @(Get-Content $recipientFile | Where-Object { $_.Trim() -and -not $_.Trim().StartsWith("#") })
+if ($recipient.Count -ne 1 -or $recipient[0].Trim() -notmatch '^age1[0-9a-z]+$') {
+    throw "$recipientFile phai co dung mot dong khoa cong khai age (bat dau bang age1, khong co khoang trang)."
 }
 Write-Host "Phien ban: $version"
 
@@ -77,7 +78,7 @@ Write-Host ("{0:N0} MB" -f ((Get-Item $tar).Length / 1MB))
 Step "Chep len may chu ($SshHost)"
 ssh $SshHost "mkdir -p pis/incoming"
 Assert-Ok "ssh mkdir"
-scp $tar deploy/docker-compose.prod.yml deploy/remote-release.sh db/init/01-init-schemas.sql "${SshHost}:pis/incoming/"
+scp -r $tar deploy/docker-compose.prod.yml deploy/remote-release.sh db/init/01-init-schemas.sql deploy/backup "${SshHost}:pis/incoming/"
 Assert-Ok "scp"
 
 Step "Chay ban moi tren may chu"

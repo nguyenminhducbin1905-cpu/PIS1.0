@@ -1,0 +1,11 @@
+# Moi ngay 03:15 (truoc gio tu khoi dong lai 04:30). Persistent: may tat dung gio thi chay bu ngay khi may len lai.
+[Unit]
+Description=PIS: lich sao luu hang ngay
+
+[Timer]
+OnCalendar=*-*-* 03:15:00
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

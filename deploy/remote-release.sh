@@ -2,7 +2,8 @@
 # Chay tren may chu (may ao). deploy/release.ps1 chep file nay len ~/pis/incoming/ va goi:
 #     bash pis/incoming/remote-release.sh <phien ban>
 # Moi lan phat hanh file nay bi ghi de: khong sua tay tren may chu.
-# Thu tu: kiem tra -> dump CSDL (bang cau hinh CU) -> nap image -> cai cau hinh moi -> khoi dong -> cho healthy -> don dep.
+# Thu tu: kiem tra -> dump CSDL (bang cau hinh CU) -> nap image -> cai cau hinh moi -> khoi dong -> cho healthy
+#   -> cai backup + heartbeat (deploy/backup/) va chay thu mot lan backup -> don dep.
 # Quay lui KHONG tu dong: neu migration da chay, chi doi image la chua du; script in ra cac lenh quay lui de lam tay.
 set -euo pipefail
 
@@ -12,12 +13,21 @@ IN="$PIS_DIR/incoming"
 KEEP_IMAGES=3
 KEEP_DUMPS=10
 HEALTH_TIMEOUT=180
+BACKUP_UNITS=(pis-backup.service pis-backup.timer pis-heartbeat.service pis-heartbeat.timer pis-heartbeat-pause.service)
+BACKUP_WARNING=""
 
 DUMP=""
 OLD_VERSION=""
 
 die() { echo "LOI: $*" >&2; exit 1; }
 step() { echo; echo "== $*"; }
+
+# Cai file van ban cho root: bo \r (file soan tren Windows co the la CRLF), dat quyen, thay nguyen tu.
+# Moi viec chay ben trong "sudo sh -c" nen du lieu khong di qua terminal gia cua sudo-rs.
+install_root_file() {  # install_root_file <nguon> <dich> <quyen>
+    # shellcheck disable=SC2016
+    sudo sh -c 'tr -d "\r" < "$1" > "$2.tmp" && chown root:root "$2.tmp" && chmod "$3" "$2.tmp" && mv "$2.tmp" "$2"' _ "$1" "$2" "$3"
+}
 
 print_rollback() {
     if [ -z "$OLD_VERSION" ]; then
@@ -50,6 +60,10 @@ step "Kiem tra"
 for f in "pis-$VERSION.tar" docker-compose.prod.yml 01-init-schemas.sql; do
     [ -f "$IN/$f" ] || die "Thieu $IN/$f"
 done
+for f in pis-backup.sh pis-heartbeat.sh age-recipient.txt "${BACKUP_UNITS[@]}"; do
+    [ -f "$IN/backup/$f" ] || die "Thieu $IN/backup/$f"
+done
+grep -q '^age1' "$IN/backup/age-recipient.txt" || die "backup/age-recipient.txt khong co khoa cong khai age."
 sudo -v
 if [ -f .env ]; then
     OLD_VERSION="$(sed -n 's/^PIS_VERSION=//p' .env)"
@@ -109,6 +123,31 @@ if [ "$status" != "healthy" ]; then
 fi
 echo "App healthy."
 
+step "Cai backup va heartbeat"
+# /etc/pis/backup.env va /etc/pis/rclone.conf (bi mat) do ban tao tay mot lan; script nay KHONG BAO GIO ghi de.
+sudo install -d -m 700 -o root -g root /etc/pis /var/backups/pis
+install_root_file "$IN/backup/pis-backup.sh" /usr/local/sbin/pis-backup 755
+install_root_file "$IN/backup/pis-heartbeat.sh" /usr/local/sbin/pis-heartbeat 755
+install_root_file "$IN/backup/age-recipient.txt" /etc/pis/age-recipient.txt 644
+for unit in "${BACKUP_UNITS[@]}"; do
+    install_root_file "$IN/backup/$unit" "/etc/systemd/system/$unit" 644
+done
+sudo systemctl daemon-reload
+sudo systemctl enable --now pis-backup.timer pis-heartbeat.timer pis-heartbeat-pause.service
+if sudo test -f /etc/pis/backup.env && sudo test -f /etc/pis/rclone.conf; then
+    echo "Chay thu mot lan backup..."
+    if sudo systemctl start pis-backup.service; then
+        echo "Backup thu: dat (tren healthchecks.io, pis-backup phai xanh)."
+    else
+        BACKUP_WARNING="Backup thu THAT BAI (app van chay binh thuong). Xem: sudo journalctl -u pis-backup -n 50"
+    fi
+else
+    BACKUP_WARNING="Chua cau hinh backup: thieu /etc/pis/backup.env hoac /etc/pis/rclone.conf (xem README, muc Backup)."
+fi
+if [ -n "$BACKUP_WARNING" ]; then
+    echo "CANH BAO: $BACKUP_WARNING"
+fi
+
 step "Don dep"
 # Giu KEEP_IMAGES image pis moi nhat theo phien ban; image dang chay thi Docker tu tu choi xoa.
 mapfile -t tags < <(sudo docker image ls pis --format '{{.Tag}}' | grep -v '^<none>$' | sort -V -r || true)
@@ -127,4 +166,8 @@ serve_status="$(sudo tailscale serve status 2>/dev/null || true)"
 if ! grep -q '127.0.0.1:8080' <<<"$serve_status"; then
     echo
     echo "Chua mo ra Tailscale. Chay mot lan: sudo tailscale serve --bg 8080"
+fi
+if [ -n "$BACKUP_WARNING" ]; then
+    echo
+    echo "CANH BAO: $BACKUP_WARNING"
 fi

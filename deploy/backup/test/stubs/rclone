@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# rclone --config X <cmd> ... ; remote b2pis:bucket/... -> $FAKE_REMOTE/bucket/...
+[ "$1" = --config ] && shift 2
+cmd="$1"; shift
+path() { local p="${1#*:}"; echo "$FAKE_REMOTE/$p"; }
+case "$cmd" in
+  copyto) [ -n "${FAIL_UPLOAD:-}" ] && { echo "upload error" >&2; exit 1; }
+          d="$(path "$2")"; mkdir -p "$(dirname "$d")"; cp "$1" "$d"
+          [ -n "${CORRUPT_UPLOAD:-}" ] && echo x >> "$d"; exit 0 ;;
+  lsf) fmt=""; if [ "$1" = --format ]; then fmt="$2"; shift 2; fi
+       [ -n "${FAIL_LIST_REMOTE:-}" ] && { echo "Failed to lsf: 401 unauthorized" >&2; exit 1; }
+       d="$(path "$1")"; [ -d "$d" ] || { echo "error listing: directory not found" >&2; exit 3; }
+       for f in "$d"/*; do [ -e "$f" ] || continue; n="$(basename "$f")"
+         if [ "$fmt" = sp ]; then echo "$(stat -c %s "$f");$n"; else echo "$n"; fi; done ;;
+  *) exit 95 ;;
+esac
