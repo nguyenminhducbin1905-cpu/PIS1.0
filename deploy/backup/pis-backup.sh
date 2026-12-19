@@ -118,7 +118,9 @@ list_dir() {  # list_dir <thu muc tren B2> [tuy chon lsf]: thu muc chua co thi t
 }
 
 upload() {  # upload <daily|monthly>: day len roi so kich thuoc tren B2 voi ban tai cho
-    rclone copyto "$WORK/$NAME.dump.age" "$B2_TARGET/$1/$NAME.dump.age"
+    # --no-check-dest: khoa cua may ao khong co readFiles. Thieu co nay, rclone HEAD file dich truoc khi day
+    # va B2 tra 401. Ten file theo tung giay nen khong trung; viec xac nhan lam bang lsf ben duoi (chi can listFiles).
+    rclone copyto --no-check-dest "$WORK/$NAME.dump.age" "$B2_TARGET/$1/$NAME.dump.age"
     local listing listed
     listing="$(list_dir "$1" --format sp)"
     listed="$(grep -F ";$NAME.dump.age" <<< "$listing" || true)"

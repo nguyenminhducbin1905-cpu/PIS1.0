@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Bien rc duoc doc trong chuoi dieu kien cua check (eval), shellcheck khong thay.
-# shellcheck disable=SC2034
+# Dieu kien cua check viet trong nhay don va chay bang eval: bien (vd rc) duoc doc o do nen shellcheck
+# khong thay (SC2034) va tuong nham la quen mo nhay (SC2016).
+# shellcheck disable=SC2034,SC2016
 # Dac ta chay duoc cua pis-heartbeat.sh (curl gia lap). Chay nhu run-tests.sh:
 #   docker run --rm -v "${PWD}:/w" -w /w ubuntu:24.04 bash deploy/backup/test/run-heartbeat-tests.sh
 set -u

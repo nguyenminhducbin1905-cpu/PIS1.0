@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Bien rc duoc doc trong chuoi dieu kien cua check (eval), shellcheck khong thay.
-# shellcheck disable=SC2034
+# Dieu kien cua check viet trong nhay don va chay bang eval: bien (vd rc) duoc doc o do nen shellcheck
+# khong thay (SC2034) va tuong nham la quen mo nhay (SC2016).
+# shellcheck disable=SC2034,SC2016
 # Dac ta chay duoc cua pis-backup.sh: docker, rclone, age, curl, date la lenh gia lap (test/stubs), moi ca mot thu muc rieng.
 # Chay tren Linux (may ao) hoac tu thu muc goc du an tren Windows bang Docker:
 #   docker run --rm -v "${PWD}:/w" -w /w ubuntu:24.04 bash deploy/backup/test/run-tests.sh
@@ -20,7 +21,7 @@ setup() {
          PIS_DB_WAIT_SECONDS=5 FAKE_CT="$T/ct" FAKE_REMOTE="$T/remote" CURL_LOG="$T/curl.log" PATH="$STUBS:$PATH"
   : > "$T/curl.log"
 }
-run() { bash "$SCRIPT" > "$T/out.log" 2>&1; echo $?; }
+run() { bash "${1:-$SCRIPT}" > "$T/out.log" 2>&1; echo $?; }
 check() { if eval "$2"; then pass=$((pass+1)); echo "  dat:  $1"; else fail=$((fail+1)); echo "  HONG: $1"; echo "----- out"; cat "$T/out.log"; echo "----- curl"; cat "$T/curl.log"; fi; }
 unset_fail() { unset FAIL_READY FAIL_DUMP FAIL_LIST FAIL_AGE FAIL_UPLOAD CORRUPT_UPLOAD FAIL_LIST_REMOTE DUMP_PAD FAKE_DATE; }
 
@@ -106,6 +107,12 @@ check "thoat 0, khong ping" '[ "$rc" = 0 ] && [ ! -s "$T/curl.log" ] && grep -q 
 echo "16. age loi"
 setup; unset_fail; export FAIL_AGE=1; rc=$(run)
 check "/fail o buoc ma hoa, ban tai cho van luu" '[ "$rc" != 0 ] && grep -q "buoc: ma hoa" "$T/curl.log" && [ "$(ls "$T/local" | wc -l)" = 1 ]'
+
+echo "17. Khoa may ao khong co readFiles: copyto phai kem --no-check-dest"
+setup; unset_fail; sed 's/ --no-check-dest / /' "$SCRIPT" > "$T/thieu-co.sh"
+check "pis-backup.sh co --no-check-dest, ban bo co thi khong" 'grep -q "copyto --no-check-dest " "$SCRIPT" && ! grep -q -- "--no-check-dest " "$T/thieu-co.sh"'
+rc=$(run "$T/thieu-co.sh")
+check "bo co thi hong o buoc day len B2 nhu B2 that (HEAD 401)" '[ "$rc" != 0 ] && grep -q "buoc: day len B2 (daily)" "$T/curl.log" && grep -q "HEAD for download" "$T/out.log"'
 
 echo; echo "KET QUA: $pass dat, $fail hong"
 [ "$fail" = 0 ]

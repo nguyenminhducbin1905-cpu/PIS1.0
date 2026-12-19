@@ -4,8 +4,14 @@
 cmd="$1"; shift
 path() { local p="${1#*:}"; echo "$FAKE_REMOTE/$p"; }
 case "$cmd" in
-  copyto) [ -n "${FAIL_UPLOAD:-}" ] && { echo "upload error" >&2; exit 1; }
-          d="$(path "$2")"; mkdir -p "$(dirname "$d")"; cp "$1" "$d"
+  copyto) nocheck=""; args=()
+          for a in "$@"; do
+            case "$a" in --no-check-dest) nocheck=1 ;; --*) echo "stub: co la $a" >&2; exit 95 ;; *) args+=("$a") ;; esac
+          done
+          # Nhu B2 that: khoa may ao khong co readFiles, thieu --no-check-dest thi rclone HEAD file dich va bi 401.
+          [ -n "$nocheck" ] || { echo "Failed to copyto: failed to HEAD for download: Unknown 401  (401 unknown)" >&2; exit 1; }
+          [ -n "${FAIL_UPLOAD:-}" ] && { echo "upload error" >&2; exit 1; }
+          d="$(path "${args[1]}")"; mkdir -p "$(dirname "$d")"; cp "${args[0]}" "$d"
           [ -n "${CORRUPT_UPLOAD:-}" ] && echo x >> "$d"; exit 0 ;;
   lsf) fmt=""; if [ "$1" = --format ]; then fmt="$2"; shift 2; fi
        [ -n "${FAIL_LIST_REMOTE:-}" ] && { echo "Failed to lsf: 401 unauthorized" >&2; exit 1; }
