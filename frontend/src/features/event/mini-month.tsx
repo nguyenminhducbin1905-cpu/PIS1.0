@@ -10,7 +10,7 @@ export type DayMarks = Map<string, { events: boolean; tasks: boolean }>
 /**
  * Lich thang nho de nhay nhanh trong trang Lich (buoc 6b.2). Tuan bat dau thu Hai. Ngay va "hom nay" deu la chuoi
  * ngay theo mui gio tai khoan do may chu tra ve; khong dung dong ho trinh duyet. Cham xanh: co su kien; cham cam: co
- * han task (SRS T11). Ngay trong khoang danh sach dang hien duoc to nen.
+ * han task (SRS T11), cung mau voi lich thang lon. Ngay trong khoang danh sach dang hien duoc to nen.
  */
 export function MiniMonth({
   month,
@@ -83,7 +83,7 @@ export function MiniMonth({
               <span>{Number(date.slice(8))}</span>
               <span className="flex h-1 gap-0.5">
                 {mark?.events && (
-                  <span className="size-1 rounded-full bg-primary" />
+                  <span className="size-1 rounded-full bg-sky-500" />
                 )}
                 {mark?.tasks && (
                   <span className="size-1 rounded-full bg-amber-500" />

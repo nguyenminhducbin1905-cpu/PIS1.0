@@ -38,6 +38,7 @@ import {
 } from "./event-form"
 import { emptyEventValues, valuesFromEvent } from "./event-values"
 import { MiniMonth, type DayMarks } from "./mini-month"
+import { MonthView } from "./month-view"
 
 const AGENDA_ERRORS = {
   400: "Khoảng xem không hợp lệ (tối đa 366 ngày).",
@@ -117,6 +118,8 @@ function AgendaEntry({
 export function AgendaPage() {
   const [range, setRange] = useState<AgendaRange>(null)
   const [showEmptyDays, setShowEmptyDays] = useState(false)
+  // Danh sach theo ngay (mac dinh) hoac lich thang lon (6b.3).
+  const [view, setView] = useState<"list" | "month">("list")
   const [panel, setPanel] = useState<Panel | null>(null)
   const { data, isPending, isError, error, isFetching } = useAgenda(range)
   // Thang cua lich nho (6b.2): null = theo ngay dau cua danh sach; bam mui ten thang thi giu thang da chon.
@@ -340,7 +343,41 @@ export function AgendaPage() {
         </div>
       )}
 
-      {data && month && (
+      <div className="flex items-center gap-1">
+        <Button
+          size="sm"
+          variant={view === "list" ? "secondary" : "ghost"}
+          onClick={() => setView("list")}
+        >
+          Danh sách
+        </Button>
+        <Button
+          size="sm"
+          variant={view === "month" ? "secondary" : "ghost"}
+          onClick={() => setView("month")}
+        >
+          Tháng
+        </Button>
+      </div>
+
+      {view === "month" && data && month && (
+        <MonthView
+          month={month}
+          today={data.today}
+          days={monthAgenda?.days ?? []}
+          onPick={(date) => {
+            pickDate(date)
+            setView("list")
+          }}
+          onMonth={(delta) => setPickedMonth(addMonths(month, delta))}
+          onToday={() => {
+            setPickedMonth(null)
+            setRange(null)
+          }}
+        />
+      )}
+
+      {view === "list" && data && month && (
         <MiniMonth
           month={month}
           today={data.today}
@@ -352,54 +389,56 @@ export function AgendaPage() {
         />
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={!data}
-          onClick={() => shift(-1)}
-        >
-          ← Trước
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={range === null}
-          onClick={() => {
-            setPickedMonth(null)
-            setRange(null)
-          }}
-        >
-          Hôm nay
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={!data}
-          onClick={() => shift(1)}
-        >
-          Sau →
-        </Button>
-        {data && (
-          <span
-            className={cn(
-              "text-sm text-muted-foreground",
-              isFetching && "opacity-60"
-            )}
+      {view === "list" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!data}
+            onClick={() => shift(-1)}
           >
-            {shortDate(data.from)} – {shortDate(data.to)}
-          </span>
-        )}
-        <label className="ml-auto flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="size-4 accent-primary"
-            checked={showEmptyDays}
-            onChange={(event) => setShowEmptyDays(event.target.checked)}
-          />
-          Hiện cả ngày trống
-        </label>
-      </div>
+            ← Trước
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={range === null}
+            onClick={() => {
+              setPickedMonth(null)
+              setRange(null)
+            }}
+          >
+            Hôm nay
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!data}
+            onClick={() => shift(1)}
+          >
+            Sau →
+          </Button>
+          {data && (
+            <span
+              className={cn(
+                "text-sm text-muted-foreground",
+                isFetching && "opacity-60"
+              )}
+            >
+              {shortDate(data.from)} – {shortDate(data.to)}
+            </span>
+          )}
+          <label className="ml-auto flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              checked={showEmptyDays}
+              onChange={(event) => setShowEmptyDays(event.target.checked)}
+            />
+            Hiện cả ngày trống
+          </label>
+        </div>
+      )}
 
       {deleteEvent.isError && (
         <p role="alert" className="text-sm text-destructive">
@@ -421,13 +460,13 @@ export function AgendaPage() {
         </p>
       )}
 
-      {data && !hasContent && (
+      {view === "list" && data && !hasContent && (
         <p className="text-sm text-muted-foreground">
           Không có sự kiện hay hạn task nào trong khoảng này.
         </p>
       )}
 
-      {visibleDays.length > 0 && (
+      {view === "list" && visibleDays.length > 0 && (
         <ol className="flex flex-col gap-4">
           {visibleDays.map((day) => {
             const isToday = day.date === data?.today
