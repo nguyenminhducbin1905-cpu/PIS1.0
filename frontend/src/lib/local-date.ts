@@ -67,6 +67,46 @@ export function daysInclusive(from: string, to: string): number {
   return Math.round((toUtcMillis(to) - toUtcMillis(from)) / DAY_MS) + 1
 }
 
+/** Ngay dau thang cua mot ngay lich: "2026-12-20" -> "2026-12-01". */
+export function monthStart(date: string): string {
+  toUtcMillis(date)
+  return `${date.slice(0, 7)}-01`
+}
+
+/** Cong (hoac tru) so thang vao mot ngay dau thang; tra ve ngay dau thang moi. */
+export function addMonths(monthFirst: string, months: number): string {
+  const day = new Date(toUtcMillis(monthFirst))
+  return fromUtcMillis(
+    Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + months, 1)
+  )
+}
+
+/** "Tháng 12/2026" cho mot ngay bat ky trong thang. */
+export function monthLabel(date: string): string {
+  const [year, month] = date.split("-")
+  return `Tháng ${Number(month)}/${year}`
+}
+
+/**
+ * Luoi lich thang, tuan bat dau thu Hai (cach dung o Viet Nam): moi phan tu la mot tuan 7 ngay "YYYY-MM-DD", tu thu
+ * Hai cua tuan chua ngay 1 den Chu nhat cua tuan chua ngay cuoi thang. Gom ca ngay cua thang truoc, thang sau.
+ */
+export function monthGrid(date: string): string[][] {
+  const first = monthStart(date)
+  const last = addDays(addMonths(first, 1), -1)
+  const mondayOffset = (new Date(toUtcMillis(first)).getUTCDay() + 6) % 7
+  const sundayOffset = 6 - ((new Date(toUtcMillis(last)).getUTCDay() + 6) % 7)
+  const start = addDays(first, -mondayOffset)
+  const total = daysInclusive(start, addDays(last, sundayOffset))
+  const weeks: string[][] = []
+  for (let index = 0; index < total; index += 7) {
+    weeks.push(
+      Array.from({ length: 7 }, (_, offset) => addDays(start, index + offset))
+    )
+  }
+  return weeks
+}
+
 /** Ten thu trong tuan cua mot ngay lich, vi du "Thứ Tư". */
 export function weekdayLabel(date: string): string {
   return WEEKDAYS[new Date(toUtcMillis(date)).getUTCDay()]

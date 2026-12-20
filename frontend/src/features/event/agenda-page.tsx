@@ -14,8 +14,11 @@ import { TASK_COMMAND_ERRORS } from "@/features/today/today-view"
 import { describeApiError } from "@/lib/api/errors"
 import {
   addDays,
+  addMonths,
   dayHeading,
   daysInclusive,
+  monthGrid,
+  monthStart,
   timeRangeLabel,
 } from "@/lib/local-date"
 import { cn } from "@/lib/utils"
@@ -34,6 +37,7 @@ import {
   type EventTaskOption,
 } from "./event-form"
 import { emptyEventValues, valuesFromEvent } from "./event-values"
+import { MiniMonth, type DayMarks } from "./mini-month"
 
 const AGENDA_ERRORS = {
   400: "Khoảng xem không hợp lệ (tối đa 366 ngày).",
@@ -115,6 +119,16 @@ export function AgendaPage() {
   const [showEmptyDays, setShowEmptyDays] = useState(false)
   const [panel, setPanel] = useState<Panel | null>(null)
   const { data, isPending, isError, error, isFetching } = useAgenda(range)
+  // Thang cua lich nho (6b.2): null = theo ngay dau cua danh sach; bam mui ten thang thi giu thang da chon.
+  const [pickedMonth, setPickedMonth] = useState<string | null>(null)
+  const month = pickedMonth ?? (data ? monthStart(data.from) : null)
+  const monthWeeks = month ? monthGrid(month) : null
+  const { data: monthAgenda } = useAgenda(
+    monthWeeks
+      ? { from: monthWeeks[0][0], to: monthWeeks[monthWeeks.length - 1][6] }
+      : null,
+    monthWeeks !== null
+  )
   const { data: projects } = useProjects()
   const { data: tasks } = useTasks("all")
   const createEvent = useCreateEvent()
@@ -188,12 +202,27 @@ export function AgendaPage() {
       return
     }
     const span = daysInclusive(data.from, data.to)
+    setPickedMonth(null)
     setRange(
       direction === -1
         ? { from: addDays(data.from, -span), to: addDays(data.from, -1) }
         : { from: addDays(data.to, 1), to: addDays(data.to, span) }
     )
   }
+
+  /** Bam mot ngay o lich nho: danh sach hien tu ngay do, giu nguyen so ngay dang xem. */
+  function pickDate(date: string) {
+    const span = data ? daysInclusive(data.from, data.to) : 31
+    setPickedMonth(null)
+    setRange({ from: date, to: addDays(date, span - 1) })
+  }
+
+  const marks: DayMarks = new Map(
+    (monthAgenda?.days ?? []).map((day) => [
+      day.date,
+      { events: day.items.length > 0, tasks: day.tasks.length > 0 },
+    ])
+  )
 
   // Ngay hom nay luon hien (ke ca khi trong) de biet minh dang o dau; ngay chi co han task cung hien (T11).
   const visibleDays = (data?.days ?? []).filter(
@@ -311,6 +340,18 @@ export function AgendaPage() {
         </div>
       )}
 
+      {data && month && (
+        <MiniMonth
+          month={month}
+          today={data.today}
+          from={data.from}
+          to={data.to}
+          marks={marks}
+          onPick={pickDate}
+          onMonth={(delta) => setPickedMonth(addMonths(month, delta))}
+        />
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         <Button
           size="sm"
@@ -324,7 +365,10 @@ export function AgendaPage() {
           size="sm"
           variant="outline"
           disabled={range === null}
-          onClick={() => setRange(null)}
+          onClick={() => {
+            setPickedMonth(null)
+            setRange(null)
+          }}
         >
           Hôm nay
         </Button>

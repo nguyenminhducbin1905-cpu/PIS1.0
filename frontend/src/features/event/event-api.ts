@@ -34,13 +34,15 @@ function agendaUrl(range: AgendaRange): string {
 
 /**
  * Agenda theo ngay: may chu gom ngay theo mui gio tai khoan va tra kem today, timezone, nen giao dien khong dung
- * dong ho hay mui gio cua trinh duyet (SRS E6). Giu du lieu cu khi chuyen khoang de trang khong nhay.
+ * dong ho hay mui gio cua trinh duyet (SRS E6). Giu du lieu cu khi chuyen khoang de trang khong nhay. enabled = false
+ * de cho (lich nho chua biet thang nao).
  */
-export function useAgenda(range: AgendaRange) {
+export function useAgenda(range: AgendaRange, enabled = true) {
   return useQuery({
     queryKey: [...EVENTS_KEY, "agenda", range?.from ?? "default", range?.to ?? "default"],
     queryFn: () => api.get<Agenda>(agendaUrl(range)),
     placeholderData: keepPreviousData,
+    enabled,
   })
 }
 

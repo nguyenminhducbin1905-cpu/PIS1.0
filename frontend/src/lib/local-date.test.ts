@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest"
 import {
   addDays,
   addMinutes,
+  addMonths,
+  monthGrid,
+  monthLabel,
+  monthStart,
   dayHeading,
   daysInclusive,
   hhmm,
@@ -149,5 +153,32 @@ describe("addMinutes", () => {
       date: "2026-12-21",
       time: "06:00",
     })
+  })
+})
+
+describe("thang", () => {
+  it("ngay dau thang va cong tru thang qua nam", () => {
+    expect(monthStart("2026-12-20")).toBe("2026-12-01")
+    expect(addMonths("2026-12-01", 1)).toBe("2027-01-01")
+    expect(addMonths("2027-01-01", -1)).toBe("2026-12-01")
+    expect(addMonths("2026-01-01", -13)).toBe("2024-12-01")
+    expect(monthLabel("2026-12-20")).toBe("Tháng 12/2026")
+  })
+
+  it("luoi thang 12/2026 bat dau thu Hai 30/11, ket thuc Chu nhat 03/01", () => {
+    const weeks = monthGrid("2026-12-20")
+    expect(weeks).toHaveLength(5)
+    expect(weeks[0][0]).toBe("2026-11-30")
+    expect(weeks[0][1]).toBe("2026-12-01")
+    expect(weeks[4][6]).toBe("2027-01-03")
+    expect(weeks.every((week) => week.length === 7)).toBe(true)
+  })
+
+  it("thang bat dau dung thu Hai va ket thuc dung Chu nhat thi khong them ngay", () => {
+    // 02/2026: 01/02 la Chu nhat; 06/2026: 01/06 la thu Hai, 30/06 la thu Ba.
+    expect(monthGrid("2026-06-15")[0][0]).toBe("2026-06-01")
+    const february = monthGrid("2026-02-10")
+    expect(february[0][0]).toBe("2026-01-26")
+    expect(february[february.length - 1][6]).toBe("2026-03-01")
   })
 })

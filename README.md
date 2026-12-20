@@ -300,6 +300,8 @@ Agenda `GET /api/events/agenda` dùng cùng luật: mỗi ngày có thêm `tasks
 
 Trang **Lịch** hiện hạn task theo SRS T11: task gắn sự kiện cùng ngày nằm ngay dưới dòng sự kiện; task còn lại nằm ở phần "Hạn trong ngày" dưới các sự kiện của ngày, ghi giờ hạn (`Hạn 23:59`, thêm "(theo task cha)" nếu kế thừa). Mỗi task có nút Xong; không có Dời hạn trên Lịch. Ngày chỉ có hạn task cũng hiện. Dòng task dùng chung `today-task-row.tsx` với trang Hôm nay.
 
+Đầu trang Lịch có **lịch tháng nhỏ** (`mini-month.tsx`, bước 6b.2): tuần bắt đầu thứ Hai; chấm xanh là ngày có sự kiện, chấm cam là ngày có hạn task (đọc từ chính API agenda cho các ngày của lưới tháng); ngày đang hiện ở danh sách được tô nền, hôm nay (theo máy chủ) có viền. Bấm một ngày thì danh sách hiện từ ngày đó, giữ nguyên số ngày đang xem; mũi tên đổi tháng không đổi danh sách. Lưới tháng tính bằng hàm thuần `monthGrid` trong `lib/local-date.ts` (có test), không dùng múi giờ trình duyệt.
+
 ### Chạy frontend
 Dùng Node **24.11.0**, cùng bản với `Dockerfile` (tối thiểu 22.22.0 do React Router 8). Nâng Node ở máy dev thì sửa dòng `FROM node:...` trong `Dockerfile` cùng lúc. Các lệnh chạy trong thư mục `frontend/`.
 ```powershell
