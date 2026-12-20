@@ -886,6 +886,7 @@ export interface components {
             /** Format: date */
             date: string;
             items: components["schemas"]["AgendaItemResponse"][];
+            tasks: components["schemas"]["AgendaTaskResponse"][];
         };
         AgendaResponse: {
             timezone: string;
@@ -896,6 +897,11 @@ export interface components {
             /** Format: date */
             to: string;
             days: components["schemas"]["AgendaDayResponse"][];
+        };
+        AgendaTaskResponse: {
+            task: components["schemas"]["TodayTaskResponse"];
+            /** Format: int64 */
+            eventId?: number;
         };
         AccountClockResponse: {
             timezone: string;

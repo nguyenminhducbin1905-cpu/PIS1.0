@@ -1,119 +1,15 @@
 import { useState, type ReactNode } from "react"
 
 import { Button } from "@/components/ui/button"
-import { PriorityBadge } from "@/features/task/task-badges"
-import { useTaskCommand, type TaskCommand } from "@/features/task/task-api"
+import { useTaskCommand } from "@/features/task/task-api"
 import { TASK_STATUS_LABELS } from "@/features/task/task-labels"
-import { ReschedulePanel } from "@/features/task/reschedule-panel"
 import { WorkProgress } from "@/features/work/work-progress"
 import { describeApiError } from "@/lib/api/errors"
 import { dayHeading, timeRangeLabel } from "@/lib/local-date"
 import { cn } from "@/lib/utils"
 import { useToday, type TodayEvent, type TodayTask } from "./today-api"
-import { dueLabel, firstRows } from "./today-view"
-
-const COMMAND_ERRORS = {
-  404: "Task không còn tồn tại.",
-  409: "Trạng thái đã thay đổi, trang đã được làm mới.",
-}
-
-type TaskActions = {
-  today: string
-  busy: boolean
-  /** Id task dang mo khung Doi han (chi o muc Qua han). */
-  reschedulingId: number | null
-  rescheduleError: string | null
-  onCommand: (command: TaskCommand) => void
-  onToggleReschedule: (taskId: number) => void
-}
-
-/**
- * Mot task tren trang (SRS T9): ten, task cha, han hieu luc, uu tien, nhan bi chan, nut Xong. Nut Doi han chi o muc
- * Qua han va chi khi han la cua chinh task: han ke thua ma doi o subtask se am tham gan han rieng cho no.
- */
-function TodayTaskRow({
-  item,
-  actions,
-  allowReschedule = false,
-}: {
-  item: TodayTask
-  actions: TaskActions
-  allowReschedule?: boolean
-}) {
-  const { task } = item
-  const due = dueLabel(item, actions.today)
-  const canReschedule = allowReschedule && item.dueSource === "OWN"
-  const rescheduling = actions.reschedulingId === task.id
-
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="font-medium">{task.title}</span>
-          <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-            {item.parentTitle && <span>thuộc "{item.parentTitle}"</span>}
-            {due && (
-              <span
-                className={cn(item.overdue && "font-medium text-destructive")}
-              >
-                {due}
-                {item.overdue ? " (quá hạn)" : ""}
-              </span>
-            )}
-            {task.status === "IN_PROGRESS" && (
-              <span>Đang làm {task.progress}%</span>
-            )}
-          </span>
-        </div>
-        <PriorityBadge priority={task.priority} />
-        {task.blocked && (
-          <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">
-            Đang bị chặn bởi "{task.blockedByTitle ?? "?"}"
-          </span>
-        )}
-        <div className="flex items-center gap-1">
-          <Button
-            size="sm"
-            disabled={actions.busy}
-            onClick={() =>
-              actions.onCommand({ type: "status", id: task.id, status: "DONE" })
-            }
-          >
-            Xong
-          </Button>
-          {canReschedule && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={actions.busy}
-              onClick={() => actions.onToggleReschedule(task.id)}
-            >
-              Dời hạn
-            </Button>
-          )}
-        </div>
-      </div>
-      {allowReschedule && item.dueSource === "PARENT" && (
-        <p className="text-xs text-muted-foreground">
-          Hạn theo task cha "{item.parentTitle}": dời hạn ở task cha trong trang
-          Task.
-        </p>
-      )}
-      {rescheduling && (
-        <ReschedulePanel
-          taskId={task.id}
-          currentDueAt={task.dueAt}
-          pending={actions.busy}
-          error={actions.rescheduleError}
-          onSubmit={(value) =>
-            actions.onCommand({ type: "reschedule", id: task.id, ...value })
-          }
-          onClose={() => actions.onToggleReschedule(task.id)}
-        />
-      )}
-    </div>
-  )
-}
+import { TodayTaskRow, type TaskActions } from "./today-task-row"
+import { firstRows, TASK_COMMAND_ERRORS } from "./today-view"
 
 /** Mot su kien hom nay (T6): gio, ten, va task gan voi no (co nut) hoac chi ten task gan. */
 function TodayEventRow({
@@ -237,11 +133,12 @@ export function TodayPage() {
   }
 
   const commandError = command.isError
-    ? describeApiError(command.error, COMMAND_ERRORS)
+    ? describeApiError(command.error, TASK_COMMAND_ERRORS)
     : null
   const isRescheduleError = command.variables?.type === "reschedule"
   const actions: TaskActions = {
     today: data.today,
+    dueStyle: "relative",
     busy: command.isPending,
     reschedulingId,
     rescheduleError: isRescheduleError ? commandError : null,

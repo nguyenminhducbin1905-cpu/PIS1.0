@@ -7,8 +7,10 @@ import { useReminderRetry } from "@/features/reminder/reminder-hooks"
 import { ReminderManager } from "@/features/reminder/reminder-manager"
 import { eventPresets } from "@/features/reminder/reminder-presets"
 import { ReminderRetryNotice } from "@/features/reminder/reminder-retry-notice"
-import { useTasks } from "@/features/task/task-api"
+import { useTaskCommand, useTasks } from "@/features/task/task-api"
 import { isOpenStatus } from "@/features/task/task-labels"
+import { TodayTaskRow, type TaskActions } from "@/features/today/today-task-row"
+import { TASK_COMMAND_ERRORS } from "@/features/today/today-view"
 import { describeApiError } from "@/lib/api/errors"
 import {
   addDays,
@@ -43,7 +45,8 @@ const EVENT_ERRORS = {
 }
 
 /** Panel dang mo: tao moi, hoac sua mot su kien ngay duoi lan xuat hien duoc bam (su kien nhieu ngay hien nhieu lan). */
-type Panel = { kind: "create" } | { kind: "edit"; eventId: number; date: string }
+type Panel =
+  { kind: "create" } | { kind: "edit"; eventId: number; date: string }
 
 /** Hien mot ngay dang "16/12" de ghi khoang xem. */
 function shortDate(date: string): string {
@@ -118,6 +121,7 @@ export function AgendaPage() {
   const updateEvent = useUpdateEvent()
   const deleteEvent = useDeleteEvent()
   const reminderRetry = useReminderRetry()
+  const command = useTaskCommand()
 
   const projectOptions: EventProjectOption[] = (projects ?? []).map(
     (project) => ({
@@ -133,9 +137,7 @@ export function AgendaPage() {
   /** Task dang mo (tu moi Project va Inbox), giu task dang gan du da dong de form hien dung gia tri. */
   function taskOptionsFor(currentTaskId?: number): EventTaskOption[] {
     return (tasks ?? [])
-      .filter(
-        (task) => isOpenStatus(task.status) || task.id === currentTaskId
-      )
+      .filter((task) => isOpenStatus(task.status) || task.id === currentTaskId)
       .map((task) => ({
         id: task.id,
         title: task.title,
@@ -157,7 +159,9 @@ export function AgendaPage() {
   async function reminderSentence(event: CalendarEvent) {
     try {
       const count = await countRemindersOf({ kind: "event", id: event.id })
-      return count > 0 ? `${count} nhắc việc của sự kiện cũng bị xóa theo. ` : ""
+      return count > 0
+        ? `${count} nhắc việc của sự kiện cũng bị xóa theo. `
+        : ""
     } catch {
       return "Nhắc việc gắn với sự kiện này (nếu có) cũng bị xóa theo. "
     }
@@ -191,12 +195,28 @@ export function AgendaPage() {
     )
   }
 
-  // Ngay hom nay luon hien (ke ca khi trong) de biet minh dang o dau.
+  // Ngay hom nay luon hien (ke ca khi trong) de biet minh dang o dau; ngay chi co han task cung hien (T11).
   const visibleDays = (data?.days ?? []).filter(
-    (day) => showEmptyDays || day.items.length > 0 || day.date === data?.today
+    (day) =>
+      showEmptyDays ||
+      day.items.length > 0 ||
+      day.tasks.length > 0 ||
+      day.date === data?.today
   )
-  const hasEvents = (data?.days ?? []).some((day) => day.items.length > 0)
+  const hasContent = (data?.days ?? []).some(
+    (day) => day.items.length > 0 || day.tasks.length > 0
+  )
   const busy = deleteEvent.isPending
+  // Han task tren Lich (T11): chi co nut Xong, khong Doi han (Doi han o trang Hom nay va trang Task).
+  const taskActions: TaskActions = {
+    today: data?.today ?? "",
+    dueStyle: "time",
+    busy: command.isPending,
+    reschedulingId: null,
+    rescheduleError: null,
+    onCommand: (next) => command.mutate(next),
+    onToggleReschedule: () => {},
+  }
 
   function renderEditPanel(event: CalendarEvent) {
     return (
@@ -351,9 +371,15 @@ export function AgendaPage() {
         </p>
       )}
 
-      {data && !hasEvents && (
+      {command.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {describeApiError(command.error, TASK_COMMAND_ERRORS)}
+        </p>
+      )}
+
+      {data && !hasContent && (
         <p className="text-sm text-muted-foreground">
-          Không có sự kiện nào trong khoảng này.
+          Không có sự kiện hay hạn task nào trong khoảng này.
         </p>
       )}
 
@@ -376,11 +402,12 @@ export function AgendaPage() {
                     </span>
                   )}
                 </h2>
-                {day.items.length === 0 ? (
+                {day.items.length === 0 && day.tasks.length === 0 && (
                   <p className="text-xs text-muted-foreground">
-                    Không có sự kiện.
+                    Không có sự kiện hay hạn task.
                   </p>
-                ) : (
+                )}
+                {day.items.length > 0 && (
                   <ul className="flex flex-col gap-2">
                     {day.items.map((item) => (
                       <li key={item.event.id} className="flex flex-col gap-2">
@@ -401,6 +428,19 @@ export function AgendaPage() {
                           }
                           onDelete={() => void handleDelete(item.event)}
                         />
+                        {day.tasks
+                          .filter((due) => due.eventId === item.event.id)
+                          .map((due) => (
+                            <div
+                              key={due.task.task.id}
+                              className="ml-4 border-l pl-3 sm:ml-35"
+                            >
+                              <TodayTaskRow
+                                item={due.task}
+                                actions={taskActions}
+                              />
+                            </div>
+                          ))}
                         {panel?.kind === "edit" &&
                           panel.eventId === item.event.id &&
                           panel.date === day.date &&
@@ -408,6 +448,25 @@ export function AgendaPage() {
                       </li>
                     ))}
                   </ul>
+                )}
+                {day.tasks.some((due) => due.eventId === undefined) && (
+                  <div className="flex flex-col gap-2">
+                    <h3 className="text-xs font-medium text-muted-foreground">
+                      Hạn trong ngày
+                    </h3>
+                    <ul className="flex flex-col divide-y rounded-lg border">
+                      {day.tasks
+                        .filter((due) => due.eventId === undefined)
+                        .map((due) => (
+                          <li key={due.task.task.id} className="p-3">
+                            <TodayTaskRow
+                              item={due.task}
+                              actions={taskActions}
+                            />
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
                 )}
               </li>
             )

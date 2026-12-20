@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { dueLabel, firstRows } from "./today-view"
+import { dueLabel, dueTimeLabel, firstRows } from "./today-view"
 
 describe("dueLabel", () => {
   const today = "2026-12-31"
@@ -81,5 +81,25 @@ describe("firstRows", () => {
   it("hien du khi bam hien them hoac khong qua gioi han", () => {
     expect(firstRows(rows, true)).toEqual({ shown: rows, hidden: 0 })
     expect(firstRows(rows.slice(0, 20), false).hidden).toBe(0)
+  })
+})
+
+describe("dueTimeLabel", () => {
+  it("chi ghi gio, kem theo task cha neu ke thua", () => {
+    expect(
+      dueTimeLabel({
+        effectiveDueDate: "2026-12-22",
+        effectiveDueTime: "23:59:00",
+        dueSource: "OWN",
+      })
+    ).toBe("Hạn 23:59")
+    expect(
+      dueTimeLabel({
+        effectiveDueDate: "2026-12-22",
+        effectiveDueTime: "10:00",
+        dueSource: "PARENT",
+      })
+    ).toBe("Hạn 10:00 (theo task cha)")
+    expect(dueTimeLabel({})).toBeNull()
   })
 })

@@ -298,6 +298,8 @@ Agenda `GET /api/events/agenda` dùng cùng luật: mỗi ngày có thêm `tasks
 
 **Giao diện** (`frontend/src/features/today/`): trang **Hôm nay** là trang chủ `/` (cũng là nơi về sau khi đăng nhập và khi gõ đường dẫn lạ). Trang chỉ hiển thị dữ liệu của API trên, không tự phân loại; nhãn hạn ghép từ ngày giờ máy chủ trả về (`today-view.ts`, có test). Nút **Xong** và **Dời hạn** dùng lại thao tác task có sẵn; Dời hạn chỉ có ở mục Quá hạn và chỉ khi hạn là của chính task. Mục Quá hạn hiện 20 dòng đầu kèm "Hiện thêm N". Trang tự làm mới mỗi phút, khi quay lại tab, và sau mọi thao tác trên task hay sự kiện.
 
+Trang **Lịch** hiện hạn task theo SRS T11: task gắn sự kiện cùng ngày nằm ngay dưới dòng sự kiện; task còn lại nằm ở phần "Hạn trong ngày" dưới các sự kiện của ngày, ghi giờ hạn (`Hạn 23:59`, thêm "(theo task cha)" nếu kế thừa). Mỗi task có nút Xong; không có Dời hạn trên Lịch. Ngày chỉ có hạn task cũng hiện. Dòng task dùng chung `today-task-row.tsx` với trang Hôm nay.
+
 ### Chạy frontend
 Dùng Node **24.11.0**, cùng bản với `Dockerfile` (tối thiểu 22.22.0 do React Router 8). Nâng Node ở máy dev thì sửa dòng `FROM node:...` trong `Dockerfile` cùng lúc. Các lệnh chạy trong thư mục `frontend/`.
 ```powershell

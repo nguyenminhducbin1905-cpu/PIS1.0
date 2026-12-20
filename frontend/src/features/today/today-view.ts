@@ -37,6 +37,21 @@ export function dueLabel(due: TodayDue, today: string): string | null {
   return due.dueSource === "PARENT" ? `${label} (theo task cha)` : label
 }
 
+/** Han tren Lich, da nam duoi tieu de ngay: "Hạn 23:59", kem "(theo task cha)" neu ke thua. null khi khong co han. */
+export function dueTimeLabel(due: TodayDue): string | null {
+  if (!due.effectiveDueTime) {
+    return null
+  }
+  const label = `Hạn ${hhmm(due.effectiveDueTime)}`
+  return due.dueSource === "PARENT" ? `${label} (theo task cha)` : label
+}
+
+/** Loi cua thao tac task (Xong, Doi han) tren trang Hom nay va Lich. */
+export const TASK_COMMAND_ERRORS = {
+  404: "Task không còn tồn tại.",
+  409: "Trạng thái đã thay đổi, trang đã được làm mới.",
+}
+
 /** Cat danh sach o limit dong dau; hidden la so dong bi an (0 khi hien du). */
 export function firstRows<T>(
   rows: T[],
