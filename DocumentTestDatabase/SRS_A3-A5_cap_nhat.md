@@ -93,7 +93,7 @@ Chỉ hành động **Mở lại** mới đưa về TODO/0 một cách vô đi�
 
 **R9. Tiến độ Goal và Project** (không lưu cột, tính khi đọc): trung bình `progress` của các lá có trạng thái khác `CANCELLED`, thuộc **mọi** Project của Goal (kể cả ARCHIVED); task Inbox không tính. Không có lá nào đủ điều kiện thì hiển thị "chưa có tiến độ" (không phải 0% hay 100%). Làm tròn **một lần ở cuối**, nửa lên; bằng 100 chỉ khi mọi lá đủ điều kiện đều DONE, còn lại tối đa 99. Hệ quả đã biết: Goal COMPLETED có thể hiển thị dưới 100% khi còn Project ARCHIVED dở dang (COMPLETED là nhãn do người dùng xác nhận, tiến độ là số đo). Muốn bỏ hẳn phần dở dang đó: Hủy các task còn mở.
 
-**R10. Hạn (`due_at`).** Đặt lúc tạo task không ghi lịch sử. Mọi thay đổi sau đó (kể cả đặt hạn lần đầu và xóa hạn) chỉ qua thao tác **dời hạn**: ghi một dòng `task_reschedule_history` trong cùng transaction, `reason` tùy chọn, `source` = `USER`. Request cập nhật task không có trường `dueAt`. Trong thống kê, "dời hạn" = dòng có cả `old_due_at` và `new_due_at` khác null.
+**R10. Hạn (`due_at`).** Đặt lúc tạo task không ghi lịch sử. Mọi thay đổi sau đó (kể cả đặt hạn lần đầu và xóa hạn) chỉ qua thao tác **dời hạn**: ghi một dòng `task_reschedule_history` trong cùng transaction, `reason` tùy chọn, `source` = `USER`. Request cập nhật task không có trường `dueAt`. Trong thống kê, "dời hạn" theo S5 (**[Sửa 21/12/2026]**: có cả `old_due_at` và `new_due_at` **và** ngày của hạn mới muộn hơn; trước đây chỉ cần cả hai khác null).
 
 **R11. Việc bỏ dở và nhập nhầm.** Bỏ dở: Hủy (nút chính). Chỉ xóa thật khi nhập nhầm (Xóa vĩnh viễn ở menu phụ, có xác nhận nói đúng hậu quả theo A3). Xóa thật cũng xóa lịch sử dời hạn, là dữ liệu hành vi cho L2B.
 
@@ -167,6 +167,7 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
 7. R12: `SKIPPED` có thêm trong nhật ký gửi; thêm bốn cột theo dõi lần gửi và hai lý do bỏ qua (`LATE`, `TARGET_CLOSED`); banner chỉ hiện nhắc bỏ qua vì `LATE` (20/12/2026).
 8. R12: lỗi gửi chia thành lỗi cố định (`FAILED` ngay) và lỗi tạm thời (thử lại); lỗi bất ngờ trong mã tính là một lần thử; gửi lại hàng loạt chỉ trong cửa sổ 12 giờ (20/12/2026).
 9. R12: chế độ gửi `app.notify.sender` không có giá trị mặc định; thêm luật tạo nhắc, hộp xác nhận xóa, bộ lập lịch, và giám sát bộ lập lịch qua `/actuator/health` (20/12/2026).
+10. Thống kê: "dời hạn" chỉ tính khi hạn sang **ngày** muộn hơn (S5), vì sửa hạn 23:59 thành giờ thật cũng ghi lịch sử; task đã hủy có subtask không tính chính nó (S4) (21/12/2026).
 
 ---
 
@@ -308,3 +309,39 @@ Xóa nhầm thì khôi phục bản dump của bước 1 theo mục "Quay lui" c
 **D13. Cổng trước khi được bật trên máy chủ** (bước phát hành 7.4, làm trên dev): `pg_dump` CSDL dev; xuất; Xóa toàn bộ; khôi phục bản dump vào `pis_db` bằng **đúng các lệnh** của mục "Quay lui" (dừng backend, `pg_restore --clean --if-exists`, chạy lại); xuất lần nữa; kiểm `count` bằng số phần tử `rows` ở cả hai file, so `count` từng bảng, và phần `tables` của hai file phải giống hệt nhau. Ghi kết quả thành một dòng mới trong bảng nhật ký diễn tập khôi phục. Buổi diễn tập 19/12/2026 khôi phục vào Postgres tạm với bảng nghiệp vụ còn trống; cổng này chứng minh thêm hai điều mà Xóa toàn bộ cần: khôi phục vào đúng CSDL đang chạy của app, và có dữ liệu. **Chưa qua cổng thì không bật Xóa toàn bộ trên máy chủ.**
 
 **D14. API.** `GET /api/data/summary` (D6), `GET /api/data/export` (D2 đến D4), `POST /api/data/wipe` (D8, D9). Đều cần token. Chỉ thêm API mới, không sửa API có sẵn.
+
+---
+
+## A5 bổ sung: Thống kê (bước 8) **[Mới 21/12/2026]**
+
+Trả lời câu hỏi "nhìn lại một khoảng thời gian: làm được bao nhiêu, giữ hẹn ra sao, hoãn những gì". Luật tính nằm ở **máy chủ** (một lớp thuần, có test, như `TodayRules`) để giao diện web, lệnh Telegram và AI sau này dùng chung một luật. Không có migration. Trang Hôm nay (T1) không phải phần này.
+
+**S1. Phạm vi và tên.** API `GET /api/dashboard?from=&to=` (tên `dashboard` đã để dành ở T1), trang **Thống kê** `/dashboard` của giao diện. Trang chỉ đọc. `from`, `to` là ngày theo `app_user.timezone`, **bao gồm** cả hai đầu; bỏ trống là 7 ngày đến hôm nay (`today - 6` đến `today`); `to < from` hoặc quá 366 ngày là 400 (cùng luật với agenda, E6). Phản hồi kèm `timezone`, `today`, `now` (như T2). Giao diện có nút nhanh 7, 30, 90 ngày.
+
+**S2. Ảnh chụp, không phải nhật ký.** Mọi số đo tính từ trạng thái **hiện tại** của dữ liệu, nên kết quả của một kỳ đã qua có thể đổi: Mở lại task xóa thời điểm xong cũ (R3); đổi hạn task cha đổi hạn kế thừa của subtask (T4); xóa task xóa cả lịch sử dời hạn của nó (R11); chuyển task sang Project khác đổi bảng theo Project. Đây là chủ ý của 1.0 (không có bảng nhật ký sự kiện). Hệ quả đã biết: ngày 20/12/2026 có số "tạo mới" rất cao vì đó là ngày nhập việc thật lần đầu.
+
+**S3. Ngày và giờ.** Mọi ranh giới ngày tính theo `app_user.timezone` qua `EventTimes`, không theo UTC hay múi giờ trình duyệt. Ca phải có test: task xong lúc 05:30 giờ Việt Nam (22:30 UTC hôm trước) nằm ở ngày 05:30 đó. Khi so thời điểm xong hoặc hủy với hạn, **bỏ phần giây** của thời điểm xong, hủy (hạn nhập từ giao diện có giây bằng 0): task hạn 23:59 xong lúc 23:59:40 là đúng hạn, khớp với điều màn hình hiện.
+
+**S4. Task được tính.** Task **lá** xác định tại thời điểm truy vấn (R1, mục Thống kê ghi nhận), **trừ** task `CANCELLED` có subtask: khi Hủy task cha (R6) các con đang mở bị hủy theo, task cha thành lá (R5); nếu tính cả nó thì một kế hoạch 5 buổi bị đếm 6 lần hủy. Khi đó chỉ tính các subtask. Tính cả task ở Inbox và trong khối đã đóng (R7), như T7. Hạn hiệu lực theo T4 (của chính task, không có thì của task cha).
+
+**S5. Dời hạn (định nghĩa dùng cho thống kê).** Một dòng `task_reschedule_history` là **một lần dời** khi có cả `old_due_at` và `new_due_at` và **ngày** của hạn mới (theo múi giờ tài khoản) **muộn hơn** ngày của hạn cũ. Sửa giờ trong cùng ngày (ví dụ hạn 23:59 thành giờ thật), kéo hạn sớm lên, đặt hạn lần đầu, bỏ hạn: không phải dời. R10 vẫn ghi **mọi** lần đổi hạn; định nghĩa này chỉ dùng để soi thói quen hoãn việc. Đếm lịch sử của **mọi** task (cả task cha): mỗi dòng là một hành động thật, không phải giá trị suy ra, nên không đếm đôi. Task "đã từng dời" = task **cấp hạn hiệu lực** (chính nó, hoặc task cha khi hạn kế thừa) có ít nhất một lần dời, bất kể lúc nào.
+
+**S6. Khối 1, dòng chảy công việc.** Với mỗi ngày trong kỳ (kể cả ngày trống): số task được tính (S4) **xong** (`completed_at` trong ngày) và **tạo mới** (`created_at` trong ngày). Tổng của kỳ: tạo mới, xong, hủy (`cancelled_at` trong kỳ), **chênh lệch = tạo mới − xong − hủy** (dương là việc tồn tăng; gần đúng vì S2), và **đang mở hiện tại** (task được tính đang `TODO`, `IN_PROGRESS`), kèm số trong đó nằm trong khối đã đóng. Tổng "xong" của 7 ngày `today - 6` đến `today` **phải bằng** số "xong trong 7 ngày" của trang Hôm nay (T7); có test đối chiếu.
+
+**S7. Khối 2, kết quả của các hạn.** Xét task được tính có **ngày** của hạn hiệu lực trong kỳ. Mỗi task rơi vào đúng một nhóm:
+* `DONE`, xong (S3) không muộn hơn hạn: **đúng hạn, chưa dời** hoặc **đúng hạn, đã dời** (S5).
+* `DONE`, xong muộn hơn hạn: **xong trễ**.
+* Đang mở, hạn `< now`: **còn mở quá hạn**.
+* `CANCELLED`, hủy (S3) muộn hơn hạn: **hủy sau hạn** (bỏ lỡ; Hủy là lối thoát duy nhất vì chưa có trạng thái "bỏ lỡ", không tính thì bấm Hủy làm tỷ lệ đẹp lên).
+* `CANCELLED`, hủy không muộn hơn hạn: **hủy trước hạn** (đổi kế hoạch).
+* Đang mở, hạn `>= now`: **chưa tới hạn**.
+
+Task đã xong được tính **dù hạn chưa tới** (kết quả đã biết), nên con số không nhảy lúc hạn qua. **Mẫu số** = đúng hạn chưa dời + đúng hạn đã dời + xong trễ + còn mở quá hạn + hủy sau hạn. Hai tỷ lệ: **đúng hạn** = (đúng hạn chưa dời + đã dời) / mẫu số; **đúng hạn không dời** = đúng hạn chưa dời / mẫu số (nghiêm khắc, không cần dựng hạn gốc). Hủy trước hạn và chưa tới hạn nằm ngoài mẫu số nhưng vẫn hiện số. Giới hạn đã biết: dời hạn rồi mới hủy thì thành "hủy trước hạn"; khối 3 vẫn thấy lần dời đó.
+
+**S8. Bảng theo Project.** Cùng các nhóm và tỷ lệ của S7, chia theo Project của task (subtask cùng Project với cha, R2); task Inbox là một dòng riêng. Dòng thuộc Project `ARCHIVED` hoặc `COMPLETED` được đánh dấu. Chỉ hiện Project có ít nhất một task trong khối 2; xếp theo mẫu số giảm dần, rồi tên. Không chia theo Goal.
+
+**S9. Khối 3, dời hạn.** Các lần dời (S5) có `created_at` trong kỳ: số lần dời, số task bị dời, và tối đa 5 task bị dời nhiều nhất trong kỳ (số lần giảm dần, rồi `task_id`), kèm tên task cha nếu là subtask.
+
+**S10. Hiển thị tỷ lệ.** Luôn hiện tử số và mẫu số ("12/18"). Phần trăm chỉ có khi mẫu số **từ 10**; dưới 10 máy chủ trả tỷ lệ rỗng và giao diện ghi "chưa đủ dữ liệu" (cùng nguyên tắc "chưa có tiến độ" của R9). Ngưỡng đặt ở máy chủ, một chỗ, để mọi nơi dùng chung. Biểu đồ là cột CSS đơn giản, không thêm thư viện.
+
+**S11. Để sau.** So phút ước tính và thực tế (chỉ làm khi có dữ liệu nhập đều); chia theo Goal; lịch sử theo thời gian thật (cần bảng nhật ký sự kiện, có thể ở L2B); mục "Tuần này" (T10, quyết ở buổi xem lại 27/12/2026).

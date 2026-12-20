@@ -304,8 +304,8 @@ Trang **Lịch** hiện hạn task theo SRS T11: task gắn sự kiện cùng ng
 
 Nút **Danh sách / Tháng** đổi sang **lịch tháng lớn** (`month-view.tsx`, bước 6b.3): lưới 7 cột, mỗi ô một ngày, tối đa 3 dòng (sự kiện màu xanh theo thứ tự agenda, rồi hạn task màu cam có dấu ◦, task gắn sự kiện cùng ngày không có dòng riêng) rồi "+N"; màn hình hẹp chỉ hiện chấm. Bấm một ô thì về Danh sách từ ngày đó. Dòng của ô tính bằng hàm thuần `month-cells.ts` (có test); dữ liệu là cùng API agenda của lưới tháng với lịch nhỏ.
 
-### API Dữ liệu (bước 7, đang làm)
-Luật ở mục **D1 đến D14** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`. Không có migration. Kế hoạch: 7.1 xuất và tóm tắt (**xong**), 7.2 Xóa toàn bộ (**xong**), 7.3 trang **Dữ liệu** (**xong**), 7.4 cổng khôi phục trên dev (SRS D13) rồi phát hành.
+### API Dữ liệu (bước 7)
+Luật ở mục **D1 đến D14** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`. Không có migration. Kế hoạch: 7.1 xuất và tóm tắt (**xong**), 7.2 Xóa toàn bộ (**xong**), 7.3 trang **Dữ liệu** (**xong**), 7.4 cổng khôi phục trên dev (SRS D13, **đạt** 21/12/2026, xem bảng nhật ký diễn tập ở mục Backup) rồi phát hành `v0.5.0` (21/12/2026).
 
 Mã ở `backend/.../data/`. `DataTables` là danh sách bảng **duy nhất** (theo thứ tự khóa ngoại, kèm danh sách cột cho phép và loại trừ của `app_user`); xuất, tóm tắt và xóa đều đọc nó. `DataTablesCatalogTest` so danh sách với CSDL thật: thêm bảng (ở `core` hay `ai`), thêm cột vào `app_user`, đổi tên cột hay đặt bảng sai thứ tự khóa ngoại thì test đỏ. `DataExportService` đọc mọi bảng trong một transaction REPEATABLE READ và **từ chối chạy** nếu bị gọi bên trong một transaction khác (lúc đó Spring bỏ qua mức cô lập đã khai). Giá trị kiểu chưa biết (mảng, `jsonb`, `vector`...) làm xuất báo lỗi thay vì đoán cách ghi (`ExportValues`). Vì lý do trên, `DataControllerTest` **không** chạy trong transaction rollback như các test khác: nó ghi dữ liệu mẫu thật vào `pis_test` và xóa theo id ở cuối mỗi test.
 
@@ -652,9 +652,10 @@ Các việc đã nhận ra nhưng chủ ý chưa làm, ghi lại để không b�
 * **Tag trùng tên chỉ khác hoa thường** (ví dụ "học" và "Học"): tên Tag hiện phân biệt hoa thường. Muốn coi là một thì cần migration chỉ mục duy nhất trên `lower(name)`, sau khi gộp hoặc xóa các Tag trùng.
 * **"Hủy N việc còn mở rồi hoàn thành" cho Project:** cần một thao tác nguyên tử ở backend.
 * **Swagger chưa ghi tài liệu phản hồi 409** (`ProblemDetail` kèm `code`): thêm `@ResponseStatus(HttpStatus.CONFLICT)` vào `ApiExceptionHandler` nếu muốn có kiểu trong `schema.d.ts`.
-* **Thống kê** (trong phạm vi 1.0): tỷ lệ hoàn thành, số lần dời hạn và các số đo khác. Trang "Hôm nay" (bước 6a) **không** phải phần này (SRS mục T1).
+* **Thống kê** (trong phạm vi 1.0, **đang làm ở bước 8**): luật đã chốt ở SRS mục S1 đến S11 (trang `/dashboard`, ba khối: dòng chảy công việc, kết quả của các hạn kèm bảng theo Project, dời hạn). Trang "Hôm nay" (bước 6a) **không** phải phần này (SRS mục T1).
+* **So phút ước tính và thực tế của task** (SRS S11): chỉ làm khi đã nhập hai ô phút đều đặn; dữ liệu vẫn có trong file xuất.
 * **"Tuần này" trên trang Hôm nay** (số buổi xong trên tổng của một task cha trong tuần): quyết ở buổi xem lại 27/12/2026 (SRS mục T10).
 * **Lịch:** lịch tuần có trục giờ, phát hiện trùng giờ; chuyển sang cột `DATE` cho sự kiện cả ngày khi gặp điều kiện ở luật E7.
-* **Tài liệu tự cập nhật tay:** dán `SRS_A3-A5_cap_nhat.md` (kể cả mục E1 đến E8, T1 đến T11, D1 đến D14) vào `PIS.docx` và file xlsx; cập nhật `PIS_Entities_Attributes.xlsx`; xuất lại ảnh ERD từ DBML.
+* **Tài liệu tự cập nhật tay:** dán `SRS_A3-A5_cap_nhat.md` (kể cả mục E1 đến E8, T1 đến T11, D1 đến D14, S1 đến S11) vào `PIS.docx` và file xlsx; cập nhật `PIS_Entities_Attributes.xlsx`; xuất lại ảnh ERD từ DBML.
 * **Object Lock cho bucket B2.** Khóa `pis-vm` không xóa hẳn được, nhưng có `writeFiles` nên ẩn được file, và file ẩn bị lifecycle xóa sau 90 ngày. Object Lock (giữ mỗi bản tối thiểu N ngày) chặn cả việc này. Cần xem chi phí lưu trữ tăng thêm và cách nó đi cùng luật lifecycle.
 * **PIS chạy 24/7.** PIS nằm trên máy bàn nên tắt máy là tắt PIS: không vào được app; nhắc việc đến hạn lúc máy tắt chỉ gửi bù nếu trễ không quá 12 giờ (R12); backup 03:15 chạy bù khi bật lại. Muốn liên tục thì cần một máy luôn bật (mini PC, VPS).
