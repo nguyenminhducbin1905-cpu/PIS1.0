@@ -7,7 +7,11 @@ import {
 
 import { api } from "@/lib/api/client"
 import type { components } from "@/lib/api/schema"
-import { EVENTS_KEY, REMINDERS_KEY } from "@/features/work/work-queries"
+import {
+  EVENTS_KEY,
+  REMINDERS_KEY,
+  TODAY_KEY,
+} from "@/features/work/work-queries"
 
 type Schemas = components["schemas"]
 
@@ -50,7 +54,7 @@ export function useEvents() {
 
 /**
  * Sau khi them/sua/xoa su kien: lam moi moi danh sach su kien (agenda moi khoang, danh sach theo task, Project) va
- * nhac viec (sua gio bat dau doi nhac dang cho, xoa su kien xoa nhac cua no, SRS R12).
+ * nhac viec (sua gio bat dau doi nhac dang cho, xoa su kien xoa nhac cua no, SRS R12), va trang Hom nay (SRS T6).
  */
 function useRefreshEvents() {
   const queryClient = useQueryClient()
@@ -59,6 +63,7 @@ function useRefreshEvents() {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: EVENTS_KEY }),
       queryClient.invalidateQueries({ queryKey: REMINDERS_KEY }),
+      queryClient.invalidateQueries({ queryKey: TODAY_KEY }),
     ])
 }
 

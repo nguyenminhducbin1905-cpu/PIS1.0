@@ -7,6 +7,7 @@ import { clearToken } from "@/lib/auth/token-store"
 import { cn } from "@/lib/utils"
 
 const NAV_LINKS = [
+  { to: "/", label: "Hôm nay" },
   { to: "/goals", label: "Goal" },
   { to: "/projects", label: "Project" },
   { to: "/tasks", label: "Task" },
@@ -34,6 +35,7 @@ export function AppLayout() {
                 <NavLink
                   key={link.to}
                   to={link.to}
+                  end={link.to === "/"}
                   className={({ isActive }) =>
                     cn(
                       "rounded-lg px-2.5 py-1 text-sm transition-colors",

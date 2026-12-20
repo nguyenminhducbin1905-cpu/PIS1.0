@@ -8,6 +8,7 @@ import { GoalPage } from "@/features/goal/goal-page"
 import { ProjectPage } from "@/features/project/project-page"
 import { TagPage } from "@/features/tag/tag-page"
 import { TaskPage } from "@/features/task/task-page"
+import { TodayPage } from "@/features/today/today-page"
 
 export function App() {
   return (
@@ -15,6 +16,7 @@ export function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
+          <Route index element={<TodayPage />} />
           <Route path="/goals" element={<GoalPage />} />
           <Route path="/projects" element={<ProjectPage />} />
           <Route path="/tasks" element={<TaskPage />} />
@@ -22,7 +24,7 @@ export function App() {
           <Route path="/tags" element={<TagPage />} />
         </Route>
       </Route>
-      <Route path="*" element={<Navigate to="/goals" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }

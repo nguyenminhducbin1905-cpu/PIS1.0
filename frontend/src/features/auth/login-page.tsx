@@ -25,7 +25,7 @@ export function LoginPage() {
   })
 
   if (authenticated) {
-    return <Navigate to="/goals" replace />
+    return <Navigate to="/" replace />
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {

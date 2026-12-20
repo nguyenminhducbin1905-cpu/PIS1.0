@@ -294,6 +294,8 @@ Cần token. Luật ở mục **T1 đến T10** của `DocumentTestDatabase/SRS_
 
 Mỗi task trên trang có `task` (giống hệt task ở `GET /api/tasks`), hạn hiệu lực (`effectiveDueAt`, `effectiveDueDate`, `effectiveDueTime`; subtask không có hạn thì lấy hạn của task cha, `dueSource` là `OWN` hoặc `PARENT`), `parentTitle` nếu là subtask, và `overdue`. Mỗi task xuất hiện tối đa một lần. Chỉ có task lá đang mở, không nằm trong Project hay Goal đã đóng.
 
+**Giao diện** (`frontend/src/features/today/`): trang **Hôm nay** là trang chủ `/` (cũng là nơi về sau khi đăng nhập và khi gõ đường dẫn lạ). Trang chỉ hiển thị dữ liệu của API trên, không tự phân loại; nhãn hạn ghép từ ngày giờ máy chủ trả về (`today-view.ts`, có test). Nút **Xong** và **Dời hạn** dùng lại thao tác task có sẵn; Dời hạn chỉ có ở mục Quá hạn và chỉ khi hạn là của chính task. Mục Quá hạn hiện 20 dòng đầu kèm "Hiện thêm N". Trang tự làm mới mỗi phút, khi quay lại tab, và sau mọi thao tác trên task hay sự kiện.
+
 ### Chạy frontend
 Dùng Node **24.11.0**, cùng bản với `Dockerfile` (tối thiểu 22.22.0 do React Router 8). Nâng Node ở máy dev thì sửa dòng `FROM node:...` trong `Dockerfile` cùng lúc. Các lệnh chạy trong thư mục `frontend/`.
 ```powershell
