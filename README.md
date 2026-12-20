@@ -15,7 +15,7 @@ Hệ thống quản lý mục tiêu, dự án, công việc và lịch trình c�
 * **Thiết kế sơ đồ:** dbdiagram.io (DBML) & draw.io
 
 ## 🎯 Phạm vi PIS 1.0
-* **Có:** Goal → Project → Task (subtask dùng `task.parent_task_id`), Tag, Calendar Event đơn lẻ, Reminder + Telegram một chiều, lịch sử dời hạn, thống kê, Export JSON một chiều.
+* **Có:** Goal → Project → Task (subtask dùng `task.parent_task_id`), Tag, Calendar Event đơn lẻ, Reminder + Telegram một chiều, lịch sử dời hạn, thống kê, Export JSON một chiều, Xóa toàn bộ dữ liệu (giữ tài khoản; mặc định tắt).
 * **Một tài khoản chủ duy nhất:** không có đăng ký, không lọc `user_id` theo dòng. Bảo vệ bằng JWT và mạng riêng Tailscale.
 * **Xóa dữ liệu:** xóa thật (hard delete). Việc bỏ dở chuyển sang trạng thái `CANCELLED`, không dùng `deleted_at`.
 * **Đã bỏ khỏi 1.0 (hướng phát triển):** Note (`note`, `note_tag`), Habit (`habit`, `habit_log`), Import (`import_job`).
@@ -303,6 +303,17 @@ Trang **Lịch** hiện hạn task theo SRS T11: task gắn sự kiện cùng ng
 Đầu trang Lịch có **lịch tháng nhỏ** (`mini-month.tsx`, bước 6b.2): tuần bắt đầu thứ Hai; chấm xanh là ngày có sự kiện, chấm cam là ngày có hạn task (đọc từ chính API agenda cho các ngày của lưới tháng); ngày đang hiện ở danh sách được tô nền, hôm nay (theo máy chủ) có viền. Bấm một ngày thì danh sách hiện từ ngày đó, giữ nguyên số ngày đang xem; mũi tên đổi tháng không đổi danh sách. Lưới tháng tính bằng hàm thuần `monthGrid` trong `lib/local-date.ts` (có test), không dùng múi giờ trình duyệt. Chấm sự kiện màu xanh da trời (`sky`), chấm hạn task màu cam (`amber`).
 
 Nút **Danh sách / Tháng** đổi sang **lịch tháng lớn** (`month-view.tsx`, bước 6b.3): lưới 7 cột, mỗi ô một ngày, tối đa 3 dòng (sự kiện màu xanh theo thứ tự agenda, rồi hạn task màu cam có dấu ◦, task gắn sự kiện cùng ngày không có dòng riêng) rồi "+N"; màn hình hẹp chỉ hiện chấm. Bấm một ô thì về Danh sách từ ngày đó. Dòng của ô tính bằng hàm thuần `month-cells.ts` (có test); dữ liệu là cùng API agenda của lưới tháng với lịch nhỏ.
+
+### API Dữ liệu (bước 7, đang làm)
+Luật ở mục **D1 đến D14** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`. Không có migration. Kế hoạch: 7.1 xuất và tóm tắt, 7.2 Xóa toàn bộ, 7.3 trang **Dữ liệu**, 7.4 cổng khôi phục trên dev (SRS D13) rồi phát hành. Bảng dưới là thiết kế đã chốt; mục này được cập nhật khi từng lát xong.
+
+| Method | Đường dẫn | Kết quả |
+|---|---|---|
+| `GET` | `/api/data/summary` | 200: số dòng từng bảng, Xóa toàn bộ đang bật hay tắt, tên môi trường khi bật |
+| `GET` | `/api/data/export` | 200: file `pis-export-YYYYMMDD-HHmm.json`, mọi bảng nguyên dạng CSDL trong một ảnh chụp, `app_user` chỉ xuất các cột trong danh sách cho phép (không có `password_hash`, `telegram_chat_id`) |
+| `POST` | `/api/data/wipe` | Body `password`, `instanceName`. 200: số dòng đã xóa từng bảng, `recheckAfterSeconds` (lúc giao diện kiểm lại số dòng). 409 `WIPE_DISABLED`; 400 `CONFIRMATION_MISMATCH`, `PASSWORD_MISMATCH` (không phải 401) |
+
+Xóa toàn bộ **mặc định tắt**; bật bằng `APP_DATA_WIPE_ENABLED=true` kèm `APP_INSTANCE_NAME` (ví dụ `dev`). Bản thật chỉ bật tạm theo quy trình SRS D12, và script phát hành từ chối phát hành khi biến còn bật. File xuất **không mã hóa**: cất nơi an toàn. 1.0 chưa nạp ngược file xuất được; đường lùi sau khi xóa là bản `pg_dump` (mục [Backup](#backup)).
 
 ### Chạy frontend
 Dùng Node **24.11.0**, cùng bản với `Dockerfile` (tối thiểu 22.22.0 do React Router 8). Nâng Node ở máy dev thì sửa dòng `FROM node:...` trong `Dockerfile` cùng lúc. Các lệnh chạy trong thư mục `frontend/`.
@@ -619,7 +630,7 @@ Các việc đã nhận ra nhưng chủ ý chưa làm, ghi lại để không b�
 * **Swagger chưa ghi tài liệu phản hồi 409** (`ProblemDetail` kèm `code`): thêm `@ResponseStatus(HttpStatus.CONFLICT)` vào `ApiExceptionHandler` nếu muốn có kiểu trong `schema.d.ts`.
 * **Thống kê** (trong phạm vi 1.0): tỷ lệ hoàn thành, số lần dời hạn và các số đo khác. Trang "Hôm nay" (bước 6a) **không** phải phần này (SRS mục T1).
 * **"Tuần này" trên trang Hôm nay** (số buổi xong trên tổng của một task cha trong tuần): quyết ở buổi xem lại 27/12/2026 (SRS mục T10).
-* **Lịch:** lưới tháng, hiển thị hạn của Task trong lịch, phát hiện trùng giờ; chuyển sang cột `DATE` cho sự kiện cả ngày khi gặp điều kiện ở luật E7.
-* **Tài liệu tự cập nhật tay:** dán `SRS_A3-A5_cap_nhat.md` (kể cả mục E1 đến E8) vào `PIS.docx` và file xlsx; cập nhật `PIS_Entities_Attributes.xlsx`; xuất lại ảnh ERD từ DBML.
+* **Lịch:** lịch tuần có trục giờ, phát hiện trùng giờ; chuyển sang cột `DATE` cho sự kiện cả ngày khi gặp điều kiện ở luật E7.
+* **Tài liệu tự cập nhật tay:** dán `SRS_A3-A5_cap_nhat.md` (kể cả mục E1 đến E8, T1 đến T11, D1 đến D14) vào `PIS.docx` và file xlsx; cập nhật `PIS_Entities_Attributes.xlsx`; xuất lại ảnh ERD từ DBML.
 * **Object Lock cho bucket B2.** Khóa `pis-vm` không xóa hẳn được, nhưng có `writeFiles` nên ẩn được file, và file ẩn bị lifecycle xóa sau 90 ngày. Object Lock (giữ mỗi bản tối thiểu N ngày) chặn cả việc này. Cần xem chi phí lưu trữ tăng thêm và cách nó đi cùng luật lifecycle.
 * **PIS chạy 24/7.** PIS nằm trên máy bàn nên tắt máy là tắt PIS: không vào được app; nhắc việc đến hạn lúc máy tắt chỉ gửi bù nếu trễ không quá 12 giờ (R12); backup 03:15 chạy bù khi bật lại. Muốn liên tục thì cần một máy luôn bật (mini PC, VPS).

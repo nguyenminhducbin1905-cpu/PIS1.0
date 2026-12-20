@@ -149,6 +149,8 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
 
 **[Mới 20/12/2026, từ lát 5.7]** Thêm đúng một đường không cần token: `GET /actuator/health`, để heartbeat gọi được; không token thì chỉ trả trạng thái (`UP` hoặc `DOWN`), không trả chi tiết. Có token (chủ tài khoản) thì thấy thêm các thành phần (`db`, `diskSpace`, `reminderScheduler`) để tìm nguyên nhân khi `DOWN`. Mọi đường `/actuator/**` khác vẫn cần token (R12, mục Giám sát bộ lập lịch).
 
+**[Mới 20/12/2026, bước 7]** Sai mật khẩu ở hộp xác nhận Xóa toàn bộ trả **400** (mã `PASSWORD_MISMATCH`), không phải 401: phiên đăng nhập vẫn hợp lệ, chỉ là xác nhận sai, và 401 sẽ làm giao diện đăng xuất (mục D8).
+
 ## Thống kê (ghi nhận)
 
 * Thống kê hoàn thành đo trên **task lá**: `completed_at` của task cha là suy ra nên đếm cả cha lẫn con sẽ đếm đôi.
@@ -233,3 +235,76 @@ Task `TODO` không có hạn hoặc có hạn sau `today + 7` không hiện (v�
 * Task nằm ở ngày của **hạn hiệu lực** (T4, gồm hạn kế thừa từ task cha), theo múi giờ tài khoản, nếu ngày đó trong khoảng xem. Task quá hạn chỉ nằm ở **ngày hạn gốc**, không lặp lại vào hôm nay (mục Quá hạn của trang Hôm nay lo việc đó).
 * Mỗi task một lần trong ngày: task gắn một sự kiện **cùng ngày hạn** thì hiện trong dòng sự kiện đầu tiên gắn nó (thứ tự E6), như T6; không thì hiện thành dòng hạn riêng ở phần "Hạn trong ngày" bên dưới các sự kiện, không trộn vào trục giờ của sự kiện ("lúc này làm" khác "xong trước giờ này").
 * Trong ngày: hạn tăng dần, rồi ưu tiên, rồi `task_id`. Mỗi task có nút Xong (R3). Ngày chỉ có hạn task, không có sự kiện, vẫn hiện.
+
+---
+
+## A5 bổ sung: Dữ liệu, xuất và xóa toàn bộ (bước 7) **[Mới 20/12/2026]**
+
+Hai chức năng trên trang **Dữ liệu**: **Xuất** toàn bộ dữ liệu ra một file JSON (NFR-12, phạm vi 1.0 "Export JSON một chiều") và **Xóa toàn bộ** dữ liệu mà vẫn giữ tài khoản. 1.0 **không có import**: file xuất không nạp ngược vào PIS được; đường lùi duy nhất sau khi xóa là bản `pg_dump` (mục Backup của README). Không có migration.
+
+**D1. Phân loại bảng (một danh sách dùng chung).** Mọi bảng thật (`BASE TABLE`, không tính view) trong schema `core` và `ai` thuộc **đúng một** nhóm:
+* **Dữ liệu** (9 bảng): `goal`, `project`, `task`, `tag`, `task_tag`, `calendar_event`, `reminder`, `notification_log`, `task_reschedule_history`. Được xuất và bị Xóa toàn bộ.
+* **Tài khoản**: `app_user`. Được xuất (trừ cột ở D3), **không** bị xóa.
+* **Hệ thống**: `flyway_schema_history` (nằm ở schema `core`, nên phải xếp sẵn vào nhóm này). Không xuất (chỉ ghi phiên bản schema vào đầu file, D2), không xóa.
+
+Danh sách nằm ở **một chỗ** trong mã, theo **thứ tự khóa ngoại**: `app_user`, `goal`, `project`, `task`, `tag`, `task_tag`, `calendar_event`, `reminder`, `notification_log`, `task_reschedule_history`. Xuất, tóm tắt và xóa đều đọc danh sách này. Một test so danh sách với `information_schema`: có bảng mới mà chưa xếp nhóm, hoặc danh sách ghi một bảng không còn tồn tại, thì test đỏ, nên không thể có bảng bị xuất thiếu hoặc xóa sót mà không ai biết. Thêm bảng ở migration sau này thì phải quyết nhóm cho nó cùng lúc.
+
+**D2. Định dạng file xuất.** Một đối tượng JSON, UTF-8:
+* Phần đầu: `format` = `"pis-export"`; `formatVersion` (bắt đầu từ `1`); `exportedAt` (thời điểm xuất, UTC); `timezone` (múi giờ tài khoản); `schemaVersion` (phiên bản Flyway mới nhất đã chạy thành công).
+* `tables`: **mảng** (để thứ tự là một phần của định dạng, không phụ thuộc thứ tự khóa của đối tượng JSON) theo đúng thứ tự D1, mỗi phần tử gồm `name`, `count` (số dòng) và `rows`. `count` luôn bằng số phần tử của `rows`: hai số lệch nhau nghĩa là file bị cắt dở hoặc hỏng, nên test và script đối chiếu (D13) kiểm luôn điều này.
+* Mỗi dòng giữ **nguyên dạng bảng CSDL**: tên trường là tên cột (`snake_case`), có id thật và khóa ngoại, đủ mọi cột trừ cột ở D3. Không có số liệu suy ra (tiến độ, cờ bị chặn, hạn hiệu lực): những thứ đó tính lại được từ dữ liệu gốc và sẽ thay đổi khi luật đổi. Cột thêm ở migration sau tự có trong file.
+* Giá trị: `timestamptz` là chuỗi ISO-8601 UTC có `Z`; `date` là `YYYY-MM-DD`; số là số JSON; `NULL` là `null`. Dòng trong mỗi bảng xếp theo khóa chính tăng dần.
+* `formatVersion` tách khỏi `schemaVersion`: chỉ tăng khi đổi cấu trúc file (trường phần đầu, cách biểu diễn giá trị, cách chia nhóm bảng). Thêm cột hay bảng qua migration thì **không** tăng `formatVersion`, vì `schemaVersion` đã ghi lại.
+* Ghi cho người viết import sau này: xếp bảng theo thứ tự khóa ngoại vẫn chưa đủ cho bảng `task`, vì task trỏ vào chính bảng đó (`parent_task_id`, `blocked_by_task_id`; một task có thể bị chặn bởi task có id lớn hơn). Mọi khóa ngoại của schema đều `DEFERRABLE`, nên import chạy trong một transaction với `SET CONSTRAINTS ALL DEFERRED`.
+* Tên file `pis-export-YYYYMMDD-HHmm.json` theo giờ tài khoản. Phản hồi có `Content-Disposition: attachment` và `Cache-Control: no-store`.
+
+**D3. Cột được xuất.**
+* Bảng nhóm Dữ liệu: xuất **mọi cột**, cột thêm ở migration sau tự có trong file. Đây là nội dung của người dùng; thêm cột bí mật (mã, khóa, token) vào các bảng này là trái thiết kế, và nếu buộc phải thêm thì bảng đó chuyển sang cách của `app_user` dưới đây.
+* `app_user`: mỗi cột nằm **đúng một** trong hai danh sách. **Xuất**: `user_id`, `username`, `display_name`, `timezone`, `created_at`. **Loại trừ**: `password_hash`, `telegram_chat_id`. Test đỏ khi bảng có cột chưa xếp (ví dụ sau này thêm mã làm mới phiên hay khóa 2FA), hoặc danh sách ghi một cột không còn tồn tại (bắt luôn việc đổi tên cột). Cùng cách với danh sách bảng ở D1: thứ chưa phân loại thì không được lọt ra file. Test cũng kiểm cột loại trừ không có trong file.
+
+**D4. Ảnh chụp cùng một thời điểm.** Mọi bảng đọc trong **một** transaction chỉ đọc ở mức cô lập **REPEATABLE READ**. Mức mặc định của PostgreSQL (READ COMMITTED) cho mỗi câu truy vấn một ảnh chụp riêng, nên giữa bảng này và bảng kia vẫn có thể lọt thay đổi. Test kiểm mức cô lập ngay trong lúc xuất.
+
+**D5. NFR-12 trong 1.0 mới đạt phần xuất.** Phần "nhập lại" chờ chức năng import (2.0). Ở 1.0 kiểm chứng bằng: test so `count` của từng bảng với số dòng thật; và cổng ở D13 (xuất, xóa, khôi phục bản dump, xuất lại, so hai file). File xuất **không mã hóa** và chứa toàn bộ dữ liệu: trang Dữ liệu ghi rõ, cất nơi an toàn. Không làm trong 1.0: xuất CSV (sinh được từ JSON bằng script), xuất theo lịch, mã hóa file xuất, xóa có chọn lọc.
+
+**D6. Tóm tắt.** Trả số dòng từng bảng theo thứ tự D1 (cả `app_user`), Xóa toàn bộ đang bật hay tắt, và tên môi trường (D7) khi đang bật (tắt thì rỗng).
+
+**D7. Bật và tắt Xóa toàn bộ.**
+* Biến `APP_DATA_WIPE_ENABLED`, **mặc định tắt trong mã**: thiếu biến thì rơi về phía an toàn. Dev bật trong `.env`; cấu hình test bật; `app.env` của bản thật để tắt và chỉ bật tạm khi cần (D12).
+* Biến `APP_INSTANCE_NAME`: tên môi trường, chữ thường không dấu, số và gạch ngang, 2 đến 20 ký tự (ví dụ `dev`, `server`). **Bắt buộc khi bật**: bật mà thiếu hoặc sai dạng thì app không khởi động. Tắt thì không cần.
+* Đang bật thì app ghi một dòng `WARN` lúc khởi động, kèm tên môi trường.
+* Rủi ro chính của "bật tạm" là quên tắt: script kiểm `app.env` lúc phát hành **từ chối phát hành** khi `APP_DATA_WIPE_ENABLED` có giá trị khác `false` hoặc rỗng (và từ chối biến lặp hai lần, như các biến khác).
+* Endpoint xóa **luôn có** trong tài liệu API, bật hay tắt cũng vậy, để kiểu sinh ra cho giao diện (`gen:api`) không phụ thuộc `.env` của từng máy.
+
+**D8. Yêu cầu xóa.** Gửi kèm mật khẩu tài khoản và tên môi trường gõ tay. Máy chủ kiểm theo thứ tự và dừng ở lỗi đầu tiên:
+1. Đang tắt: **409** mã `WIPE_DISABLED`. Kiểm trước mật khẩu, để lúc tắt endpoint này không thành chỗ dò mật khẩu.
+2. Tên môi trường khác tên của máy chủ (so chính xác): **400** mã `CONFIRMATION_MISMATCH`.
+3. Sai mật khẩu: **400** mã `PASSWORD_MISMATCH`. Không trả 401: 401 là lỗi phiên đăng nhập và làm giao diện đăng xuất (mục Bảo mật API).
+
+Gõ tên môi trường thay cho một câu cố định: câu cố định dễ thành phản xạ tay, còn gõ tên buộc người dùng nhìn xem mình đang ở dev hay máy chủ. Giao diện **không** tự so tên: máy chủ so. Không giới hạn số lần thử. Quyết định này dựa trên **hai giả định**, phải xem lại nếu một trong hai thay đổi: (1) app chỉ truy cập được qua mạng riêng Tailscale, không mở ra Internet; (2) Xóa toàn bộ mặc định tắt, và lúc tắt máy chủ dừng ở 409 trước khi kiểm mật khẩu. Bước mật khẩu tồn tại chính để chặn người cầm một token bị lấy cắp (token sống nhiều ngày), nên mỗi lần sai tên môi trường hoặc sai mật khẩu app ghi một dòng `WARN` (không ghi nội dung đã gõ), để các lần thử còn để lại dấu vết.
+
+**D9. Xóa.**
+* Xóa mọi dòng của 9 bảng nhóm Dữ liệu trong **một transaction**, theo thứ tự ngược D1. Lỗi giữa chừng thì không mất dòng nào.
+* **Giữ** `app_user` (tên đăng nhập, múi giờ; phiên đăng nhập đang dùng vẫn hợp lệ) và `flyway_schema_history`.
+* **Không** đặt lại bộ đếm id: id mới không trùng id trong các file đã xuất, để import sau này không bị đụng.
+* Ghi một dòng log số dòng đã xóa của từng bảng, không ghi nội dung.
+* Phản hồi: số dòng đã xóa của từng bảng, và `recheckAfterSeconds` (D10).
+
+**D10. Tin đang gửi lúc xóa.** Bộ lập lịch gọi kênh gửi ngoài transaction (R12, mục Bộ lập lịch). Nhắc đã bắt đầu gửi đúng lúc xóa thì tin vẫn đến điện thoại, và dòng nhật ký của lần gửi đó được ghi **sau** khi xóa, thành một dòng `notification_log` không gắn nhắc; dòng này có thể chứa tên task. Không thêm khóa giữa bộ lập lịch và Xóa toàn bộ (tình huống rất hiếm, khóa làm mã phức tạp). Một lần gửi kết thúc chậm nhất bằng thời gian chờ kết nối cộng thời gian chờ phản hồi của kênh gửi (hiện 5 + 10 giây). Thời gian kiểm lại **gắn với hai số đó**: máy chủ tính bằng tổng của chúng cộng 5 giây dự phòng (hiện 20 giây) và trả trong phản hồi xóa (`recheckAfterSeconds`); giao diện không tự ghi cứng con số. Ai tăng thời gian chờ của kênh gửi thì lần kiểm lại tự lùi theo, không thành "báo sạch" giả. Sau khi xóa, trang lấy lại số dòng **ngay** và **thêm một lần** sau thời gian đó; còn dòng nào thì báo và cho xóa lần nữa.
+
+**D11. Giao diện.** Trang **Dữ liệu** (`/data`, cuối menu):
+* Bảng số dòng từng loại dữ liệu (D6).
+* Nút **Tải bản xuất**: tải bằng `fetch` kèm token rồi lưu thành file (đường link thường không gửi được header `Authorization`). Ghi chú: file chưa mã hóa, chứa toàn bộ dữ liệu, cất nơi an toàn; 1.0 chưa nạp ngược được.
+* Vùng **Xóa toàn bộ**: đang tắt thì hiện "Xóa toàn bộ đang tắt trên máy chủ này" (không giấu hẳn), kèm chỉ dẫn bật ở README. Đang bật thì có nút mở hộp xác nhận. Hộp ghi tên môi trường và số dòng sắp mất, nhắc chạy backup trước, có nút Tải bản xuất trước, ô gõ tên môi trường (tắt tự viết hoa và tự sửa chính tả, cho bàn phím điện thoại), ô mật khẩu. Nút Xóa bật khi cả hai ô đã có chữ.
+* Xóa xong: làm mới mọi dữ liệu đã lưu tạm trong giao diện, hiện số dòng còn lại, kiểm lại sau `recheckAfterSeconds` (D10). Mỗi mã lỗi ở D8 có câu báo riêng.
+
+**D12. Quy trình xóa trên máy chủ** (ghi vào README ở bước phát hành):
+1. Chạy backup ngay (`sudo systemctl start pis-backup.service`) và kiểm báo thành công.
+2. Thêm `APP_DATA_WIPE_ENABLED=true` và `APP_INSTANCE_NAME=server` vào `app.env`, tạo lại container app.
+3. Xóa trên trang Dữ liệu, chờ trang tự kiểm lại số dòng (D10).
+4. Bỏ hai dòng đó khỏi `app.env`, tạo lại container app. Quên bước này thì lần phát hành sau bị chặn (D7).
+
+Xóa nhầm thì khôi phục bản dump của bước 1 theo mục "Quay lui" của README; dữ liệu nhập sau thời điểm dump sẽ mất.
+
+**D13. Cổng trước khi được bật trên máy chủ** (bước phát hành 7.4, làm trên dev): `pg_dump` CSDL dev; xuất; Xóa toàn bộ; khôi phục bản dump vào `pis_db` bằng **đúng các lệnh** của mục "Quay lui" (dừng backend, `pg_restore --clean --if-exists`, chạy lại); xuất lần nữa; kiểm `count` bằng số phần tử `rows` ở cả hai file, so `count` từng bảng, và phần `tables` của hai file phải giống hệt nhau. Ghi kết quả thành một dòng mới trong bảng nhật ký diễn tập khôi phục. Buổi diễn tập 19/12/2026 khôi phục vào Postgres tạm với bảng nghiệp vụ còn trống; cổng này chứng minh thêm hai điều mà Xóa toàn bộ cần: khôi phục vào đúng CSDL đang chạy của app, và có dữ liệu. **Chưa qua cổng thì không bật Xóa toàn bộ trên máy chủ.**
+
+**D14. API.** `GET /api/data/summary` (D6), `GET /api/data/export` (D2 đến D4), `POST /api/data/wipe` (D8, D9). Đều cần token. Chỉ thêm API mới, không sửa API có sẵn.
