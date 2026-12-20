@@ -227,3 +227,9 @@ Task `TODO` không có hạn hoặc có hạn sau `today + 7` không hiện (v�
 **T10. Để sau, ghi lại để không bỏ sót.**
 * **"Tuần này"** (số buổi xong trên tổng trong tuần của một task cha, ví dụ thể dục 2/5): cần luật mới (tuần bắt đầu thứ mấy, đếm theo hạn hay theo ngày xong, có tính subtask đã hủy không). Quyết ở buổi xem lại 27/12/2026 khi có dữ liệu dùng thật. Dữ liệu thật ngày 20/12/2026: 23 subtask, 18 có hạn riêng, 5 không có hạn.
 * **Thống kê** (T1).
+
+**T11. Hạn task trên Lịch (bước 6b.1) [Mới 20/12/2026].** Mỗi ngày của agenda (E6) có thêm danh sách task có hạn trong ngày đó, tính ở máy chủ bằng đúng luật của trang Hôm nay:
+* Task được xét như T3 (lá đang mở, không trong khối đã đóng); `DONE`, `CANCELLED` không lên Lịch. Lịch để nhìn trước; việc đã làm thuộc phần thống kê.
+* Task nằm ở ngày của **hạn hiệu lực** (T4, gồm hạn kế thừa từ task cha), theo múi giờ tài khoản, nếu ngày đó trong khoảng xem. Task quá hạn chỉ nằm ở **ngày hạn gốc**, không lặp lại vào hôm nay (mục Quá hạn của trang Hôm nay lo việc đó).
+* Mỗi task một lần trong ngày: task gắn một sự kiện **cùng ngày hạn** thì hiện trong dòng sự kiện đầu tiên gắn nó (thứ tự E6), như T6; không thì hiện thành dòng hạn riêng ở phần "Hạn trong ngày" bên dưới các sự kiện, không trộn vào trục giờ của sự kiện ("lúc này làm" khác "xong trước giờ này").
+* Trong ngày: hạn tăng dần, rồi ưu tiên, rồi `task_id`. Mỗi task có nút Xong (R3). Ngày chỉ có hạn task, không có sự kiện, vẫn hiện.

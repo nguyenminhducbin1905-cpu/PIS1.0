@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dh13c4.minhduc.backend.task.Priority;
 import dh13c4.minhduc.backend.task.TaskStatus;
+import dh13c4.minhduc.backend.today.TodayRules.DayDue;
 import dh13c4.minhduc.backend.today.TodayRules.DueSource;
 import dh13c4.minhduc.backend.today.TodayRules.EventRow;
 import dh13c4.minhduc.backend.today.TodayRules.Placement;
@@ -11,10 +12,12 @@ import dh13c4.minhduc.backend.today.TodayRules.Result;
 import dh13c4.minhduc.backend.today.TodayRules.Section;
 import dh13c4.minhduc.backend.today.TodayRules.TaskRow;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -263,5 +266,65 @@ class TodayRulesTest {
         add(6, null, TaskStatus.DONE, Priority.MEDIUM, null, "2032-07-10T09:00", true);
         add(7, null, TaskStatus.TODO, Priority.MEDIUM, null, null, false);
         assertThat(classify().doneInWindow()).isEqualTo(4);
+    }
+
+    // ---- T11: han task tren Lich ----
+
+    private static final LocalDate FROM = LocalDate.parse("2032-07-10");
+    private static final LocalDate TO = LocalDate.parse("2032-07-20");
+
+    private Map<LocalDate, List<DayDue>> dueByDay(Map<LocalDate, List<EventRow>> eventsByDay) {
+        return TodayRules.dueByDay(tasks, eventsByDay, FROM, TO, NOW, ZONE);
+    }
+
+    @Test
+    void calendarListsTasksOnTheDayOfTheirDueWithinTheRange() {
+        task(1, TaskStatus.TODO, "2032-07-16T23:59");
+        task(2, TaskStatus.TODO, "2032-07-21T00:00");
+        task(3, TaskStatus.TODO, "2032-07-09T23:59");
+        task(4, TaskStatus.TODO, null);
+        Map<LocalDate, List<DayDue>> result = dueByDay(Map.of());
+        assertThat(result).containsOnlyKeys(LocalDate.parse("2032-07-16"));
+        assertThat(result.get(LocalDate.parse("2032-07-16"))).extracting(DayDue::taskId).containsExactly(1L);
+    }
+
+    @Test
+    void overdueTaskStaysOnItsOriginalDayOnly() {
+        task(1, TaskStatus.TODO, "2032-07-12T09:00");
+        Map<LocalDate, List<DayDue>> result = dueByDay(Map.of());
+        assertThat(result).containsOnlyKeys(LocalDate.parse("2032-07-12"));
+        assertThat(result.get(LocalDate.parse("2032-07-12")).getFirst().overdue()).isTrue();
+    }
+
+    @Test
+    void calendarUsesTheSameTasksAndInheritedDueAsToday() {
+        add(1, null, TaskStatus.TODO, Priority.MEDIUM, "2032-07-15T23:59", null, false);
+        add(2, 1L, TaskStatus.TODO, Priority.MEDIUM, null, null, false);
+        add(3, null, TaskStatus.DONE, Priority.MEDIUM, "2032-07-15T10:00", "2032-07-13T10:00", false);
+        add(4, null, TaskStatus.TODO, Priority.MEDIUM, "2032-07-15T10:00", null, true);
+        List<DayDue> day = dueByDay(Map.of()).get(LocalDate.parse("2032-07-15"));
+        assertThat(day).extracting(DayDue::taskId).containsExactly(2L);
+        assertThat(day.getFirst().dueSource()).isEqualTo(DueSource.PARENT);
+    }
+
+    @Test
+    void taskLinkedToAnEventOnItsDueDayCarriesTheFirstEvent() {
+        task(1, TaskStatus.TODO, "2032-07-15T23:59");
+        task(2, TaskStatus.TODO, "2032-07-15T20:00");
+        Map<LocalDate, List<EventRow>> events = Map.of(
+                LocalDate.parse("2032-07-15"), List.of(new EventRow(100L, 1L), new EventRow(101L, 1L)),
+                LocalDate.parse("2032-07-16"), List.of(new EventRow(102L, 2L)));
+        List<DayDue> day = dueByDay(events).get(LocalDate.parse("2032-07-15"));
+        assertThat(day).extracting(DayDue::taskId).containsExactly(2L, 1L);
+        assertThat(day).extracting(DayDue::eventId).containsExactly(null, 100L);
+    }
+
+    @Test
+    void calendarDayIsOrderedByDueThenPriorityThenId() {
+        add(3, null, TaskStatus.TODO, Priority.LOW, "2032-07-15T08:00", null, false);
+        add(2, null, TaskStatus.TODO, Priority.HIGH, "2032-07-15T08:00", null, false);
+        add(1, null, TaskStatus.TODO, Priority.LOW, "2032-07-15T23:59", null, false);
+        assertThat(dueByDay(Map.of()).get(LocalDate.parse("2032-07-15")))
+                .extracting(DayDue::taskId).containsExactly(2L, 3L, 1L);
     }
 }

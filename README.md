@@ -227,7 +227,7 @@ Tất cả endpoint cần token. Luật đầy đủ (E1 đến E8) ở `Documen
 | Method | Đường dẫn (`/api/events`) | Kết quả |
 |---|---|---|
 | `GET` | `/` với lọc `taskId` hoặc `projectId` | 200, xếp theo thời điểm bắt đầu |
-| `GET` | `/agenda?from=YYYY-MM-DD&to=YYYY-MM-DD` | 200, mỗi ngày một mục (kể cả ngày trống), kèm `timezone` và `today`. `from`, `to` **bao gồm**; bỏ trống là hôm nay đến 30 ngày sau; `to < from` hoặc quá 366 ngày là 400 |
+| `GET` | `/agenda?from=YYYY-MM-DD&to=YYYY-MM-DD` | 200, mỗi ngày một mục (kể cả ngày trống), kèm `timezone` và `today`. `from`, `to` **bao gồm**; bỏ trống là hôm nay đến 30 ngày sau; `to < from` hoặc quá 366 ngày là 400. Mỗi ngày có `items` (sự kiện) và `tasks` (task có hạn trong ngày, SRS T11, xem mục API Trang Hôm nay). |
 | `GET` | `/{id}` | 200, hoặc 404 |
 | `POST` | `/` | 201. Gửi `title`, `allDay`, `startDate`, `endDate` (**bao gồm**) và khi không cả ngày thì `startTime`, `endTime` (`HH:mm`); `description`, `location`, `projectId`, `taskId` tùy chọn. 400 nếu thời gian sai (kết thúc trước bắt đầu, cả ngày mà có giờ, có giờ mà thiếu giờ), Project hoặc task không tồn tại, hoặc Project khác Project của task |
 | `PUT` | `/{id}` | 200, thay toàn bộ; cùng luật như `POST`. Đổi giờ bắt đầu hoặc đổi giữa cả ngày và có giờ thì các nhắc `PENDING` dời cùng transaction: có giờ cả trước và sau thì dời đúng độ lệch, còn lại dời theo số ngày và giữ giờ (R12) |
@@ -293,6 +293,8 @@ Cần token. Luật ở mục **T1 đến T10** của `DocumentTestDatabase/SRS_
 | `GET` | `/api/today` | 200: `timezone`, `today`, `now` (theo múi giờ tài khoản); `events` (sự kiện hôm nay theo thứ tự agenda, mỗi mục có `item` như agenda, kèm `task` nếu task gắn với nó đang hiện, hoặc `linkedTaskTitle`, `linkedTaskStatus` nếu task gắn không hiện); `overdue`, `dueToday`, `inProgress` (danh sách task); `nextDays` (từ mai đến 7 ngày sau, gom theo ngày); `activeGoals` (Goal `ACTIVE` kèm tiến độ); `doneLast7Days` |
 
 Mỗi task trên trang có `task` (giống hệt task ở `GET /api/tasks`), hạn hiệu lực (`effectiveDueAt`, `effectiveDueDate`, `effectiveDueTime`; subtask không có hạn thì lấy hạn của task cha, `dueSource` là `OWN` hoặc `PARENT`), `parentTitle` nếu là subtask, và `overdue`. Mỗi task xuất hiện tối đa một lần. Chỉ có task lá đang mở, không nằm trong Project hay Goal đã đóng.
+
+Agenda `GET /api/events/agenda` dùng cùng luật: mỗi ngày có thêm `tasks` (SRS T11), mỗi phần tử có `task` cùng dạng trên và `eventId` khi task gắn một sự kiện cùng ngày hạn (giao diện hiện task trong dòng sự kiện đó). Task quá hạn chỉ ở ngày hạn gốc. `TodayService` và `AgendaTasks` đọc task qua chung `TaskSnapshotReader`.
 
 **Giao diện** (`frontend/src/features/today/`): trang **Hôm nay** là trang chủ `/` (cũng là nơi về sau khi đăng nhập và khi gõ đường dẫn lạ). Trang chỉ hiển thị dữ liệu của API trên, không tự phân loại; nhãn hạn ghép từ ngày giờ máy chủ trả về (`today-view.ts`, có test). Nút **Xong** và **Dời hạn** dùng lại thao tác task có sẵn; Dời hạn chỉ có ở mục Quá hạn và chỉ khi hạn là của chính task. Mục Quá hạn hiện 20 dòng đầu kèm "Hiện thêm N". Trang tự làm mới mỗi phút, khi quay lại tab, và sau mọi thao tác trên task hay sự kiện.
 

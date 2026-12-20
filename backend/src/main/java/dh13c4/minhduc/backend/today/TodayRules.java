@@ -14,11 +14,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Luat phan loai cua trang Hom nay (SRS T2 den T7), lop thuan: khong phu thuoc Spring hay DB. Day la NOI DUY NHAT
+ * Luat phan loai cua trang Hom nay (SRS T2 den T7) va han task tren Lich (T11), lop thuan: khong phu thuoc Spring hay DB. Day la NOI DUY NHAT
  * quyet dinh task nao hien o muc nao, de web, Telegram va tom tat dau ngay dung chung mot luat. Dinh nghia "la" lay
  * tu {@link ProgressCalculator}; ranh gioi ngay theo mui gio tai khoan qua {@link EventTimes}.
  */
@@ -77,6 +78,13 @@ public final class TodayRules {
         public List<Placement> in(Section section) {
             return placements.stream().filter(placement -> placement.section() == section).toList();
         }
+    }
+
+    /**
+     * Mot task tren mot ngay cua Lich (SRS T11). eventId co khi task gan mot su kien cung ngay: task hien trong dong su
+     * kien do (nhu T6), khong hien thanh dong han rieng.
+     */
+    public record DayDue(Long taskId, Instant effectiveDueAt, DueSource dueSource, boolean overdue, Long eventId) {
     }
 
     private record Due(Instant at, DueSource source) {
@@ -146,6 +154,53 @@ public final class TodayRules {
                         && !task.completedAt().isAfter(now))
                 .count();
         return new Result(List.copyOf(placements), done);
+    }
+
+    /**
+     * Han task tren Lich (SRS T11): task duoc xet nhu T3, nam o ngay cua han hieu luc (T4) neu ngay do trong khoang
+     * from..to. Task qua han chi o ngay han goc, khong lap lai vao hom nay. Task gan mot su kien cung ngay thi ghi
+     * eventId cua su kien dau tien gan no trong ngay do (thu tu agenda). Trong ngay: han, roi uu tien, roi id. Chi tra
+     * ve ngay co task.
+     *
+     * @param tasks moi task
+     * @param eventsByDay su kien tung ngay theo thu tu agenda
+     */
+    public static Map<LocalDate, List<DayDue>> dueByDay(
+            Collection<TaskRow> tasks,
+            Map<LocalDate, List<EventRow>> eventsByDay,
+            LocalDate from,
+            LocalDate to,
+            Instant now,
+            ZoneId zone) {
+        Map<Long, TaskRow> byId = tasks.stream().collect(Collectors.toMap(TaskRow::id, Function.identity()));
+        Set<Long> nonLeaves =
+                ProgressCalculator.parentsWithEligibleChildren(tasks, TaskRow::parentTaskId, TaskRow::status);
+        Map<LocalDate, List<DayDue>> result = new TreeMap<>();
+        for (TaskRow task : tasks) {
+            if (!shown(task, byId, nonLeaves)) {
+                continue;
+            }
+            Due due = effectiveDue(task, byId);
+            if (due.at() == null) {
+                continue;
+            }
+            LocalDate date = LocalDate.ofInstant(due.at(), zone);
+            if (date.isBefore(from) || date.isAfter(to)) {
+                continue;
+            }
+            Long eventId = eventsByDay.getOrDefault(date, List.of()).stream()
+                    .filter(event -> task.id().equals(event.taskId()))
+                    .map(EventRow::eventId)
+                    .findFirst()
+                    .orElse(null);
+            result.computeIfAbsent(date, day -> new ArrayList<>())
+                    .add(new DayDue(task.id(), due.at(), due.source(), due.at().isBefore(now), eventId));
+        }
+        result.values().forEach(day -> day.sort(Comparator
+                .comparing(DayDue::effectiveDueAt)
+                .thenComparing(dayDue -> byId.get(dayDue.taskId()).priority().code())
+                .thenComparing(DayDue::taskId)));
+        return result;
     }
 
     /**

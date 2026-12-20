@@ -118,7 +118,9 @@ public class EventService {
                                         item.endTime(),
                                         item.continuesFromPreviousDay(),
                                         item.continuesToNextDay()))
-                                .toList()))
+                                .toList(),
+                        // Han task (T11) do AgendaTasks dien o API agenda; trang Hom nay chi dung su kien.
+                        List.of()))
                 .toList();
         return new AgendaResponse(zone.getId(), today, from, to, days);
     }

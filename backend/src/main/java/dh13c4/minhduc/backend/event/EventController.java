@@ -1,5 +1,6 @@
 package dh13c4.minhduc.backend.event;
 
+import dh13c4.minhduc.backend.today.AgendaTasks;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.util.List;
@@ -21,9 +22,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class EventController {
 
     private final EventService eventService;
+    private final AgendaTasks agendaTasks;
 
-    public EventController(EventService eventService) {
+    public EventController(EventService eventService, AgendaTasks agendaTasks) {
         this.eventService = eventService;
+        this.agendaTasks = agendaTasks;
     }
 
     /** Loc tuy chon theo taskId hoac projectId; dung de dem su kien truoc khi xoa task, Project. */
@@ -33,12 +36,15 @@ public class EventController {
         return eventService.list(taskId, projectId);
     }
 
-    /** Agenda theo ngay; from, to (YYYY-MM-DD) bao gom, theo mui gio tai khoan; bo trong thi hom nay den 30 ngay sau. */
+    /**
+     * Agenda theo ngay; from, to (YYYY-MM-DD) bao gom, theo mui gio tai khoan; bo trong thi hom nay den 30 ngay sau.
+     * Moi ngay gom su kien (E6) va task co han trong ngay (T11).
+     */
     @GetMapping("/agenda")
     public AgendaResponse agenda(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return eventService.agenda(from, to);
+        return agendaTasks.withDueTasks(eventService.agenda(from, to));
     }
 
     @GetMapping("/{id}")
