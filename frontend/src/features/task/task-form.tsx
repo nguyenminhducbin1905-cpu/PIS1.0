@@ -5,6 +5,10 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
+import type { ReminderInput } from "@/features/reminder/reminder-api"
+import { ReminderDraftField } from "@/features/reminder/reminder-draft"
+import { useReminderDraft } from "@/features/reminder/reminder-hooks"
+import { taskPresets } from "@/features/reminder/reminder-presets"
 import { fromDateTimeLocalValue, toDateTimeLocalValue } from "@/lib/format"
 import { PRIORITIES, PRIORITY_LABELS, type Priority } from "./task-labels"
 
@@ -43,10 +47,13 @@ type TaskFormProps = {
   lockProject?: boolean
   /** Dang tao subtask cua mot cha co dinh, hoac task da co subtask nen khong thanh subtask duoc (R2). */
   lockParent?: boolean
+  /** Form tao co khoi Nhac viec: nhac duoc tao sau khi task luu xong (SRS R12). */
+  withReminders?: boolean
   submitLabel: string
   pending: boolean
   error: string | null
-  onSubmit: (values: TaskFormValues) => void
+  /** reminders: gio nhac chon trong form tao (rong khi sua hoac khong chon). */
+  onSubmit: (values: TaskFormValues, reminders: ReminderInput[]) => void
   onCancel?: () => void
 }
 
@@ -63,6 +70,7 @@ export function TaskForm({
   tags,
   lockProject,
   lockParent,
+  withReminders,
   submitLabel,
   pending,
   error,
@@ -97,6 +105,11 @@ export function TaskForm({
   const [dueAt, setDueAt] = useState(
     initial?.dueAt === undefined ? "" : toDateTimeLocalValue(initial.dueAt)
   )
+  // Nut chon nhanh theo NGAY cua o han (chuoi "YYYY-MM-DDTHH:mm" nguoi dung chon, khong qua Date).
+  const reminderPresets = taskPresets(
+    dueAt === "" ? undefined : dueAt.slice(0, 10)
+  )
+  const reminders = useReminderDraft(reminderPresets)
   // Co the co nhieu form tren cung mot trang (them, sua, subtask), nen id phai khac nhau.
   const formId = useId()
 
@@ -110,18 +123,21 @@ export function TaskForm({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    onSubmit({
-      title: title.trim(),
-      description: description.trim() || undefined,
-      priority,
-      projectId: projectId === "" ? undefined : Number(projectId),
-      parentTaskId: parentId === "" ? undefined : Number(parentId),
-      blockedByTaskId: blockerId === "" ? undefined : Number(blockerId),
-      estimatedMinutes: toMinutes(estimated),
-      actualMinutes: toMinutes(actual),
-      tagIds,
-      dueAt: mode === "create" ? fromDateTimeLocalValue(dueAt) : undefined,
-    })
+    onSubmit(
+      {
+        title: title.trim(),
+        description: description.trim() || undefined,
+        priority,
+        projectId: projectId === "" ? undefined : Number(projectId),
+        parentTaskId: parentId === "" ? undefined : Number(parentId),
+        blockedByTaskId: blockerId === "" ? undefined : Number(blockerId),
+        estimatedMinutes: toMinutes(estimated),
+        actualMinutes: toMinutes(actual),
+        tagIds,
+        dueAt: mode === "create" ? fromDateTimeLocalValue(dueAt) : undefined,
+      },
+      mode === "create" && withReminders ? reminders.inputs : []
+    )
   }
 
   return (
@@ -283,6 +299,16 @@ export function TaskForm({
           </div>
         )}
       </fieldset>
+
+      {mode === "create" && withReminders && (
+        <ReminderDraftField
+          presets={reminderPresets}
+          draft={reminders.draft}
+          now={reminders.now}
+          emptyHint="Chọn hạn để có nút nhắc nhanh, hoặc tự thêm giờ nhắc bên dưới."
+          onChange={reminders.setDraft}
+        />
+      )}
 
       {error && (
         <p role="alert" className="text-sm text-destructive">

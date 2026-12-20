@@ -127,8 +127,12 @@ Table reminder {
   event_id bigint
   remind_at timestamptz [not null]
   channel varchar(20) [not null, default: 'TELEGRAM']
-  status varchar(20) [not null, default: 'PENDING', note: 'CHECK IN (PENDING, SENT, FAILED)']
-  Note: 'CHECK: (task_id IS NOT NULL) <> (event_id IS NOT NULL) - đúng một trong hai'
+  status varchar(20) [not null, default: 'PENDING', note: 'CHECK IN (PENDING, SENT, FAILED, SKIPPED) (V6)']
+  attempts int [not null, default: 0, note: 'số lần đã thử gửi; CHECK >= 0 (V6)']
+  next_attempt_at timestamptz [note: 'lúc thử tiếp (thử lại hoặc Gửi lại); rỗng thì theo remind_at (V6)']
+  finished_at timestamptz [note: 'lúc rời PENDING; CHECK rỗng khi và chỉ khi PENDING (V6)']
+  skip_reason varchar(20) [note: 'CHECK IN (LATE, TARGET_CLOSED); có khi và chỉ khi SKIPPED (V6)']
+  Note: 'CHECK: (task_id IS NOT NULL) <> (event_id IS NOT NULL) - đúng một trong hai. remind_at là giờ nhắc gốc (SRS R12).'
   indexes {
     (status, remind_at) [name: 'idx_reminder_due']
     task_id [name: 'idx_reminder_task']
@@ -141,8 +145,8 @@ Table notification_log {
   reminder_id bigint
   channel varchar(20) [not null, default: 'TELEGRAM']
   message text [not null]
-  status varchar(20) [not null, note: 'CHECK IN (SENT, FAILED)']
-  sent_at timestamptz [not null, default: `now()`]
+  status varchar(20) [not null, note: 'CHECK IN (SENT, FAILED, SKIPPED) (V6)']
+  sent_at timestamptz [not null, default: `now()`, note: 'thời điểm ghi dòng nhật ký (cả dòng FAILED, SKIPPED)']
   indexes {
     reminder_id [name: 'idx_notification_reminder']
   }

@@ -39,7 +39,7 @@ Thay đổi so với bản A1-A6 cũ được đánh dấu **[Mới]**.
 * **[Mới] V2 (`task`):** `(status = 'DONE') = (completed_at IS NOT NULL)`; `(status = 'CANCELLED') = (cancelled_at IS NOT NULL)`; `progress < 100 OR status = 'DONE'` (kết hợp với CHECK cũ: `DONE` khi và chỉ khi `progress = 100`).
 * **[Mới] V3 (`goal`, `project`):** `COMPLETED` thì có `completed_at`; `ACTIVE` thì không có; `ARCHIVED` thì tùy (giữ `completed_at` nếu đã hoàn thành rồi cất).
 * **[Mới] V4 (`task_reschedule_history`):** `old_due_at IS DISTINCT FROM new_due_at` (không ghi dòng không đổi gì).
-* **[Mới 20/12/2026] V6 (`reminder`, `notification_log`, lát 5.1):** `status` của cả hai bảng thêm `SKIPPED`; `attempts >= 0`; `(status = 'PENDING') = (finished_at IS NULL)`; `skip_reason IN ('LATE', 'TARGET_CLOSED')`; `(status = 'SKIPPED') = (skip_reason IS NOT NULL)`. Dòng cũ không phải `PENDING` được điền `finished_at` trước khi thêm CHECK, để migration chạy được cả khi bảng đã có dữ liệu.
+* **[Mới 20/12/2026] V6 (`reminder`, `notification_log`, lát 5.1):** `status` của cả hai bảng thêm `SKIPPED`; `attempts >= 0`; `(status = 'PENDING') = (finished_at IS NULL)`; `skip_reason IN ('LATE', 'TARGET_CLOSED')`; `(status = 'SKIPPED') = (skip_reason IS NOT NULL)`. Như V2, migration **không điền tạm** `finished_at` cho dòng cũ (điền theo đoán là bịa ra dữ liệu hành vi): trước khi chạy, kiểm số nhắc khác `PENDING` bằng 0 (README, mục Áp dụng migration có CHECK mới).
 * `IN_PROGRESS` ở 0% **được phép** (không có CHECK cấm).
 
 ## A5. Quy ước nghiệp vụ

@@ -5,6 +5,13 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
+import type { ReminderInput } from "@/features/reminder/reminder-api"
+import { ReminderDraftField } from "@/features/reminder/reminder-draft"
+import { useReminderDraft } from "@/features/reminder/reminder-hooks"
+import {
+  defaultEventPresetKeys,
+  eventPresets,
+} from "@/features/reminder/reminder-presets"
 import type { EventInput } from "./event-api"
 import {
   toEventRequest,
@@ -30,7 +37,10 @@ type EventFormProps = {
   pending: boolean
   /** Loi tu may chu (da dich sang tieng Viet). */
   error: string | null
-  onSubmit: (input: EventInput) => void
+  /** Form tao co khoi Nhac viec: nhac duoc tao sau khi su kien luu xong (SRS R12). */
+  withReminders?: boolean
+  /** reminders: gio nhac chon trong form tao (rong khi sua hoac khong chon). */
+  onSubmit: (input: EventInput, reminders: ReminderInput[]) => void
   onCancel?: () => void
 }
 
@@ -45,10 +55,17 @@ export function EventForm({
   submitLabel,
   pending,
   error,
+  withReminders,
   onSubmit,
   onCancel,
 }: EventFormProps) {
   const [values, setValues] = useState<EventFormValues>(initial)
+  // Nut chon nhanh di theo ngay gio bat dau dang nhap; "truoc 15 phut" bat san khi tao su kien co gio (SRS R12).
+  const reminderPresets = eventPresets(values)
+  const reminders = useReminderDraft(
+    reminderPresets,
+    defaultEventPresetKeys(initial)
+  )
   const [localError, setLocalError] = useState<string | null>(null)
   // Co the co nhieu form tren cung mot trang (them va sua), nen id phai khac nhau.
   const formId = useId()
@@ -85,7 +102,7 @@ export function EventForm({
       setLocalError(problem)
       return
     }
-    onSubmit(toEventRequest(values))
+    onSubmit(toEventRequest(values), withReminders ? reminders.inputs : [])
   }
 
   const shownError = localError ?? error
@@ -234,6 +251,16 @@ export function EventForm({
           Project lấy theo task đã chọn. Sau khi lưu, sự kiện giữ Project này kể
           cả khi task đổi Project hoặc bị xóa.
         </p>
+      )}
+
+      {withReminders && (
+        <ReminderDraftField
+          presets={reminderPresets}
+          draft={reminders.draft}
+          now={reminders.now}
+          emptyHint="Nhập giờ bắt đầu để có nút nhắc nhanh, hoặc tự thêm giờ nhắc bên dưới."
+          onChange={reminders.setDraft}
+        />
       )}
 
       {shownError && (

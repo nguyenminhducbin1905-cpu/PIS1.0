@@ -38,6 +38,30 @@ export function addDays(date: string, days: number): string {
   return fromUtcMillis(toUtcMillis(date) + days * DAY_MS)
 }
 
+/**
+ * Cong (hoac tru, khi minutes am) so phut vao mot moc ngay gio dia phuong "YYYY-MM-DD" + "HH:mm" (hoac "HH:mm:ss").
+ * Tra ve ngay va gio "HH:mm" moi, qua nua dem thi sang ngay khac. Tinh tren Date.UTC nen khong phu thuoc mui gio
+ * trinh duyet (gio la gio cua tai khoan, Viet Nam khong co gio mua he).
+ */
+export function addMinutes(
+  date: string,
+  time: string,
+  minutes: number
+): { date: string; time: string } {
+  const match = /^(\d{2}):(\d{2})/.exec(time)
+  if (!match) {
+    throw new Error(`Giờ không hợp lệ: ${time}`)
+  }
+  const millis =
+    toUtcMillis(date) +
+    (Number(match[1]) * 60 + Number(match[2]) + minutes) * 60 * 1000
+  const moment = new Date(millis)
+  return {
+    date: fromUtcMillis(millis),
+    time: `${pad(moment.getUTCHours())}:${pad(moment.getUTCMinutes())}`,
+  }
+}
+
 /** So ngay tu from den to, ca hai dau bao gom (from = to la 1). */
 export function daysInclusive(from: string, to: string): number {
   return Math.round((toUtcMillis(to) - toUtcMillis(from)) / DAY_MS) + 1

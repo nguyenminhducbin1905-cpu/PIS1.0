@@ -2,6 +2,11 @@ import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { useProjects } from "@/features/project/project-api"
+import { countRemindersOf } from "@/features/reminder/reminder-api"
+import { useReminderRetry } from "@/features/reminder/reminder-hooks"
+import { ReminderManager } from "@/features/reminder/reminder-manager"
+import { eventPresets } from "@/features/reminder/reminder-presets"
+import { ReminderRetryNotice } from "@/features/reminder/reminder-retry-notice"
 import { useTasks } from "@/features/task/task-api"
 import { isOpenStatus } from "@/features/task/task-labels"
 import { describeApiError } from "@/lib/api/errors"
@@ -112,6 +117,7 @@ export function AgendaPage() {
   const createEvent = useCreateEvent()
   const updateEvent = useUpdateEvent()
   const deleteEvent = useDeleteEvent()
+  const reminderRetry = useReminderRetry()
 
   const projectOptions: EventProjectOption[] = (projects ?? []).map(
     (project) => ({
@@ -147,9 +153,20 @@ export function AgendaPage() {
     setPanel(next)
   }
 
-  function handleDelete(event: CalendarEvent) {
+  /** Cau ve nhac se xoa theo; doc so nhac truc tiep tu may chu, khong doc duoc thi noi chung. */
+  async function reminderSentence(event: CalendarEvent) {
+    try {
+      const count = await countRemindersOf({ kind: "event", id: event.id })
+      return count > 0 ? `${count} nhắc việc của sự kiện cũng bị xóa theo. ` : ""
+    } catch {
+      return "Nhắc việc gắn với sự kiện này (nếu có) cũng bị xóa theo. "
+    }
+  }
+
+  async function handleDelete(event: CalendarEvent) {
+    const reminders = await reminderSentence(event)
     const confirmed = window.confirm(
-      `Xóa sự kiện "${event.title}"? Nhắc việc gắn với sự kiện này (nếu có) cũng bị xóa theo. Việc này không hoàn tác được.`
+      `Xóa sự kiện "${event.title}"? ${reminders}Việc này không hoàn tác được.`
     )
     if (confirmed) {
       deleteEvent.mutate(event.id, {
@@ -183,7 +200,7 @@ export function AgendaPage() {
 
   function renderEditPanel(event: CalendarEvent) {
     return (
-      <div className="rounded-lg border p-3">
+      <div className="flex flex-col gap-3 rounded-lg border p-3">
         <EventForm
           initial={valuesFromEvent(event)}
           projects={projectOptions}
@@ -203,6 +220,14 @@ export function AgendaPage() {
           }
           onCancel={() => openPanel(null)}
         />
+        <ReminderManager
+          target={{ kind: "event", id: event.id }}
+          presets={eventPresets({
+            allDay: event.allDay,
+            startDate: event.startDate,
+            startTime: event.startTime,
+          })}
+        />
       </div>
     )
   }
@@ -217,6 +242,13 @@ export function AgendaPage() {
           </span>
         )}
       </div>
+
+      {reminderRetry.retry && (
+        <ReminderRetryNotice
+          retry={reminderRetry.retry}
+          onChange={reminderRetry.setRetry}
+        />
+      )}
 
       {data && panel?.kind !== "create" && (
         <Button
@@ -234,6 +266,7 @@ export function AgendaPage() {
             initial={emptyEventValues(data.today)}
             projects={projectOptions}
             tasks={taskOptionsFor()}
+            withReminders
             submitLabel="Thêm sự kiện"
             pending={createEvent.isPending}
             error={
@@ -241,8 +274,17 @@ export function AgendaPage() {
                 ? describeApiError(createEvent.error, EVENT_ERRORS)
                 : null
             }
-            onSubmit={(input) =>
-              createEvent.mutate(input, { onSuccess: () => setPanel(null) })
+            onSubmit={(input, reminders) =>
+              createEvent.mutate(input, {
+                onSuccess: (created) => {
+                  setPanel(null)
+                  void reminderRetry.addReminders(
+                    { kind: "event", id: created.id },
+                    created.title,
+                    reminders
+                  )
+                },
+              })
             }
             onCancel={() => openPanel(null)}
           />
@@ -357,7 +399,7 @@ export function AgendaPage() {
                               date: day.date,
                             })
                           }
-                          onDelete={() => handleDelete(item.event)}
+                          onDelete={() => void handleDelete(item.event)}
                         />
                         {panel?.kind === "edit" &&
                           panel.eventId === item.event.id &&

@@ -148,6 +148,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/{taskId}/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listForTask"];
+        put?: never;
+        post: operations["createForTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{id}/reopen": {
         parameters: {
             query?: never;
@@ -190,6 +206,54 @@ export interface paths {
         get: operations["list_1"];
         put?: never;
         post: operations["create_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reminders/{id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reminders/resend-recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resendRecent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reminders/delete-stale-failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["deleteStaleFailed"];
         delete?: never;
         options?: never;
         head?: never;
@@ -372,6 +436,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events/{eventId}/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listForEvent"];
+        put?: never;
+        post: operations["createForEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -404,6 +484,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reminders/attention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["attention"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/events/agenda": {
         parameters: {
             query?: never;
@@ -415,6 +511,38 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["now"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reminders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_5"];
         options?: never;
         head?: never;
         patch?: never;
@@ -466,6 +594,8 @@ export interface components {
             actualMinutes?: number;
             /** Format: date-time */
             dueAt?: string;
+            /** Format: date */
+            dueLocalDate?: string;
             /** Format: date-time */
             completedAt?: string;
             /** Format: date-time */
@@ -621,6 +751,40 @@ export interface components {
             dueAt?: string;
             tagIds?: number[];
         };
+        ReminderRequest: {
+            /** Format: date */
+            date: string;
+            /** Format: time-local */
+            time: string;
+        };
+        ReminderResponse: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            taskId?: number;
+            /** Format: int64 */
+            eventId?: number;
+            /** Format: date */
+            date: string;
+            /** Format: time-local */
+            time: string;
+            /** Format: date-time */
+            remindAt: string;
+            /** @enum {string} */
+            status: "PENDING" | "SENT" | "FAILED" | "SKIPPED";
+            /** Format: int32 */
+            attempts: number;
+            /** Format: date-time */
+            nextAttemptAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            /** @enum {string} */
+            skipReason?: "LATE" | "TARGET_CLOSED";
+        };
+        ReminderBulkResponse: {
+            /** Format: int32 */
+            count: number;
+        };
         LoginRequest: {
             username?: string;
             password?: string;
@@ -642,6 +806,16 @@ export interface components {
             source: "USER" | "AI";
             /** Format: date-time */
             createdAt: string;
+        };
+        ReminderAttentionItem: {
+            reminder: components["schemas"]["ReminderResponse"];
+            targetTitle: string;
+            lastMessage?: string;
+            resendableInBulk: boolean;
+        };
+        ReminderAttentionResponse: {
+            failed: components["schemas"]["ReminderAttentionItem"][];
+            skippedLate: components["schemas"]["ReminderAttentionItem"][];
         };
         AgendaDayResponse: {
             /** Format: date */
@@ -666,6 +840,13 @@ export interface components {
             /** Format: date */
             to: string;
             days: components["schemas"]["AgendaDayResponse"][];
+        };
+        AccountClockResponse: {
+            timezone: string;
+            /** Format: date */
+            today: string;
+            /** Format: time-local */
+            now: string;
         };
     };
     responses: never;
@@ -1143,6 +1324,56 @@ export interface operations {
             };
         };
     };
+    listForTask: {
+        parameters: {
+            query?: {
+                includeSubtasks?: boolean;
+            };
+            header?: never;
+            path: {
+                taskId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReminderResponse"][];
+                };
+            };
+        };
+    };
+    createForTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReminderResponse"];
+                };
+            };
+        };
+    };
     reopen: {
         parameters: {
             query?: never;
@@ -1227,6 +1458,68 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TagResponse"];
+                };
+            };
+        };
+    };
+    resend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReminderResponse"];
+                };
+            };
+        };
+    };
+    resendRecent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReminderBulkResponse"];
+                };
+            };
+        };
+    };
+    deleteStaleFailed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReminderBulkResponse"];
                 };
             };
         };
@@ -1544,6 +1837,54 @@ export interface operations {
             };
         };
     };
+    listForEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReminderResponse"][];
+                };
+            };
+        };
+    };
+    createForEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReminderResponse"];
+                };
+            };
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -1590,6 +1931,26 @@ export interface operations {
             };
         };
     };
+    attention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReminderAttentionResponse"];
+                };
+            };
+        };
+    };
     agenda: {
         parameters: {
             query?: {
@@ -1610,6 +1971,46 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["AgendaResponse"];
                 };
+            };
+        };
+    };
+    now: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AccountClockResponse"];
+                };
+            };
+        };
+    };
+    delete_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

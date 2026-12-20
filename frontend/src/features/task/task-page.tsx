@@ -8,8 +8,14 @@ import {
   keptEventsSentence,
 } from "@/features/event/event-links"
 import { useProjects } from "@/features/project/project-api"
+import { countRemindersOf } from "@/features/reminder/reminder-api"
+import { useReminderRetry } from "@/features/reminder/reminder-hooks"
+import { ReminderManager } from "@/features/reminder/reminder-manager"
+import { taskPresets } from "@/features/reminder/reminder-presets"
+import { ReminderRetryNotice } from "@/features/reminder/reminder-retry-notice"
 import { useTags } from "@/features/tag/tag-api"
 import { describeApiError } from "@/lib/api/errors"
+import type { ReminderInput } from "@/features/reminder/reminder-api"
 import { ReschedulePanel } from "./reschedule-panel"
 import {
   useCreateTask,
@@ -103,6 +109,7 @@ export function TaskPage() {
   const updateTask = useUpdateTask()
   const deleteTask = useDeleteTask()
   const command = useTaskCommand()
+  const reminderRetry = useReminderRetry()
 
   const busy = command.isPending || deleteTask.isPending
 
@@ -208,11 +215,33 @@ export function TaskPage() {
     command.mutate({ type: "cancel", id: task.id })
   }
 
-  function handleDelete(task: Task) {
+  /** Tao nhac da chon trong form tao cho task vua luu; loi thi hien thong bao Thu lai o dau trang. */
+  function addReminders(task: Task, reminders: ReminderInput[]) {
+    void reminderRetry.addReminders(
+      { kind: "task", id: task.id },
+      task.title,
+      reminders
+    )
+  }
+
+  /** So nhac se xoa theo (ca cua subtask); doc truc tiep tu may chu, null khi khong doc duoc. */
+  async function reminderSentence(task: Task, subtasks: number) {
+    try {
+      const count = await countRemindersOf({ kind: "task", id: task.id })
+      return count > 0
+        ? `Cũng xóa ${count} nhắc việc${subtasks > 0 ? " (gồm cả của subtask)" : ""}, liên kết Tag và lịch sử dời hạn của task. `
+        : "Cũng xóa liên kết Tag và lịch sử dời hạn của task. "
+    } catch {
+      return "Cũng xóa nhắc việc, liên kết Tag và lịch sử dời hạn của task. "
+    }
+  }
+
+  async function handleDelete(task: Task) {
     const subtasks = childrenOf.get(task.id)?.length ?? 0
     const waiting = (allTasks ?? []).filter(
       (other) => other.blockedByTaskId === task.id
     ).length
+    const reminders = await reminderSentence(task, subtasks)
     const confirmed = window.confirm(
       `Xóa vĩnh viễn "${task.title}"? ` +
         (subtasks > 0 ? `Sẽ xóa luôn ${subtasks} subtask. ` : "") +
@@ -222,7 +251,8 @@ export function TaskPage() {
         keptEventsSentence(
           countEventsLinkedToTask(events ?? [], allTasks ?? [], task.id)
         ) +
-        "Cũng xóa nhắc việc, liên kết Tag và lịch sử dời hạn của task. Nếu chỉ bỏ dở việc, hãy dùng Hủy việc."
+        reminders +
+        "Nếu chỉ bỏ dở việc, hãy dùng Hủy việc."
     )
     if (confirmed) {
       deleteTask.mutate(task.id)
@@ -287,6 +317,10 @@ export function TaskPage() {
             }
             onCancel={closePanel}
           />
+          <ReminderManager
+            target={{ kind: "task", id: task.id }}
+            presets={taskPresets(task.dueLocalDate)}
+          />
         </div>
       )
     }
@@ -330,6 +364,7 @@ export function TaskPage() {
           tags={tagOptions}
           lockProject
           lockParent
+          withReminders
           submitLabel="Thêm subtask"
           pending={createTask.isPending}
           error={
@@ -337,10 +372,15 @@ export function TaskPage() {
               ? describeApiError(createTask.error, FORM_ERRORS, CONFLICT_MESSAGES)
               : null
           }
-          onSubmit={(values) =>
+          onSubmit={(values, reminders) =>
             createTask.mutate(
               { ...values, parentTaskId: task.id },
-              { onSuccess: closePanel }
+              {
+                onSuccess: (created) => {
+                  closePanel()
+                  addReminders(created, reminders)
+                },
+              }
             )
           }
           onCancel={closePanel}
@@ -380,7 +420,7 @@ export function TaskPage() {
         onEdit={() => openPanel("edit", task.id)}
         onReschedule={() => openPanel("reschedule", task.id)}
         onAddSubtask={() => openPanel("subtask", task.id)}
-        onDelete={() => handleDelete(task)}
+        onDelete={() => void handleDelete(task)}
       >
         {renderPanel(task, subtasks.length)}
         {subtasks.length > 0 && (
@@ -397,6 +437,13 @@ export function TaskPage() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-lg font-medium">Task</h1>
+
+      {reminderRetry.retry && (
+        <ReminderRetryNotice
+          retry={reminderRetry.retry}
+          onChange={reminderRetry.setRetry}
+        />
+      )}
 
       <details
         key={`${createFormKey}-${scopeValue}`}
@@ -415,6 +462,7 @@ export function TaskPage() {
             parents={parentOptionsFor()}
             blockers={blockerOptionsFor()}
             tags={tagOptions}
+            withReminders
             submitLabel="Thêm task"
             pending={createTask.isPending}
             error={
@@ -422,9 +470,12 @@ export function TaskPage() {
                 ? describeApiError(createTask.error, FORM_ERRORS, CONFLICT_MESSAGES)
                 : null
             }
-            onSubmit={(values) =>
+            onSubmit={(values, reminders) =>
               createTask.mutate(values, {
-                onSuccess: () => setCreateFormKey((key) => key + 1),
+                onSuccess: (created) => {
+                  setCreateFormKey((key) => key + 1)
+                  addReminders(created, reminders)
+                },
               })
             }
           />

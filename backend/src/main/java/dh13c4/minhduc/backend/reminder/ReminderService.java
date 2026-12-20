@@ -80,12 +80,12 @@ public class ReminderService {
     public ReminderAttentionResponse attention() {
         ZoneId zone = accountTimeZone.current();
         Instant now = clock.instant();
-        List<ReminderAttentionResponse.Item> failed = reminders
+        List<ReminderAttentionItem> failed = reminders
                 .findByStatusOrderByRemindAtDescIdDesc(ReminderStatus.FAILED).stream()
                 .map(reminder -> attentionItem(
                         reminder, zone, ReminderRules.inBulkResendWindow(reminder.getRemindAt(), now, catchUpWindow)))
                 .toList();
-        List<ReminderAttentionResponse.Item> skippedLate = reminders
+        List<ReminderAttentionItem> skippedLate = reminders
                 .findByStatusAndSkipReasonAndFinishedAtAfterOrderByFinishedAtDescIdDesc(
                         ReminderStatus.SKIPPED, SkipReason.LATE, now.minus(LATE_BANNER_WINDOW))
                 .stream()
@@ -192,11 +192,11 @@ public class ReminderService {
         return reminder;
     }
 
-    private ReminderAttentionResponse.Item attentionItem(Reminder reminder, ZoneId zone, boolean resendableInBulk) {
+    private ReminderAttentionItem attentionItem(Reminder reminder, ZoneId zone, boolean resendableInBulk) {
         String lastMessage = logs.findFirstByReminderIdOrderBySentAtDescIdDesc(reminder.getId())
                 .map(NotificationLog::getMessage)
                 .orElse(null);
-        return new ReminderAttentionResponse.Item(
+        return new ReminderAttentionItem(
                 ReminderResponse.from(reminder, zone), targetTitle(reminder), lastMessage, resendableInBulk);
     }
 

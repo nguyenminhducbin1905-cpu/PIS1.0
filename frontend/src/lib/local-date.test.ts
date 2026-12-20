@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   addDays,
+  addMinutes,
   dayHeading,
   daysInclusive,
   hhmm,
@@ -118,5 +119,35 @@ describe("timeRangeLabel", () => {
   it("hhmm bo phan giay", () => {
     expect(hhmm("07:05:00")).toBe("07:05")
     expect(hhmm("07:05")).toBe("07:05")
+  })
+})
+
+describe("addMinutes", () => {
+  it("tru 15 phut trong ngay", () => {
+    expect(addMinutes("2026-12-21", "05:00", -15)).toEqual({
+      date: "2026-12-21",
+      time: "04:45",
+    })
+  })
+
+  it("lui qua nua dem sang hom truoc", () => {
+    expect(addMinutes("2026-12-21", "00:10", -15)).toEqual({
+      date: "2026-12-20",
+      time: "23:55",
+    })
+  })
+
+  it("tien qua nua dem va qua dau nam", () => {
+    expect(addMinutes("2026-12-31", "23:30", 60)).toEqual({
+      date: "2027-01-01",
+      time: "00:30",
+    })
+  })
+
+  it("nhan gio co giay", () => {
+    expect(addMinutes("2026-12-21", "07:00:00", -60)).toEqual({
+      date: "2026-12-21",
+      time: "06:00",
+    })
   })
 })

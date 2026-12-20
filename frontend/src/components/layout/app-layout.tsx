@@ -2,6 +2,7 @@ import { NavLink, Outlet } from "react-router"
 import { useQueryClient } from "@tanstack/react-query"
 
 import { Button } from "@/components/ui/button"
+import { ReminderBanner } from "@/features/reminder/reminder-banner"
 import { clearToken } from "@/lib/auth/token-store"
 import { cn } from "@/lib/utils"
 
@@ -13,7 +14,7 @@ const NAV_LINKS = [
   { to: "/tags", label: "Tag" },
 ]
 
-/** Khung chung cho cac trang can dang nhap: dieu huong va nut Dang xuat. */
+/** Khung chung cho cac trang can dang nhap: dieu huong, nut Dang xuat va banner nhac viec (SRS R12). */
 export function AppLayout() {
   const queryClient = useQueryClient()
 
@@ -53,6 +54,7 @@ export function AppLayout() {
         </div>
       </header>
       <main className="mx-auto max-w-3xl p-4">
+        <ReminderBanner />
         <Outlet />
       </main>
     </div>
