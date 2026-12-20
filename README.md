@@ -304,6 +304,8 @@ Trang **Lịch** hiện hạn task theo SRS T11: task gắn sự kiện cùng ng
 
 Nút **Danh sách / Tháng** đổi sang **lịch tháng lớn** (`month-view.tsx`, bước 6b.3): lưới 7 cột, mỗi ô một ngày, tối đa 3 dòng (sự kiện màu xanh theo thứ tự agenda, rồi hạn task màu cam có dấu ◦, task gắn sự kiện cùng ngày không có dòng riêng) rồi "+N"; màn hình hẹp chỉ hiện chấm. Bấm một ô thì về Danh sách từ ngày đó. Dòng của ô tính bằng hàm thuần `month-cells.ts` (có test); dữ liệu là cùng API agenda của lưới tháng với lịch nhỏ.
 
+**Giao diện mới của lịch tháng lớn** (21/12/2026, kiểu tối giản, mềm): chữ tiếng Anh và giờ AM/PM theo yêu cầu (chỉ riêng lịch tháng lớn, nhãn ở `month-labels.ts`, có test; các trang khác vẫn tiếng Việt, 24h), tuần bắt đầu **Chủ nhật** (lịch nhỏ vẫn thứ Hai: `monthGrid(date, weekStartsOn)`). Sự kiện có giờ và hạn task là vạch màu bên trái (xanh, cam) kèm giờ và tên; sự kiện cả ngày là viên màu; cột cuối tuần nền nhạt; hôm nay khoanh tròn, thứ của hôm nay in đậm; ngày 1 ghi tên tháng. Trên màn hình rộng lịch tràn ra tối đa `6xl` để ô đủ chỗ. Trang Lịch tải dữ liệu theo đúng lưới đang hiện (Chủ nhật cho lịch lớn, thứ Hai cho lịch nhỏ) nên ô nào cũng có dữ liệu. Bấm ô, "+N more", chấm trên điện thoại giữ như cũ.
+
 ### API Thống kê (bước 8, đang làm)
 Cần token. Luật ở mục **S1 đến S11** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`; mọi phép tính nằm ở `dashboard/DashboardRules.java` (lớp thuần, test `DashboardRulesTest`). Không có migration. Kế hoạch: 8.1 backend (**xong**), 8.2 trang **Thống kê** (**xong**), 8.3 phát hành.
 

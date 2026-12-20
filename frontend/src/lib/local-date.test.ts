@@ -5,6 +5,7 @@ import {
   addMinutes,
   addMonths,
   monthGrid,
+  dayOfWeek,
   monthLabel,
   monthStart,
   dayHeading,
@@ -180,5 +181,17 @@ describe("thang", () => {
     const february = monthGrid("2026-02-10")
     expect(february[0][0]).toBe("2026-01-26")
     expect(february[february.length - 1][6]).toBe("2026-03-01")
+  })
+
+  it("luoi thang bat dau Chu nhat cho lich thang lon", () => {
+    // 01/08/2026 la thu Bay, 31/08/2026 la thu Hai.
+    const august = monthGrid("2026-08-10", 0)
+    expect(august).toHaveLength(6)
+    expect(august[0][0]).toBe("2026-07-26")
+    expect(august[0][6]).toBe("2026-08-01")
+    expect(august[5][6]).toBe("2026-09-05")
+    expect(dayOfWeek("2026-08-02")).toBe(0)
+    // Thang bat dau dung Chu nhat thi khong them ngay truoc.
+    expect(monthGrid("2026-02-10", 0)[0][0]).toBe("2026-02-01")
   })
 })

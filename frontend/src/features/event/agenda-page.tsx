@@ -125,7 +125,8 @@ export function AgendaPage() {
   // Thang cua lich nho (6b.2): null = theo ngay dau cua danh sach; bam mui ten thang thi giu thang da chon.
   const [pickedMonth, setPickedMonth] = useState<string | null>(null)
   const month = pickedMonth ?? (data ? monthStart(data.from) : null)
-  const monthWeeks = month ? monthGrid(month) : null
+  // Lich thang lon tuan bat dau Chu nhat, lich nho thu Hai: tai du lieu theo dung luoi dang hien de o nao cung co du lieu.
+  const monthWeeks = month ? monthGrid(month, view === "month" ? 0 : 1) : null
   const { data: monthAgenda } = useAgenda(
     monthWeeks
       ? { from: monthWeeks[0][0], to: monthWeeks[monthWeeks.length - 1][6] }
@@ -363,6 +364,7 @@ export function AgendaPage() {
       {view === "month" && data && month && (
         <MonthView
           month={month}
+          weeks={monthWeeks ?? []}
           today={data.today}
           days={monthAgenda?.days ?? []}
           onPick={(date) => {

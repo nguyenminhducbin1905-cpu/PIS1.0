@@ -88,16 +88,19 @@ export function monthLabel(date: string): string {
 }
 
 /**
- * Luoi lich thang, tuan bat dau thu Hai (cach dung o Viet Nam): moi phan tu la mot tuan 7 ngay "YYYY-MM-DD", tu thu
- * Hai cua tuan chua ngay 1 den Chu nhat cua tuan chua ngay cuoi thang. Gom ca ngay cua thang truoc, thang sau.
+ * Luoi lich thang: moi phan tu la mot tuan 7 ngay "YYYY-MM-DD", tu dau tuan chua ngay 1 den cuoi tuan chua ngay cuoi
+ * thang, gom ca ngay cua thang truoc, thang sau. Mac dinh tuan bat dau thu Hai (cach dung o Viet Nam, lich nho);
+ * weekStartsOn = 0 la Chu nhat (lich thang lon).
  */
-export function monthGrid(date: string): string[][] {
+export function monthGrid(date: string, weekStartsOn: 0 | 1 = 1): string[][] {
   const first = monthStart(date)
   const last = addDays(addMonths(first, 1), -1)
-  const mondayOffset = (new Date(toUtcMillis(first)).getUTCDay() + 6) % 7
-  const sundayOffset = 6 - ((new Date(toUtcMillis(last)).getUTCDay() + 6) % 7)
-  const start = addDays(first, -mondayOffset)
-  const total = daysInclusive(start, addDays(last, sundayOffset))
+  const startOffset =
+    (new Date(toUtcMillis(first)).getUTCDay() - weekStartsOn + 7) % 7
+  const endOffset =
+    6 - ((new Date(toUtcMillis(last)).getUTCDay() - weekStartsOn + 7) % 7)
+  const start = addDays(first, -startOffset)
+  const total = daysInclusive(start, addDays(last, endOffset))
   const weeks: string[][] = []
   for (let index = 0; index < total; index += 7) {
     weeks.push(
@@ -105,6 +108,11 @@ export function monthGrid(date: string): string[][] {
     )
   }
   return weeks
+}
+
+/** Thu trong tuan cua mot ngay lich: 0 = Chu nhat ... 6 = thu Bay. */
+export function dayOfWeek(date: string): number {
+  return new Date(toUtcMillis(date)).getUTCDay()
 }
 
 /** Ten thu trong tuan cua mot ngay lich, vi du "Thứ Tư". */

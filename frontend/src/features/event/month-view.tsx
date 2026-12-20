@@ -1,18 +1,57 @@
 import { Button } from "@/components/ui/button"
-import { monthGrid, monthLabel } from "@/lib/local-date"
 import { cn } from "@/lib/utils"
 import type { AgendaDay } from "./event-api"
-import { cellEntries, cellRows } from "./month-cells"
+import { cellEntries, cellRows, type CellEntry } from "./month-cells"
+import {
+  isWeekend,
+  monthName,
+  monthTitle,
+  to12Hour,
+  weekdayShort,
+} from "./month-labels"
 
-const WEEKDAY_HEADERS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
+/** Mot dong trong o ngay: ca ngay la vien mau day; co gio (su kien, han task) la vach mau ben trai + gio + ten. */
+function CellChip({ row }: { row: CellEntry }) {
+  const title = `${row.continuesFromPreviousDay ? "→ " : ""}${row.title}`
+  if (row.kind === "event" && (row.allDay || row.time === undefined)) {
+    return (
+      <span
+        title={row.title}
+        className="truncate rounded-md bg-sky-100 px-1.5 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-500/20 dark:text-sky-200"
+      >
+        {title}
+      </span>
+    )
+  }
+  return (
+    <span
+      title={row.title}
+      className="flex min-w-0 items-center gap-1.5 text-xs"
+    >
+      <span
+        className={cn(
+          "h-3.5 w-[3px] shrink-0 rounded-full",
+          row.kind === "event" ? "bg-sky-400" : "bg-amber-400"
+        )}
+      />
+      {row.time && (
+        <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+          {to12Hour(row.time)}
+        </span>
+      )}
+      <span className="truncate font-medium text-foreground/75">{title}</span>
+    </span>
+  )
+}
 
 /**
- * Lich thang lon cua trang Lich (buoc 6b.3): luoi 7 cot, tuan bat dau thu Hai, moi o la mot ngay voi su kien (xanh)
- * va han task (cam), toi da 3 dong roi "+N". Man hinh hep chi hien cham. Bam mot o thi xem danh sach tu ngay do. Du
- * lieu la agenda cua cac ngay trong luoi (cung API voi danh sach), ngay theo mui gio tai khoan do may chu tra ve.
+ * Lich thang lon cua trang Lich (buoc 6b.3, giao dien moi 21/12/2026: toi gian, mem, chu tieng Anh, gio AM/PM, tuan bat
+ * dau Chu nhat). Su kien mau xanh, han task mau cam, toi da 3 dong roi "+N"; man hinh hep chi hien cham. Bam mot o thi
+ * xem danh sach tu ngay do. Luoi (weeks) do trang Lich tinh va dung luon de tai du lieu, nen o nao cung co du lieu.
  */
 export function MonthView({
   month,
+  weeks,
   today,
   days,
   onPick,
@@ -21,6 +60,8 @@ export function MonthView({
 }: {
   /** Mot ngay bat ky trong thang can ve. */
   month: string
+  /** Luoi thang (monthGrid voi tuan bat dau Chu nhat). */
+  weeks: string[][]
   today: string
   /** Agenda cua cac ngay trong luoi; ngay chua tai thi o trong. */
   days: AgendaDay[]
@@ -28,114 +69,144 @@ export function MonthView({
   onMonth: (delta: -1 | 1) => void
   onToday: () => void
 }) {
-  const weeks = monthGrid(month)
   const currentMonth = month.slice(0, 7)
   const byDate = new Map(days.map((day) => [day.date, day]))
+  const todayInGrid = weeks.some((week) => week.includes(today))
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <Button
-          size="sm"
-          variant="outline"
-          aria-label="Tháng trước"
-          onClick={() => onMonth(-1)}
-        >
-          ‹
-        </Button>
-        <Button size="sm" variant="outline" onClick={onToday}>
-          Hôm nay
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          aria-label="Tháng sau"
-          onClick={() => onMonth(1)}
-        >
-          ›
-        </Button>
-        <span className="text-sm font-medium">{monthLabel(month)}</span>
+    // Tren man hinh rong, lich tran ra ngoai cot noi dung 3xl cua trang (toi da 6xl) de o ngay du cho; dien thoai giu nguyen.
+    <div className="flex flex-col gap-3 sm:relative sm:left-1/2 sm:w-[min(calc(100vw-2rem),72rem)] sm:-translate-x-1/2">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-2xl font-semibold tracking-tight">
+          {monthTitle(month)}
+        </h2>
+        <div className="flex items-center gap-1">
+          <Button
+            size="sm"
+            variant="ghost"
+            className="rounded-full"
+            aria-label="Previous month"
+            onClick={() => onMonth(-1)}
+          >
+            ‹
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="rounded-full"
+            onClick={onToday}
+          >
+            Today
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="rounded-full"
+            aria-label="Next month"
+            onClick={() => onMonth(1)}
+          >
+            ›
+          </Button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-7 border-t border-l text-xs">
-        {WEEKDAY_HEADERS.map((label) => (
-          <span
-            key={label}
-            className="border-r border-b py-1 text-center font-medium text-muted-foreground"
-          >
-            {label}
-          </span>
-        ))}
-        {weeks.flat().map((date) => {
-          const day = byDate.get(date)
-          const entries = day ? cellEntries(day) : []
-          const rows = day ? cellRows(day) : { shown: [], hidden: 0 }
-          const inMonth = date.startsWith(currentMonth)
-          const isToday = date === today
-          const hasEvents = entries.some((row) => row.kind === "event")
-          const hasTasks = entries.some((row) => row.kind === "task")
-          return (
-            <button
-              key={date}
-              type="button"
-              onClick={() => onPick(date)}
-              aria-label={`Xem từ ngày ${date}`}
-              className={cn(
-                "flex min-h-14 min-w-0 flex-col gap-0.5 border-r border-b p-1 text-left hover:bg-muted/60 sm:min-h-24",
-                !inMonth && "bg-muted/30 text-muted-foreground"
-              )}
-            >
+      <div className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm">
+        <div className="grid grid-cols-7">
+          {(weeks[0] ?? []).map((date) => {
+            const isTodayColumn =
+              todayInGrid && weekdayShort(date) === weekdayShort(today)
+            return (
               <span
+                key={date}
                 className={cn(
-                  "self-start rounded-full px-1.5 tabular-nums",
-                  isToday && "bg-primary font-semibold text-primary-foreground"
+                  "py-2 text-center text-xs text-muted-foreground",
+                  isWeekend(date) && "bg-muted/30",
+                  isTodayColumn && "font-semibold text-foreground"
                 )}
               >
-                {Number(date.slice(8))}
+                {weekdayShort(date)}
               </span>
-              <span className="flex gap-0.5 sm:hidden">
-                {hasEvents && (
-                  <span className="size-1.5 rounded-full bg-sky-500" />
+            )
+          })}
+        </div>
+        <div className="grid grid-cols-7">
+          {weeks.flat().map((date) => {
+            const day = byDate.get(date)
+            const entries = day ? cellEntries(day) : []
+            const rows = day ? cellRows(day) : { shown: [], hidden: 0 }
+            const inMonth = date.startsWith(currentMonth)
+            const isToday = date === today
+            const isFirst = date.endsWith("-01")
+            const hasEvents = entries.some((row) => row.kind === "event")
+            const hasTasks = entries.some((row) => row.kind === "task")
+            return (
+              <button
+                key={date}
+                type="button"
+                onClick={() => onPick(date)}
+                aria-label={`Open the list from ${date}`}
+                className={cn(
+                  "flex min-h-16 min-w-0 flex-col gap-1 border-t border-l border-border/50 p-1.5 text-left transition-colors hover:bg-muted/50 sm:min-h-28 [&:nth-child(7n+1)]:border-l-0",
+                  isWeekend(date) && "bg-muted/30"
                 )}
-                {hasTasks && (
-                  <span className="size-1.5 rounded-full bg-amber-500" />
-                )}
-              </span>
-              <span className="hidden min-w-0 flex-col gap-0.5 sm:flex">
-                {rows.shown.map((row) => (
+              >
+                <span
+                  className={cn(
+                    "self-end text-sm tabular-nums",
+                    !inMonth && "text-muted-foreground/50"
+                  )}
+                >
+                  {isFirst && !isToday && (
+                    <span className="mr-1 hidden font-medium sm:inline">
+                      {monthName(date)}
+                    </span>
+                  )}
                   <span
-                    key={row.key}
-                    title={row.title}
                     className={cn(
-                      "truncate rounded px-1",
-                      row.kind === "event" &&
-                        (row.allDay
-                          ? "bg-sky-500/15 text-sky-800 dark:text-sky-300"
-                          : "text-sky-800 dark:text-sky-300"),
-                      row.kind === "task" &&
-                        "text-amber-800 dark:text-amber-300"
+                      isToday &&
+                        "inline-flex size-6 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground"
                     )}
                   >
-                    {row.kind === "task" ? "◦ " : ""}
-                    {row.continuesFromPreviousDay ? "→ " : ""}
-                    {row.time ? `${row.time} ` : ""}
-                    {row.title}
+                    {Number(date.slice(8))}
                   </span>
-                ))}
-                {rows.hidden > 0 && (
-                  <span className="px-1 text-muted-foreground">
-                    +{rows.hidden}
-                  </span>
-                )}
-              </span>
-            </button>
-          )
-        })}
+                </span>
+                <span className="flex gap-1 self-end sm:hidden">
+                  {hasEvents && (
+                    <span className="size-1.5 rounded-full bg-sky-500" />
+                  )}
+                  {hasTasks && (
+                    <span className="size-1.5 rounded-full bg-amber-500" />
+                  )}
+                </span>
+                <span
+                  className={cn(
+                    "hidden min-w-0 flex-col gap-1 sm:flex",
+                    !inMonth && "opacity-60"
+                  )}
+                >
+                  {rows.shown.map((row) => (
+                    <CellChip key={row.key} row={row} />
+                  ))}
+                  {rows.hidden > 0 && (
+                    <span className="px-1 text-[11px] text-muted-foreground">
+                      +{rows.hidden} more
+                    </span>
+                  )}
+                </span>
+              </button>
+            )
+          })}
+        </div>
       </div>
-      <p className="text-xs text-muted-foreground">
-        <span className="text-sky-700 dark:text-sky-300">Xanh</span>: sự kiện;{" "}
-        <span className="text-amber-700 dark:text-amber-300">◦ cam</span>: hạn
-        task. Bấm một ngày để xem danh sách từ ngày đó.
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1.5">
+          <span className="h-3 w-[3px] rounded-full bg-sky-400" /> Events
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-3 w-[3px] rounded-full bg-amber-400" /> Task
+          deadlines
+        </span>
+        <span>Click a day to open its list.</span>
       </p>
     </div>
   )
