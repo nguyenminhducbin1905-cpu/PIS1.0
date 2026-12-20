@@ -570,6 +570,7 @@ Script hỏi keyID và applicationKey của `pis-restore`, rồi dòng `AGE-SECR
 | Ngày | Bản backup | Số dòng khôi phục | Kết quả | Ghi chú |
 |---|---|---|---|---|
 | 2026-12-19 | `pis-20261219-192945.dump.age` | 0 goal, 0 project, 0 task, 0 tag, 0 sự kiện | đạt | Chưa có dữ liệu thật: mới chứng minh cấu trúc (bảng, Flyway V5, tài khoản chủ). Lần sau (hạn 2027-03-19) đối chiếu số dòng với app |
+| 2026-12-21 | cổng D13 (dev): `pg_dump` của `pis_db` | 2 goal, 3 project, 5 task, 3 tag, 1 sự kiện (17 dòng dữ liệu, 10 bảng) | đạt | Xóa toàn bộ (gọi API, cùng đường với nút trên trang Dữ liệu) rồi khôi phục vào **đúng** `pis_db` đang dùng bằng các lệnh của mục Quay lui, sau khi dừng backend; `pg_restore --clean --if-exists` thoát 0; hai file xuất trước và sau giống hệt (schema 6). Lần hai xóa bằng giao diện: "Đã xóa 17 dòng", tự kiểm lại sau 20 giây báo không còn dòng nào, trang Hôm nay và Task trống ngay; khôi phục lại thoát 0, đủ số dòng. Máy chủ dùng cùng lệnh nhưng chưa chạy trên máy chủ |
 
 **Khôi phục thật lên máy chủ:**
 * **Máy ảo còn chạy:** dùng bản tại chỗ, không cần B2. Làm như phần Quay lui ở mục [Phát hành lên máy chủ](#phát-hành-lên-máy-chủ), nhưng chép từ `/var/backups/pis/`: `sudo docker compose cp /var/backups/pis/<file>.dump db:/tmp/pis-restore.dump`, và giữ nguyên `PIS_VERSION` nếu không đổi bản.
@@ -589,6 +590,23 @@ scp $env:TEMP\restore.dump pis:pis/backups/
 Remove-Item "$env:TEMP\restore.dump", "$env:TEMP\$f"; Remove-Item Env:RCLONE_B2_ACCOUNT, Env:RCLONE_B2_KEY
 ```
 rồi làm như phần Quay lui với `backups/restore.dump`. Đường này **chưa diễn tập trọn trên máy chủ**: buổi diễn tập chỉ khôi phục vào Postgres tạm trên laptop.
+
+**Xóa toàn bộ trên máy chủ** (SRS D12). Chỉ làm sau khi cổng khôi phục trên dev (SRS D13, dòng "cổng D13" trong bảng nhật ký trên) đã đạt. `app.env` thuộc về bạn (quyền `600`) nên sửa bằng `nano`, không cần `sudo`:
+```bash
+cd ~/pis
+sudo systemctl start pis-backup.service         # oneshot: chạy xong mới trả lại dấu nhắc
+sudo journalctl -u pis-backup -n 5 --no-pager   # dòng cuối là tóm tắt, không có "LOI"
+sudo ls -lt /var/backups/pis | head -3          # bản vừa tạo nằm trên cùng: ghi lại tên file
+nano app.env                                    # thêm 2 dòng: APP_DATA_WIPE_ENABLED=true và APP_INSTANCE_NAME=server
+sudo docker compose up -d --no-deps --force-recreate app
+sudo docker compose logs app | grep "Xoa toan bo DANG BAT"
+```
+Mở trang **Dữ liệu**, xóa (gõ `server` và mật khẩu), chờ trang tự kiểm lại số dòng. Rồi tắt ngay:
+```bash
+nano app.env                                    # bỏ 2 dòng vừa thêm
+sudo docker compose up -d --no-deps --force-recreate app
+```
+Trang Dữ liệu phải hiện "Xóa toàn bộ đang tắt trên máy chủ này". Quên bước tắt thì lần phát hành sau bị `check-app-env.sh` chặn. Xóa nhầm: khôi phục bản vừa tạo như phần Quay lui ở mục [Phát hành lên máy chủ](#phát-hành-lên-máy-chủ), chép từ `/var/backups/pis/<file>.dump` và giữ nguyên `PIS_VERSION`; dữ liệu nhập sau lúc backup sẽ mất.
 
 **Giới hạn đã biết:**
 * Khóa `pis-vm` có `writeFiles` nên **ẩn** được file trên B2, và file ẩn bị lifecycle xóa sau 90 ngày. Kẻ chiếm được máy chủ không đọc và không xóa ngay được bản sao lưu, nhưng có thể làm mất chúng sau 90 ngày nếu không ai để ý (backlog: Object Lock).
