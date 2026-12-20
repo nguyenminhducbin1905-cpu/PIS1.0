@@ -304,6 +304,15 @@ Trang **Lịch** hiện hạn task theo SRS T11: task gắn sự kiện cùng ng
 
 Nút **Danh sách / Tháng** đổi sang **lịch tháng lớn** (`month-view.tsx`, bước 6b.3): lưới 7 cột, mỗi ô một ngày, tối đa 3 dòng (sự kiện màu xanh theo thứ tự agenda, rồi hạn task màu cam có dấu ◦, task gắn sự kiện cùng ngày không có dòng riêng) rồi "+N"; màn hình hẹp chỉ hiện chấm. Bấm một ô thì về Danh sách từ ngày đó. Dòng của ô tính bằng hàm thuần `month-cells.ts` (có test); dữ liệu là cùng API agenda của lưới tháng với lịch nhỏ.
 
+### API Thống kê (bước 8, đang làm)
+Cần token. Luật ở mục **S1 đến S11** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`; mọi phép tính nằm ở `dashboard/DashboardRules.java` (lớp thuần, test `DashboardRulesTest`). Không có migration. Kế hoạch: 8.1 backend (**xong**), 8.2 trang **Thống kê**, 8.3 phát hành.
+
+| Method | Đường dẫn | Kết quả |
+|---|---|---|
+| `GET` | `/api/dashboard?from=YYYY-MM-DD&to=YYYY-MM-DD` | 200: `timezone`, `today`, `now`, `from`, `to`; `flow` (từng ngày: `done`, `created`; tổng `created`, `done`, `cancelled`, `net`, `openNow`, `openInClosedBlocks`); `outcomes` (bảy nhóm của S7, `denominator`, `onTimeRate`, `strictOnTimeRate` rỗng khi mẫu số dưới `minSample` = 10); `projects` (cùng các nhóm theo Project, `projectId` rỗng là Inbox, `projectClosed`); `postponements` (`count`, `tasks`, `top` tối đa 5). `from`, `to` **bao gồm**; bỏ trống là 7 ngày đến hôm nay; `to < from` hoặc quá 366 ngày là 400 |
+
+Dùng chung, không chép lại: hạn hiệu lực T4 (`TodayRules.effectiveDue`, kèm task cấp hạn để xét lịch sử dời hạn), định nghĩa "lá" (`ProgressCalculator`), Project đã đóng theo R7 (`project/ClosedProjects`, trang Hôm nay và Lịch cũng dùng), luật khoảng ngày (`common/DateRanges`, agenda cũng dùng). `DashboardRulesTest` và `DashboardControllerTest` đều kiểm tổng "xong" 7 ngày bằng số "Xong trong 7 ngày" của trang Hôm nay.
+
 ### API Dữ liệu (bước 7)
 Luật ở mục **D1 đến D14** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`. Không có migration. Kế hoạch: 7.1 xuất và tóm tắt (**xong**), 7.2 Xóa toàn bộ (**xong**), 7.3 trang **Dữ liệu** (**xong**), 7.4 cổng khôi phục trên dev (SRS D13, **đạt** 21/12/2026, xem bảng nhật ký diễn tập ở mục Backup) rồi phát hành `v0.5.0` (21/12/2026).
 

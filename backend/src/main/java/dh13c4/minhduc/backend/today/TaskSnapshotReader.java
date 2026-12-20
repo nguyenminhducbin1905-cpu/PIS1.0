@@ -1,16 +1,14 @@
 package dh13c4.minhduc.backend.today;
 
 import dh13c4.minhduc.backend.event.EventTimes;
-import dh13c4.minhduc.backend.goal.Goal;
 import dh13c4.minhduc.backend.goal.GoalRepository;
-import dh13c4.minhduc.backend.project.Project;
+import dh13c4.minhduc.backend.project.ClosedProjects;
 import dh13c4.minhduc.backend.project.ProjectRepository;
 import dh13c4.minhduc.backend.task.Task;
 import dh13c4.minhduc.backend.task.TaskRepository;
 import dh13c4.minhduc.backend.task.TaskResponse;
 import dh13c4.minhduc.backend.task.TaskService;
 import dh13c4.minhduc.backend.today.TodayRules.DueSource;
-import dh13c4.minhduc.backend.work.WorkStatus;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -53,7 +51,7 @@ class TaskSnapshotReader {
     /** Doc het task: can ca task da dong va subtask da huy de xac dinh la (R1); 1.0 chi co mot tai khoan. */
     TaskSnapshot read() {
         List<Task> all = tasks.findAll();
-        Set<Long> closedProjects = closedProjectIds();
+        Set<Long> closedProjects = ClosedProjects.ids(projects.findAll(), goals.findAll());
         List<TodayRules.TaskRow> rows = all.stream()
                 .map(task -> new TodayRules.TaskRow(
                         task.getId(),
@@ -93,18 +91,5 @@ class TaskSnapshotReader {
                     due.overdue()));
         }
         return described;
-    }
-
-    /** R7: Project khong ACTIVE, hoac thuoc Goal khong ACTIVE (cung dinh nghia "dich da dong" cua R12). */
-    private Set<Long> closedProjectIds() {
-        Map<Long, WorkStatus> goalStatus = goals.findAll().stream()
-                .collect(Collectors.toMap(Goal::getId, Goal::getStatus));
-        return projects.findAll().stream()
-                .filter(project -> project.getStatus() != WorkStatus.ACTIVE
-                        || (project.getGoalId() != null
-                                && goalStatus.getOrDefault(project.getGoalId(), WorkStatus.ACTIVE)
-                                        != WorkStatus.ACTIVE))
-                .map(Project::getId)
-                .collect(Collectors.toSet());
     }
 }

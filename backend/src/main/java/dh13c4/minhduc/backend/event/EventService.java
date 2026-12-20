@@ -1,5 +1,6 @@
 package dh13c4.minhduc.backend.event;
 
+import dh13c4.minhduc.backend.common.DateRanges;
 import dh13c4.minhduc.backend.project.ProjectRepository;
 import dh13c4.minhduc.backend.reminder.ReminderService;
 import dh13c4.minhduc.backend.task.Task;
@@ -9,7 +10,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -27,8 +27,6 @@ public class EventService {
 
     /** Mac dinh agenda: hom nay den 30 ngay sau (31 ngay). */
     private static final int DEFAULT_AGENDA_EXTRA_DAYS = 30;
-    /** Toi da so ngay mot lan xem agenda (ca hai dau bao gom). */
-    private static final int MAX_AGENDA_DAYS = 366;
 
     private final CalendarEventRepository events;
     private final ProjectRepository projects;
@@ -92,12 +90,7 @@ public class EventService {
         } else if (to == null) {
             to = from.plusDays(DEFAULT_AGENDA_EXTRA_DAYS);
         }
-        if (to.isBefore(from)) {
-            throw badRequest("Ngay ket thuc cua khoang xem phai tu ngay bat dau tro di");
-        }
-        if (ChronoUnit.DAYS.between(from, to) + 1 > MAX_AGENDA_DAYS) {
-            throw badRequest("Khoang xem toi da " + MAX_AGENDA_DAYS + " ngay");
-        }
+        DateRanges.requireValid(from, to);
 
         Instant rangeStart = EventTimes.startOfDay(from, zone);
         Instant rangeEnd = EventTimes.startOfDay(to.plusDays(1), zone);

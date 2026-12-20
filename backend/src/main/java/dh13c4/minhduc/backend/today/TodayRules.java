@@ -87,8 +87,12 @@ public final class TodayRules {
     public record DayDue(Long taskId, Instant effectiveDueAt, DueSource dueSource, boolean overdue, Long eventId) {
     }
 
-    private record Due(Instant at, DueSource source) {
-        private static final Due NONE = new Due(null, null);
+    /**
+     * Han hieu luc (T4). ownerTaskId la task cap han: chinh task (OWN) hoac task cha (PARENT); thong ke dung no de xet
+     * lich su doi han (SRS S5). Ca ba rong khi task khong co han.
+     */
+    public record EffectiveDue(Instant at, DueSource source, Long ownerTaskId) {
+        public static final EffectiveDue NONE = new EffectiveDue(null, null, null);
     }
 
     private TodayRules() {
@@ -120,7 +124,7 @@ public final class TodayRules {
             if (task == null || placed.contains(task.id()) || !shown(task, byId, nonLeaves)) {
                 continue;
             }
-            Due due = effectiveDue(task, byId);
+            EffectiveDue due = effectiveDue(task, byId);
             boolean overdue = due.at() != null && due.at().isBefore(now);
             placements.add(new Placement(task.id(), Section.EVENT, due.at(), due.source(), overdue, event.eventId()));
             placed.add(task.id());
@@ -132,7 +136,7 @@ public final class TodayRules {
             if (placed.contains(task.id()) || !shown(task, byId, nonLeaves)) {
                 continue;
             }
-            Due due = effectiveDue(task, byId);
+            EffectiveDue due = effectiveDue(task, byId);
             Section section = section(task.status(), due.at(), now, tomorrowStart, nextDaysEnd);
             if (section != null) {
                 rest.add(new Placement(
@@ -180,7 +184,7 @@ public final class TodayRules {
             if (!shown(task, byId, nonLeaves)) {
                 continue;
             }
-            Due due = effectiveDue(task, byId);
+            EffectiveDue due = effectiveDue(task, byId);
             if (due.at() == null) {
                 continue;
             }
@@ -215,16 +219,25 @@ public final class TodayRules {
         return parent == null || parent.status() != TaskStatus.CANCELLED;
     }
 
-    /** T4: han cua chinh task; trong thi lay han cua task cha (subtask chi mot cap). */
-    private static Due effectiveDue(TaskRow task, Map<Long, TaskRow> byId) {
-        if (task.dueAt() != null) {
-            return new Due(task.dueAt(), DueSource.OWN);
+    private static EffectiveDue effectiveDue(TaskRow task, Map<Long, TaskRow> byId) {
+        return effectiveDue(task, byId, TaskRow::id, TaskRow::parentTaskId, TaskRow::dueAt);
+    }
+
+    /**
+     * T4, NOI DUY NHAT tinh han hieu luc: han cua chinh task; trong thi lay han cua task cha (subtask chi mot cap).
+     * Dang tong quat de trang Hom nay, Lich va Thong ke dung chung voi kieu dong rieng cua tung noi.
+     */
+    public static <T> EffectiveDue effectiveDue(
+            T task, Map<Long, T> byId, Function<T, Long> id, Function<T, Long> parentId, Function<T, Instant> dueAt) {
+        if (dueAt.apply(task) != null) {
+            return new EffectiveDue(dueAt.apply(task), DueSource.OWN, id.apply(task));
         }
-        TaskRow parent = task.parentTaskId() == null ? null : byId.get(task.parentTaskId());
-        if (parent != null && parent.dueAt() != null) {
-            return new Due(parent.dueAt(), DueSource.PARENT);
+        Long parentTaskId = parentId.apply(task);
+        T parent = parentTaskId == null ? null : byId.get(parentTaskId);
+        if (parent != null && dueAt.apply(parent) != null) {
+            return new EffectiveDue(dueAt.apply(parent), DueSource.PARENT, parentTaskId);
         }
-        return Due.NONE;
+        return EffectiveDue.NONE;
     }
 
     /** T5 cho task khong nam trong dong su kien; null = khong hien. */

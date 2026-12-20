@@ -580,6 +580,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clock": {
         parameters: {
             query?: never;
@@ -989,6 +1005,90 @@ export interface components {
             rows: {
                 [key: string]: unknown;
             }[];
+        };
+        DashboardResponse: {
+            timezone: string;
+            /** Format: date */
+            today: string;
+            /** Format: time-local */
+            now: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            flow: components["schemas"]["FlowResponse"];
+            outcomes: components["schemas"]["OutcomesResponse"];
+            projects: components["schemas"]["ProjectOutcomesResponse"][];
+            postponements: components["schemas"]["PostponementsResponse"];
+        };
+        DayResponse: {
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            done: number;
+            /** Format: int32 */
+            created: number;
+        };
+        FlowResponse: {
+            days: components["schemas"]["DayResponse"][];
+            /** Format: int32 */
+            created: number;
+            /** Format: int32 */
+            done: number;
+            /** Format: int32 */
+            cancelled: number;
+            /** Format: int32 */
+            net: number;
+            /** Format: int32 */
+            openNow: number;
+            /** Format: int32 */
+            openInClosedBlocks: number;
+        };
+        OutcomesResponse: {
+            /** Format: int32 */
+            onTimeNotPostponed: number;
+            /** Format: int32 */
+            onTimePostponed: number;
+            /** Format: int32 */
+            late: number;
+            /** Format: int32 */
+            overdueOpen: number;
+            /** Format: int32 */
+            cancelledAfterDue: number;
+            /** Format: int32 */
+            cancelledBeforeDue: number;
+            /** Format: int32 */
+            notYetDue: number;
+            /** Format: int32 */
+            denominator: number;
+            /** Format: int32 */
+            onTimeRate?: number;
+            /** Format: int32 */
+            strictOnTimeRate?: number;
+            /** Format: int32 */
+            minSample: number;
+        };
+        PostponedTaskResponse: {
+            /** Format: int64 */
+            taskId: number;
+            title: string;
+            parentTitle?: string;
+            /** Format: int32 */
+            count: number;
+        };
+        PostponementsResponse: {
+            /** Format: int32 */
+            count: number;
+            /** Format: int32 */
+            tasks: number;
+            top: components["schemas"]["PostponedTaskResponse"][];
+        };
+        ProjectOutcomesResponse: {
+            /** Format: int64 */
+            projectId?: number;
+            projectName?: string;
+            projectClosed: boolean;
+            outcomes: components["schemas"]["OutcomesResponse"];
         };
         AccountClockResponse: {
             timezone: string;
@@ -2203,6 +2303,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DataExport"];
+                };
+            };
+        };
+    };
+    dashboard: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DashboardResponse"];
                 };
             };
         };
