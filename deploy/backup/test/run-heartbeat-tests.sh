@@ -28,10 +28,15 @@ echo "$cfg" > "$T/backup.env"
 echo "2. App 200: ping heartbeat"
 : > "$T/curl.log"; APP_CODE=200 bash "$SCRIPT" ping > "$T/out" 2>&1; rc=$?
 check "ping dung URL" '[ $rc = 0 ] && grep -q "hc-ping.com/0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b$" "$T/curl.log"'
+check "hoi /actuator/health, khong phai GET /" 'grep -q "http://127.0.0.1:8080/actuator/health$" "$T/curl.log"'
 
 echo "3. App tra 502: khong ping"
 : > "$T/curl.log"; APP_CODE=502 bash "$SCRIPT" ping > "$T/out" 2>&1; rc=$?
 check "khong goi hc-ping, thoat 0" '[ $rc = 0 ] && ! grep -q hc-ping "$T/curl.log" && grep -q "502" "$T/out"'
+
+echo "3b. Health DOWN (503: CSDL hong hoac bo lap lich ket): khong ping"
+: > "$T/curl.log"; APP_CODE=503 bash "$SCRIPT" ping > "$T/out" 2>&1; rc=$?
+check "khong goi hc-ping, thoat 0" '[ $rc = 0 ] && ! grep -q hc-ping "$T/curl.log" && grep -q "503" "$T/out"'
 
 echo "4. App khong ket noi duoc (000): khong ping"
 : > "$T/curl.log"; APP_CODE=000 bash "$SCRIPT" ping > "$T/out" 2>&1; rc=$?

@@ -80,8 +80,12 @@ public class SecurityConfig {
                     }
                     // Moi duong duoi /api (ke ca duong khong ton tai) can token, khong bao gio roi ve index.html.
                     auth.requestMatchers("/api/**").authenticated();
-                    // Ban that (khong co profile dev): tai lieu API va actuator van khoa.
+                    // Ban that (khong co profile dev): tai lieu API van khoa.
                     auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").authenticated();
+                    // Ngoai le duy nhat cua actuator (SRS Bao mat API, R12): heartbeat goi GET /actuator/health khong token.
+                    // Khong token chi thay status (management.endpoint.health.show-details=when-authorized). Moi duong
+                    // actuator khac, ke ca /actuator/health/db, van can token.
+                    auth.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll();
                     auth.requestMatchers("/actuator/**").authenticated();
                     // Phan con lai la file tinh va duong cua giao dien React (SpaWebConfig): chi mo GET.
                     // Moi controller phai nam duoi /api; ApiPathConventionTest bao loi neu co controller lot ra ngoai.

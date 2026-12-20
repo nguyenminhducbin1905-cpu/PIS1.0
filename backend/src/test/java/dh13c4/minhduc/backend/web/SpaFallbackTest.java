@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
@@ -118,8 +119,34 @@ class SpaFallbackTest {
     }
 
     @Test
-    void actuatorRequiresToken() throws Exception {
+    void healthIsPublicAndShowsOnlyStatus() throws Exception {
+        // Heartbeat goi duong nay khong token (SRS R12): chi duoc thay status, khong lo thanh phan hay chi tiet.
         mockMvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.components").doesNotExist())
+                .andExpect(jsonPath("$.details").doesNotExist());
+    }
+
+    @Test
+    void healthWithTokenShowsComponents() throws Exception {
+        String authorization = authorizationHeader(mockMvc, adminUsername, adminPassword);
+        mockMvc.perform(get("/actuator/health").header(HttpHeaders.AUTHORIZATION, authorization))
+                .andExpect(status().isOk())
+                // Health gom CSDL va dung luong dia (mac dinh cua Spring Boot, SRS R12).
+                .andExpect(jsonPath("$.components.db.status").value("UP"))
+                .andExpect(jsonPath("$.components.diskSpace.status").value("UP"))
+                // Cau hinh test tat bo lap lich nen health khong xet no.
+                .andExpect(jsonPath("$.components.reminderScheduler").doesNotExist());
+    }
+
+    @Test
+    void otherActuatorPathsRequireToken() throws Exception {
+        mockMvc.perform(get("/actuator"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/actuator/health/db"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/actuator/health"))
                 .andExpect(status().isUnauthorized());
     }
 }

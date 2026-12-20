@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # PIS heartbeat (healthchecks.io, project "PIS heartbeat"). Cai vao /usr/local/sbin/pis-heartbeat boi deploy/remote-release.sh.
-#   pis-heartbeat ping : app tra 200 o GET / thi ping. Khong tra 200 thi KHONG ping: healthchecks bao sau thoi gian an han,
-#                        nen app khoi dong lai luc phat hanh (vai giay) khong gay bao gia. Chay boi pis-heartbeat.timer.
+#   pis-heartbeat ping : GET /actuator/health tra 200 (UP) thi ping. Khong tra 200 thi KHONG ping: healthchecks bao sau thoi
+#                        gian an han, nen app khoi dong lai luc phat hanh (vai giay) khong gay bao gia. Health DOWN (503)
+#                        khi CSDL hong, dia day, hay bo lap lich nhac viec ket qua 5 phut (SRS R12), nen heartbeat bao ca
+#                        khi app van tra trang web. Chay boi pis-heartbeat.timer.
 #   pis-heartbeat pause: tam dung check khi may ao tat DUNG CACH (pis-heartbeat-pause.service, luc tat may);
 #                        lan ping sau tu bat lai. Mat dien, treo may thi khong ai goi pause, nen healthchecks bao.
 # Chua co cau hinh thi bo qua (thoat 0) de khong sinh loi moi 5 phut truoc khi cai backup.
@@ -9,7 +11,7 @@ set -euo pipefail
 
 # Doi duoc qua bien moi truong CHI de chay thu; ban that dung mac dinh.
 CONFIG="${PIS_BACKUP_CONFIG:-/etc/pis/backup.env}"
-APP_URL="${PIS_APP_URL:-http://127.0.0.1:8080/}"
+APP_URL="${PIS_APP_URL:-http://127.0.0.1:8080/actuator/health}"
 HC_API="${PIS_HC_API:-https://healthchecks.io/api/v3}"
 
 log() { echo "[pis-heartbeat] $*"; }
@@ -31,7 +33,7 @@ case "${1:-ping}" in
         if [ "$code" = "200" ]; then
             curl -fsS -m 10 --retry 3 -o /dev/null "$HC_HEARTBEAT_URL"
         else
-            log "App tra ma ${code:-000}: khong ping (healthchecks se bao neu keo dai qua thoi gian an han)."
+            log "Health tra ma ${code:-000}: khong ping (healthchecks se bao neu keo dai qua thoi gian an han)."
         fi
         ;;
     pause)
