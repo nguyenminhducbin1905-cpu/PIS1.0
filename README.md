@@ -305,7 +305,9 @@ Trang **Lịch** hiện hạn task theo SRS T11: task gắn sự kiện cùng ng
 Nút **Danh sách / Tháng** đổi sang **lịch tháng lớn** (`month-view.tsx`, bước 6b.3): lưới 7 cột, mỗi ô một ngày, tối đa 3 dòng (sự kiện màu xanh theo thứ tự agenda, rồi hạn task màu cam có dấu ◦, task gắn sự kiện cùng ngày không có dòng riêng) rồi "+N"; màn hình hẹp chỉ hiện chấm. Bấm một ô thì về Danh sách từ ngày đó. Dòng của ô tính bằng hàm thuần `month-cells.ts` (có test); dữ liệu là cùng API agenda của lưới tháng với lịch nhỏ.
 
 ### API Dữ liệu (bước 7, đang làm)
-Luật ở mục **D1 đến D14** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`. Không có migration. Kế hoạch: 7.1 xuất và tóm tắt, 7.2 Xóa toàn bộ, 7.3 trang **Dữ liệu**, 7.4 cổng khôi phục trên dev (SRS D13) rồi phát hành. Bảng dưới là thiết kế đã chốt; mục này được cập nhật khi từng lát xong.
+Luật ở mục **D1 đến D14** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`. Không có migration. Kế hoạch: 7.1 xuất và tóm tắt (**xong**), 7.2 Xóa toàn bộ, 7.3 trang **Dữ liệu**, 7.4 cổng khôi phục trên dev (SRS D13) rồi phát hành.
+
+Mã ở `backend/.../data/`. `DataTables` là danh sách bảng **duy nhất** (theo thứ tự khóa ngoại, kèm danh sách cột cho phép và loại trừ của `app_user`); xuất, tóm tắt và xóa đều đọc nó. `DataTablesCatalogTest` so danh sách với CSDL thật: thêm bảng (ở `core` hay `ai`), thêm cột vào `app_user`, đổi tên cột hay đặt bảng sai thứ tự khóa ngoại thì test đỏ. `DataExportService` đọc mọi bảng trong một transaction REPEATABLE READ và **từ chối chạy** nếu bị gọi bên trong một transaction khác (lúc đó Spring bỏ qua mức cô lập đã khai). Giá trị kiểu chưa biết (mảng, `jsonb`, `vector`...) làm xuất báo lỗi thay vì đoán cách ghi (`ExportValues`). Vì lý do trên, `DataControllerTest` **không** chạy trong transaction rollback như các test khác: nó ghi dữ liệu mẫu thật vào `pis_test` và xóa theo id ở cuối mỗi test.
 
 | Method | Đường dẫn | Kết quả |
 |---|---|---|
@@ -313,7 +315,7 @@ Luật ở mục **D1 đến D14** của `DocumentTestDatabase/SRS_A3-A5_cap_nha
 | `GET` | `/api/data/export` | 200: file `pis-export-YYYYMMDD-HHmm.json`, mọi bảng nguyên dạng CSDL trong một ảnh chụp, `app_user` chỉ xuất các cột trong danh sách cho phép (không có `password_hash`, `telegram_chat_id`) |
 | `POST` | `/api/data/wipe` | Body `password`, `instanceName`. 200: số dòng đã xóa từng bảng, `recheckAfterSeconds` (lúc giao diện kiểm lại số dòng). 409 `WIPE_DISABLED`; 400 `CONFIRMATION_MISMATCH`, `PASSWORD_MISMATCH` (không phải 401) |
 
-Xóa toàn bộ **mặc định tắt**; bật bằng `APP_DATA_WIPE_ENABLED=true` kèm `APP_INSTANCE_NAME` (ví dụ `dev`). Bản thật chỉ bật tạm theo quy trình SRS D12, và script phát hành từ chối phát hành khi biến còn bật. File xuất **không mã hóa**: cất nơi an toàn. 1.0 chưa nạp ngược file xuất được; đường lùi sau khi xóa là bản `pg_dump` (mục [Backup](#backup)).
+Xóa toàn bộ **mặc định tắt** (`app.data.wipe-enabled` mặc định `false` trong `application.properties`); bật bằng `APP_DATA_WIPE_ENABLED=true` kèm `APP_INSTANCE_NAME` (ví dụ `dev`, xem `.env.example`); bật mà thiếu hoặc sai tên thì backend không khởi động, đang bật thì log khởi động có một dòng `WARN`. Cấu hình test bật với tên `test`. Bản thật chỉ bật tạm theo quy trình SRS D12, và script phát hành từ chối phát hành khi biến còn bật. File xuất **không mã hóa**: cất nơi an toàn. 1.0 chưa nạp ngược file xuất được; đường lùi sau khi xóa là bản `pg_dump` (mục [Backup](#backup)).
 
 ### Chạy frontend
 Dùng Node **24.11.0**, cùng bản với `Dockerfile` (tối thiểu 22.22.0 do React Router 8). Nâng Node ở máy dev thì sửa dòng `FROM node:...` trong `Dockerfile` cùng lúc. Các lệnh chạy trong thư mục `frontend/`.

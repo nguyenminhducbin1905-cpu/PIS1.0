@@ -532,6 +532,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/data/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/data/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clock": {
         parameters: {
             query?: never;
@@ -902,6 +934,34 @@ export interface components {
             task: components["schemas"]["TodayTaskResponse"];
             /** Format: int64 */
             eventId?: number;
+        };
+        DataSummaryResponse: {
+            tables: components["schemas"]["TableCount"][];
+            wipeEnabled: boolean;
+            instanceName?: string;
+        };
+        TableCount: {
+            name: string;
+            /** Format: int32 */
+            count: number;
+        };
+        DataExport: {
+            format: string;
+            /** Format: int32 */
+            formatVersion: number;
+            /** Format: date-time */
+            exportedAt: string;
+            timezone: string;
+            schemaVersion: string;
+            tables: components["schemas"]["ExportTable"][];
+        };
+        ExportTable: {
+            name: string;
+            /** Format: int32 */
+            count: number;
+            rows: {
+                [key: string]: unknown;
+            }[];
         };
         AccountClockResponse: {
             timezone: string;
@@ -2052,6 +2112,46 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AgendaResponse"];
+                };
+            };
+        };
+    };
+    summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DataSummaryResponse"];
+                };
+            };
+        };
+    };
+    export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DataExport"];
                 };
             };
         };
