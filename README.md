@@ -285,6 +285,15 @@ Thử gửi thật trên dev: đặt ba biến trên trong `.env`, tạo một n
 
 `GET /api/clock` (cần token) trả `{timezone, today, now}` theo múi giờ tài khoản, `now` tính đến phút: nguồn "hôm nay" và "bây giờ" duy nhất của giao diện (tắt nút chọn nhanh nhắc việc đã qua giờ; sau này dùng cho lịch).
 
+### API Trang Hôm nay
+Cần token. Luật ở mục **T1 đến T10** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`; mọi quyết định "task nào ở mục nào" nằm ở `today/TodayRules.java` (lớp thuần, test `TodayRulesTest`), định nghĩa "lá" dùng chung với `ProgressCalculator`. Không có migration.
+
+| Method | Đường dẫn | Kết quả |
+|---|---|---|
+| `GET` | `/api/today` | 200: `timezone`, `today`, `now` (theo múi giờ tài khoản); `events` (sự kiện hôm nay theo thứ tự agenda, mỗi mục có `item` như agenda, kèm `task` nếu task gắn với nó đang hiện, hoặc `linkedTaskTitle`, `linkedTaskStatus` nếu task gắn không hiện); `overdue`, `dueToday`, `inProgress` (danh sách task); `nextDays` (từ mai đến 7 ngày sau, gom theo ngày); `activeGoals` (Goal `ACTIVE` kèm tiến độ); `doneLast7Days` |
+
+Mỗi task trên trang có `task` (giống hệt task ở `GET /api/tasks`), hạn hiệu lực (`effectiveDueAt`, `effectiveDueDate`, `effectiveDueTime`; subtask không có hạn thì lấy hạn của task cha, `dueSource` là `OWN` hoặc `PARENT`), `parentTitle` nếu là subtask, và `overdue`. Mỗi task xuất hiện tối đa một lần. Chỉ có task lá đang mở, không nằm trong Project hay Goal đã đóng.
+
 ### Chạy frontend
 Dùng Node **24.11.0**, cùng bản với `Dockerfile` (tối thiểu 22.22.0 do React Router 8). Nâng Node ở máy dev thì sửa dòng `FROM node:...` trong `Dockerfile` cùng lúc. Các lệnh chạy trong thư mục `frontend/`.
 ```powershell

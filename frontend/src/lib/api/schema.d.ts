@@ -468,6 +468,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["today"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{id}/reschedules": {
         parameters: {
             query?: never;
@@ -794,6 +810,55 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
+        AgendaItemResponse: {
+            event: components["schemas"]["EventResponse"];
+            /** Format: time-local */
+            startTime?: string;
+            /** Format: time-local */
+            endTime?: string;
+            continuesFromPreviousDay: boolean;
+            continuesToNextDay: boolean;
+        };
+        TodayDayResponse: {
+            /** Format: date */
+            date: string;
+            tasks: components["schemas"]["TodayTaskResponse"][];
+        };
+        TodayEventResponse: {
+            item: components["schemas"]["AgendaItemResponse"];
+            task?: components["schemas"]["TodayTaskResponse"];
+            linkedTaskTitle?: string;
+            /** @enum {string} */
+            linkedTaskStatus?: "TODO" | "IN_PROGRESS" | "DONE" | "CANCELLED";
+        };
+        TodayResponse: {
+            timezone: string;
+            /** Format: date */
+            today: string;
+            /** Format: time-local */
+            now: string;
+            events: components["schemas"]["TodayEventResponse"][];
+            overdue: components["schemas"]["TodayTaskResponse"][];
+            dueToday: components["schemas"]["TodayTaskResponse"][];
+            nextDays: components["schemas"]["TodayDayResponse"][];
+            inProgress: components["schemas"]["TodayTaskResponse"][];
+            activeGoals: components["schemas"]["GoalResponse"][];
+            /** Format: int64 */
+            doneLast7Days: number;
+        };
+        TodayTaskResponse: {
+            task: components["schemas"]["TaskResponse"];
+            /** Format: date-time */
+            effectiveDueAt?: string;
+            /** Format: date */
+            effectiveDueDate?: string;
+            /** Format: time-local */
+            effectiveDueTime?: string;
+            /** @enum {string} */
+            dueSource?: "OWN" | "PARENT";
+            parentTitle?: string;
+            overdue: boolean;
+        };
         RescheduleResponse: {
             /** Format: int64 */
             id: number;
@@ -821,15 +886,6 @@ export interface components {
             /** Format: date */
             date: string;
             items: components["schemas"]["AgendaItemResponse"][];
-        };
-        AgendaItemResponse: {
-            event: components["schemas"]["EventResponse"];
-            /** Format: time-local */
-            startTime?: string;
-            /** Format: time-local */
-            endTime?: string;
-            continuesFromPreviousDay: boolean;
-            continuesToNextDay: boolean;
         };
         AgendaResponse: {
             timezone: string;
@@ -1905,6 +1961,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["LoginResponse"];
+                };
+            };
+        };
+    };
+    today: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TodayResponse"];
                 };
             };
         };

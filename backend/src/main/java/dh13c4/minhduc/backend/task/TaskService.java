@@ -490,7 +490,12 @@ public class TaskService {
         return TaskResponse.from(task, hasEligibleChildren(task), blocker, accountTimeZone.current());
     }
 
-    private List<TaskResponse> toResponses(List<Task> found) {
+    /**
+     * Phan hoi cua nhieu task, cung thu tu; lay so con du dieu kien va task chan cua ca danh sach trong vai truy van.
+     * Trang Hom nay dung lai de task tren do giong het task o trang Task.
+     */
+    @Transactional(readOnly = true)
+    public List<TaskResponse> toResponses(List<Task> found) {
         if (found.isEmpty()) {
             return List.of();
         }

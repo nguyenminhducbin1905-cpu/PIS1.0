@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -24,12 +25,24 @@ public final class ProgressCalculator {
     private ProgressCalculator() {
     }
 
+    /**
+     * Id cac task KHONG phai la: co it nhat mot con du dieu kien (subtask khac CANCELLED). Dung chung cho tien do va
+     * trang Hom nay (SRS T3) de chi co mot dinh nghia "la".
+     *
+     * @param tasks phai gom ca cac subtask (ke ca da huy) cua nhung task can xet
+     */
+    public static <T> Set<Long> parentsWithEligibleChildren(
+            Collection<T> tasks, Function<T, Long> parentId, Function<T, TaskStatus> status) {
+        return tasks.stream()
+                .filter(task -> parentId.apply(task) != null && status.apply(task) != TaskStatus.CANCELLED)
+                .map(parentId)
+                .collect(Collectors.toSet());
+    }
+
     public static OptionalInt calculate(Collection<TaskProgressRow> tasks) {
         // Task co it nhat mot con du dieu kien thi khong phai la.
-        Set<Long> parentsWithEligibleChildren = tasks.stream()
-                .filter(task -> task.parentTaskId() != null && task.status() != TaskStatus.CANCELLED)
-                .map(TaskProgressRow::parentTaskId)
-                .collect(Collectors.toSet());
+        Set<Long> parentsWithEligibleChildren =
+                parentsWithEligibleChildren(tasks, TaskProgressRow::parentTaskId, TaskProgressRow::status);
 
         List<TaskProgressRow> leaves = tasks.stream()
                 .filter(task -> task.status() != TaskStatus.CANCELLED)
