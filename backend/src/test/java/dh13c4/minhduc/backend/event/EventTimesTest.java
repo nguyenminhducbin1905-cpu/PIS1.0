@@ -54,6 +54,15 @@ class EventTimesTest {
     // ---- Quy doi gio dia phuong sang moc tuyet doi ----
 
     @Test
+    void aSingleLocalTimeConvertsBothWays() {
+        // 06:30 ngay 20 o Viet Nam la 23:30 ngay 19 theo UTC (gio nhac viec dung ham nay, SRS R12).
+        Instant instant = EventTimes.toInstant(D20, LocalTime.of(6, 30), ZONE);
+
+        assertThat(instant).isEqualTo(Instant.parse("2031-03-19T23:30:00Z"));
+        assertThat(EventTimes.toLocalDateTime(instant, ZONE)).isEqualTo(D20.atTime(6, 30));
+    }
+
+    @Test
     void anEventAtHalfPastMidnightIsStoredOnThePreviousUtcDay() {
         Span span = EventTimes.toSpan(timed(D20, "00:30", D20, "01:30"), ZONE);
 

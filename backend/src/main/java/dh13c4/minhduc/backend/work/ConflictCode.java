@@ -30,5 +30,7 @@ public enum ConflictCode {
     /** Quan he chan tao vong cho nhau (thang, dai hoac ngam qua cha-con). */
     BLOCK_CYCLE,
     /** Task cha va subtask cua no khong chan nhau (cha von da cho cac con). */
-    PARENT_CHILD_BLOCK
+    PARENT_CHILD_BLOCK,
+    /** Chi gui lai duoc nhac dang FAILED (R12). */
+    REMINDER_NOT_FAILED
 }

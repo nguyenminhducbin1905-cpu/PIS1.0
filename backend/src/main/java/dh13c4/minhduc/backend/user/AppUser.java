@@ -10,7 +10,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * Tai khoan chu (bang core.app_user). Chi map cac cot dang dung; telegram_chat_id se them khi lam Reminder.
+ * Tai khoan chu (bang core.app_user). Chi map cac cot dang dung.
  */
 @Entity
 @Table(name = "app_user")
@@ -34,4 +34,7 @@ public class AppUser {
      */
     @Column(insertable = false, updatable = false)
     private String timezone;
+
+    /** chat_id Telegram nhan nhac viec (SRS R12); AdminSeeder dong bo tu APP_TELEGRAM_CHAT_ID moi lan khoi dong. */
+    private String telegramChatId;
 }

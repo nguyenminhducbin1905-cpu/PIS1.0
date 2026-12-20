@@ -20,7 +20,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Dac ta chay duoc cua cac rang buoc CHECK va UNIQUE trong DB (V1 den V5). Ghi thang bang SQL, KHONG qua service:
+ * Dac ta chay duoc cua cac rang buoc CHECK va UNIQUE trong DB (V1 den V6). Ghi thang bang SQL, KHONG qua service:
  * day la luoi an toan cuoi cung, phai dung duoc ca khi Java co loi. Moi ca sai kiem ma loi PostgreSQL (23514 CHECK,
  * 23505 UNIQUE) VA ten rang buoc, de chac dung rang buoc do da chan. Chay tren pis_test, rollback sau moi ca.
  *
@@ -42,6 +42,7 @@ class SchemaCheckConstraintsTest {
             "ck_task_completed_at", "ck_task_cancelled_at", "ck_task_full_progress",
             "ck_event_time", "ck_event_all_day_length",
             "ck_reminder_target", "ck_reminder_status",
+            "ck_reminder_attempts", "ck_reminder_finished_at", "ck_reminder_skip_reason", "ck_reminder_skipped",
             "ck_notification_status",
             "ck_reschedule_source", "ck_reschedule_changed");
 
@@ -161,14 +162,70 @@ class SchemaCheckConstraintsTest {
                         task, event));
     }
 
-    /** SKIPPED chua co trong CHECK (luat R12 de lat Reminder chot, can migration); ca nay ghi lai hien trang. */
+    /** Trang thai la (V6 da them SKIPPED vao danh sach). Co finished_at de chi vi pham dung ck_reminder_status. */
     @Test
     void aReminderStatusOutsideTheListIsRejected() {
         long task = insertTask();
 
         assertViolates(CHECK_VIOLATION, "ck_reminder_status",
-                () -> jdbc.update("insert into core.reminder (task_id, remind_at, status) values (?, " + T1 + ", 'SKIPPED')",
+                () -> jdbc.update("insert into core.reminder (task_id, remind_at, status, finished_at) values (?, "
+                        + T1 + ", 'DONE', " + T1 + ")", task));
+    }
+
+    // ---- reminder (V6): moi ca chi vi pham dung mot CHECK (co task de khong cham ck_reminder_target) ----
+
+    @Test
+    void reminderAttemptsCannotBeNegative() {
+        long task = insertTask();
+
+        assertViolates(CHECK_VIOLATION, "ck_reminder_attempts",
+                () -> jdbc.update("insert into core.reminder (task_id, remind_at, attempts) values (?, " + T1 + ", -1)",
                         task));
+    }
+
+    @Test
+    void aPendingReminderHasNoFinishedAt() {
+        long task = insertTask();
+
+        assertViolates(CHECK_VIOLATION, "ck_reminder_finished_at",
+                () -> jdbc.update("insert into core.reminder (task_id, remind_at, finished_at) values (?, " + T1 + ", "
+                        + T1 + ")", task));
+    }
+
+    @Test
+    void aFinishedReminderHasAFinishedAt() {
+        long task = insertTask();
+
+        assertViolates(CHECK_VIOLATION, "ck_reminder_finished_at",
+                () -> jdbc.update("insert into core.reminder (task_id, remind_at, status) values (?, " + T1 + ", 'SENT')",
+                        task));
+    }
+
+    @Test
+    void aSkipReasonOutsideTheListIsRejected() {
+        long task = insertTask();
+
+        assertViolates(CHECK_VIOLATION, "ck_reminder_skip_reason",
+                () -> jdbc.update("insert into core.reminder (task_id, remind_at, status, finished_at, skip_reason) "
+                        + "values (?, " + T1 + ", 'SKIPPED', " + T1 + ", 'OTHER')", task));
+    }
+
+    @Test
+    void aSkippedReminderHasASkipReason() {
+        long task = insertTask();
+
+        assertViolates(CHECK_VIOLATION, "ck_reminder_skipped",
+                () -> jdbc.update("insert into core.reminder (task_id, remind_at, status, finished_at) values (?, "
+                        + T1 + ", 'SKIPPED', " + T1 + ")", task));
+    }
+
+    @Test
+    void onlyASkippedReminderHasASkipReason() {
+        long task = insertTask();
+
+        assertViolates(CHECK_VIOLATION, "ck_reminder_skipped",
+                () -> jdbc.update("insert into core.reminder (task_id, remind_at, status, finished_at, skip_reason) "
+                        + "values (?, " + T1 + ", 'SENT', " + T1 + ", 'LATE')", task));
     }
 
     @Test
@@ -261,12 +318,22 @@ class SchemaCheckConstraintsTest {
             jdbc.update("insert into core.calendar_event (title, start_at, end_at) values ('zz-test', " + T1 + ", " + T1 + ")");
             jdbc.update("insert into core.calendar_event (title, start_at, end_at, is_all_day) "
                     + "values ('zz-test', '2031-03-19 17:00:00+00', '2031-03-20 17:00:00+00', true)");
-            // Nhac viec cho task hoac su kien, ba trang thai hop le; nhat ky gui SENT va FAILED.
+            // Nhac viec cho task hoac su kien, du bon trang thai (V6): PENDING moi va dang cho thu lai; SENT, FAILED
+            // co finished_at; SKIPPED co finished_at va mot trong hai ly do. Nhat ky gui SENT, FAILED, SKIPPED.
             jdbc.update("insert into core.reminder (task_id, remind_at, status) values (?, " + T1 + ", 'PENDING')", task);
-            jdbc.update("insert into core.reminder (event_id, remind_at, status) values (?, " + T1 + ", 'SENT')", event);
-            jdbc.update("insert into core.reminder (task_id, remind_at, status) values (?, " + T1 + ", 'FAILED')", task);
+            jdbc.update("insert into core.reminder (task_id, remind_at, attempts, next_attempt_at) values (?, " + T1
+                    + ", 2, " + T2 + ")", task);
+            jdbc.update("insert into core.reminder (event_id, remind_at, status, attempts, finished_at) values (?, " + T1
+                    + ", 'SENT', 1, " + T1 + ")", event);
+            jdbc.update("insert into core.reminder (task_id, remind_at, status, attempts, finished_at) values (?, " + T1
+                    + ", 'FAILED', 4, " + T2 + ")", task);
+            jdbc.update("insert into core.reminder (task_id, remind_at, status, finished_at, skip_reason) values (?, " + T1
+                    + ", 'SKIPPED', " + T2 + ", 'LATE')", task);
+            jdbc.update("insert into core.reminder (event_id, remind_at, status, finished_at, skip_reason) values (?, " + T1
+                    + ", 'SKIPPED', " + T2 + ", 'TARGET_CLOSED')", event);
             jdbc.update("insert into core.notification_log (message, status) values ('zz-test', 'SENT')");
             jdbc.update("insert into core.notification_log (message, status) values ('zz-test', 'FAILED')");
+            jdbc.update("insert into core.notification_log (message, status) values ('zz-test', 'SKIPPED')");
             // Lich su doi han: dat han lan dau (USER), bo han (AI).
             jdbc.update("insert into core.task_reschedule_history (task_id, new_due_at, source) values (?, " + T1 + ", 'USER')", task);
             jdbc.update("insert into core.task_reschedule_history (task_id, old_due_at, source) values (?, " + T1 + ", 'AI')", task);

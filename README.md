@@ -41,8 +41,8 @@ Cấu trúc 10 bảng dữ liệu, đầy đủ khóa chính, khóa ngoại, quy
 | `tag`, `task_tag` | Nhãn và quan hệ nhiều-nhiều với task |
 | `task_reschedule_history` | Lịch sử mỗi lần đổi hạn (hạn cũ, hạn mới, lý do, nguồn USER hoặc AI) |
 | `calendar_event` | Sự kiện lịch đơn lẻ; `project_id`, `task_id` tùy chọn và độc lập; cả ngày neo nửa đêm theo múi giờ tài khoản (luật E1 đến E8) |
-| `reminder` | Nhắc việc (cho task hoặc sự kiện, đúng một trong hai) |
-| `notification_log` | Nhật ký thông báo đã gửi |
+| `reminder` | Nhắc việc (cho task hoặc sự kiện, đúng một trong hai); `remind_at` là giờ nhắc gốc; trạng thái gửi `PENDING`, `SENT`, `FAILED`, `SKIPPED` kèm `attempts`, `next_attempt_at`, `finished_at`, `skip_reason` (luật R12) |
+| `notification_log` | Nhật ký gửi: mỗi lần thử gửi hoặc bỏ qua một nhắc ghi một dòng (`SENT`, `FAILED`, `SKIPPED`) |
 
 Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`): xóa `goal` thì `project.goal_id` về `NULL`; xóa `project` thì `task.project_id` về `NULL` (task về Inbox) và `calendar_event.project_id` về `NULL`; xóa `task` thì `blocked_by_task_id` và `calendar_event.task_id` của các dòng khác về `NULL`, còn `task_reschedule_history`, `reminder`, `task_tag` và subtask bị xóa theo (`CASCADE`); xóa `tag` thì gỡ khỏi mọi task; xóa `calendar_event` thì xóa nhắc việc của nó; xóa `reminder` thì `notification_log.reminder_id` về `NULL` (nhật ký vẫn giữ). **Luật nghiệp vụ** (trạng thái, tiến độ, dời hạn, đóng và mở lại Project, Goal) nằm ở cùng file SRS, mục R1 đến R12; luật của lịch ở mục E1 đến E8.
 
@@ -60,7 +60,7 @@ Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestData
   * `docs/OpenApiConfig.java`: thông tin tài liệu API và nút Authorize (bearer JWT) của Swagger UI.
   * `backend/src/main/resources/application-dev.properties`: chỉ nạp ở profile `dev`, bật tài liệu API.
   * `backend/src/main/resources/application.properties`: cấu hình datasource, Flyway, xác thực.
-  * `backend/src/main/resources/db/migration/`: **nguồn chuẩn** của cấu trúc CSDL. `V1__init.sql` (10 bảng, khóa ngoại, chỉ mục, `CHECK`), `V2__task_state_guards.sql` (`task.cancelled_at` và `CHECK` nối trạng thái với mốc thời gian), `V3__goal_project_completed_at.sql` (`completed_at` của Goal và Project), `V4__reschedule_history_changed.sql` (không ghi dòng dời hạn không đổi gì), `V5__calendar_event_all_day_check.sql` (sự kiện cả ngày dài ít nhất một ngày).
+  * `backend/src/main/resources/db/migration/`: **nguồn chuẩn** của cấu trúc CSDL. `V1__init.sql` (10 bảng, khóa ngoại, chỉ mục, `CHECK`), `V2__task_state_guards.sql` (`task.cancelled_at` và `CHECK` nối trạng thái với mốc thời gian), `V3__goal_project_completed_at.sql` (`completed_at` của Goal và Project), `V4__reschedule_history_changed.sql` (không ghi dòng dời hạn không đổi gì), `V5__calendar_event_all_day_check.sql` (sự kiện cả ngày dài ít nhất một ngày), `V6__reminder_delivery.sql` (trạng thái gửi của nhắc việc: `SKIPPED`, số lần thử, lúc thử tiếp, lúc xong, lý do bỏ qua).
 * `frontend/`: giao diện React (Vite, TypeScript, Tailwind, shadcn).
   * `vite.config.ts`: cấu hình Vite, gồm proxy `/api` sang backend khi chạy dev.
   * `src/lib/api/schema.d.ts`: kiểu dữ liệu API **do máy sinh** (`npm run gen:api`), không sửa tay.
@@ -85,7 +85,7 @@ Các lệnh dưới đây dùng PowerShell trên Windows. Cần cài sẵn Docke
    ```powershell
    Copy-Item .env.example .env
    ```
-   Mở `.env` và đặt `POSTGRES_PASSWORD` (thay giá trị mẫu). `POSTGRES_DB` và `POSTGRES_USER` có thể giữ nguyên. Hai biến tùy chọn `POSTGRES_HOST`, `POSTGRES_PORT` mặc định là `localhost` và `5433`. Đặt thêm ba biến xác thực `APP_ADMIN_USERNAME`, `APP_ADMIN_PASSWORD`, `APP_JWT_SECRET` (xem mục [Xác thực](#xác-thực)); backend không khởi động nếu hai biến đầu để trống.
+   Mở `.env` và đặt `POSTGRES_PASSWORD` (thay giá trị mẫu). `POSTGRES_DB` và `POSTGRES_USER` có thể giữ nguyên. Hai biến tùy chọn `POSTGRES_HOST`, `POSTGRES_PORT` mặc định là `localhost` và `5433`. Đặt thêm ba biến xác thực `APP_ADMIN_USERNAME`, `APP_ADMIN_PASSWORD`, `APP_JWT_SECRET` (xem mục [Xác thực](#xác-thực)); backend không khởi động nếu hai biến đầu để trống. Đặt `APP_NOTIFY_SENDER=log` (chế độ gửi nhắc việc, bắt buộc, xem mục [API Nhắc việc](#api-nhắc-việc)).
 2. **Dựng PostgreSQL** ở thư mục gốc dự án:
    ```powershell
    docker compose up -d
@@ -211,15 +211,15 @@ Tất cả endpoint cần token. Luật đầy đủ (R1 đến R12) ở `Docume
 | `PUT` | `/{id}/status` | 200. Đặt `TODO`, `IN_PROGRESS` hoặc `DONE` cho task lá |
 | `POST` | `/{id}/reopen` | 200. Mở lại task DONE hoặc CANCELLED (task lá về TODO, 0) |
 | `POST` | `/{id}/cancel` | 200. Hủy task đang mở (task DONE trả 409, phải Mở lại trước). Task cha hủy luôn các subtask đang mở với cùng một `cancelledAt`; subtask DONE giữ nguyên (R6) |
-| `PUT` | `/{id}/due-at` | 200. Đổi hạn, **đường duy nhất** đổi `dueAt` sau lúc tạo: ghi một dòng lịch sử cùng transaction (kể cả đặt hạn lần đầu và bỏ hạn); `dueAt` rỗng là bỏ hạn; `reason` tùy chọn tối đa 255 ký tự; hạn không đổi thì không ghi gì |
+| `PUT` | `/{id}/due-at` | 200. Đổi hạn, **đường duy nhất** đổi `dueAt` sau lúc tạo: ghi một dòng lịch sử cùng transaction (kể cả đặt hạn lần đầu và bỏ hạn); `dueAt` rỗng là bỏ hạn; `reason` tùy chọn tối đa 255 ký tự; hạn không đổi thì không ghi gì. Cùng transaction, các nhắc `PENDING` của task dời theo **số ngày** chênh lệch và giữ giờ trong ngày (R12) |
 | `GET` | `/{id}/reschedules` | 200, lịch sử dời hạn, mới nhất trước (`oldDueAt` vắng mặt = lần đặt đầu, `newDueAt` vắng mặt = bỏ hạn) |
 | `DELETE` | `/{id}` | 204. Xóa luôn subtask, nhắc việc, liên kết Tag, lịch sử dời hạn; tính lại task cha nếu là subtask |
 
-Ghi chú hành vi: task có subtask khác CANCELLED thì `hasEligibleSubtasks = true` và status, progress do subtask quyết định (đặt tay trả 409); subtask chỉ một cấp và luôn cùng Project với cha; việc mở không đưa được vào khối đã đóng (Project COMPLETED/ARCHIVED, Goal đã đóng, task cha CANCELLED) và việc đã đóng không mở lại được trong khối đó (409). Hủy là đóng việc nên được phép cả trong khối đã đóng.
+Phản hồi có `dueLocalDate` (ngày của `dueAt` theo múi giờ tài khoản, do máy chủ tính) khi task có hạn, để giao diện không phải dùng múi giờ trình duyệt. Ghi chú hành vi: task có subtask khác CANCELLED thì `hasEligibleSubtasks = true` và status, progress do subtask quyết định (đặt tay trả 409); subtask chỉ một cấp và luôn cùng Project với cha; việc mở không đưa được vào khối đã đóng (Project COMPLETED/ARCHIVED, Goal đã đóng, task cha CANCELLED) và việc đã đóng không mở lại được trong khối đó (409). Hủy là đóng việc nên được phép cả trong khối đã đóng.
 
 **Chặn lẫn nhau** (`blockedByTaskId`): mỗi task bị chặn bởi tối đa một task, nhiều task có thể cùng chờ một task, được chặn xuyên Project và Inbox. `blocked = true` chỉ là **cờ hiển thị** tính khi đọc (task đang mở và task chặn còn mở), không ép buộc trạng thái. Backend từ chối (409) khi tạo vòng chờ nhau (vòng thẳng, vòng dài, vòng ngầm qua quan hệ cha chờ các con) và khi task cha và subtask của nó chặn nhau; tự chặn chính mình hoặc task chặn không tồn tại là 400. Xóa task chặn thì DB gỡ chặn cho các task đang chờ (`ON DELETE SET NULL`). Luật nằm ở `task/BlockingRules.java` (lớp thuần).
 
-**Mã lỗi nghiệp vụ (409):** phản hồi có dạng chuẩn RFC 9457 (`type`, `title`, `status`, `detail`) cộng trường **`code`** là một giá trị của `work/ConflictCode.java` (ví dụ `BLOCK_CYCLE`, `PARENT_CHILD_BLOCK`, `SUBTASK_DEPTH`, `HAS_SUBTASKS`, `PARENT_CANCELLED`, `PARENT_DERIVED`, `PROJECT_CLOSED`, `GOAL_CLOSED`, `TASK_CANCELLED`, `NOT_REOPENABLE`, `NOT_CANCELABLE`, `GOAL_HAS_ACTIVE_PROJECTS`, `PROJECT_HAS_OPEN_TASKS`, `INVALID_STATUS`; `CONFLICT` là mặc định). Giao diện đọc `code` để hiển thị đúng lý do (`describeApiError` nhận thêm bảng mã sang thông báo); `detail` chỉ dành cho lập trình viên. Tên mã là hợp đồng API nên đổi tên phải sửa cả giao diện. Lỗi 400, 404, 401 giữ nguyên, giao diện chỉ cần mã trạng thái.
+**Mã lỗi nghiệp vụ (409):** phản hồi có dạng chuẩn RFC 9457 (`type`, `title`, `status`, `detail`) cộng trường **`code`** là một giá trị của `work/ConflictCode.java` (ví dụ `BLOCK_CYCLE`, `PARENT_CHILD_BLOCK`, `SUBTASK_DEPTH`, `HAS_SUBTASKS`, `PARENT_CANCELLED`, `PARENT_DERIVED`, `PROJECT_CLOSED`, `GOAL_CLOSED`, `TASK_CANCELLED`, `NOT_REOPENABLE`, `NOT_CANCELABLE`, `GOAL_HAS_ACTIVE_PROJECTS`, `PROJECT_HAS_OPEN_TASKS`, `INVALID_STATUS`, `REMINDER_NOT_FAILED`; `CONFLICT` là mặc định). Giao diện đọc `code` để hiển thị đúng lý do (`describeApiError` nhận thêm bảng mã sang thông báo); `detail` chỉ dành cho lập trình viên. Tên mã là hợp đồng API nên đổi tên phải sửa cả giao diện. Lỗi 400, 404, 401 giữ nguyên, giao diện chỉ cần mã trạng thái.
 
 ### API Calendar Event
 Tất cả endpoint cần token. Luật đầy đủ (E1 đến E8) ở `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`. **Ngày giờ trong API là giờ địa phương theo `app_user.timezone`** (mặc định `Asia/Ho_Chi_Minh`), không phải UTC và không theo múi giờ trình duyệt; mọi phép quy đổi nằm ở `event/EventTimes.java`.
@@ -230,10 +230,58 @@ Tất cả endpoint cần token. Luật đầy đủ (E1 đến E8) ở `Documen
 | `GET` | `/agenda?from=YYYY-MM-DD&to=YYYY-MM-DD` | 200, mỗi ngày một mục (kể cả ngày trống), kèm `timezone` và `today`. `from`, `to` **bao gồm**; bỏ trống là hôm nay đến 30 ngày sau; `to < from` hoặc quá 366 ngày là 400 |
 | `GET` | `/{id}` | 200, hoặc 404 |
 | `POST` | `/` | 201. Gửi `title`, `allDay`, `startDate`, `endDate` (**bao gồm**) và khi không cả ngày thì `startTime`, `endTime` (`HH:mm`); `description`, `location`, `projectId`, `taskId` tùy chọn. 400 nếu thời gian sai (kết thúc trước bắt đầu, cả ngày mà có giờ, có giờ mà thiếu giờ), Project hoặc task không tồn tại, hoặc Project khác Project của task |
-| `PUT` | `/{id}` | 200, thay toàn bộ; cùng luật như `POST` |
+| `PUT` | `/{id}` | 200, thay toàn bộ; cùng luật như `POST`. Đổi giờ bắt đầu hoặc đổi giữa cả ngày và có giờ thì các nhắc `PENDING` dời cùng transaction: có giờ cả trước và sau thì dời đúng độ lệch, còn lại dời theo số ngày và giữ giờ (R12) |
 | `DELETE` | `/{id}` | 204. Xóa luôn nhắc việc của sự kiện |
 
 Phản hồi của sự kiện có cả giờ địa phương (`startDate` đến `endTime`) và mốc tuyệt đối trong DB (`startAt`, `endAt`, trong đó `endAt` **loại trừ**: cả ngày "20 đến 22" có `endAt` là 00:00 ngày 23 theo giờ địa phương). Ghi chú hành vi: có `taskId` mà `projectId` trống thì máy chủ tự điền Project của task; sau khi lưu, task đổi Project hay bị xóa thì sự kiện vẫn giữ Project đã lưu; xóa task hoặc Project chỉ gỡ liên kết (`SET NULL`); đổi trạng thái task không đổi sự kiện. Trong agenda, sự kiện qua nửa đêm hoặc nhiều ngày hiện ở mỗi ngày nó phủ (`startTime` vắng mặt nếu bắt đầu từ hôm trước, `endTime` vắng mặt nếu kéo sang hôm sau), sự kiện cả ngày nằm đầu ngày.
+
+### API Nhắc việc
+Tất cả endpoint cần token. Luật đầy đủ ở mục R12 của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`; mọi luật (gửi, bỏ qua, thử lại, Gửi lại, dời giờ) nằm ở `reminder/ReminderRules.java` (lớp thuần). **Ngày giờ nhắc là giờ địa phương theo `app_user.timezone`** như sự kiện; quy đổi qua `event/EventTimes.java`. Nhắc tạo qua API riêng này **sau khi** task hoặc sự kiện đã lưu, nên hợp đồng API của task và sự kiện không đổi. Việc **gửi** nhắc do bộ lập lịch làm (mục **Bộ lập lịch** bên dưới).
+
+| Method | Đường dẫn | Kết quả |
+|---|---|---|
+| `GET` | `/api/tasks/{taskId}/reminders?includeSubtasks=true` | 200, xếp theo giờ nhắc; `includeSubtasks=true` gồm cả nhắc của subtask (đếm cho hộp xóa task). Task không tồn tại: 404 |
+| `POST` | `/api/tasks/{taskId}/reminders` | 201. Gửi `date` (`YYYY-MM-DD`), `time` (`HH:mm`). Thiếu trường hoặc giờ đã qua: 400; task không tồn tại: 404 |
+| `GET`, `POST` | `/api/events/{eventId}/reminders` | Như trên, cho sự kiện |
+| `DELETE` | `/api/reminders/{id}` | 204; nhật ký gửi của nhắc vẫn giữ. Không có: 404 |
+| `POST` | `/api/reminders/{id}/resend` | 200. Gửi lại một nhắc `FAILED` (kể cả đã quá 12 giờ): về `PENDING`, `attempts` về 0, thử ngay. Không phải `FAILED`: 409 `REMINDER_NOT_FAILED` |
+| `POST` | `/api/reminders/resend-recent` | 200 `{count}`. Gửi lại hàng loạt, **chỉ** các nhắc `FAILED` có giờ nhắc trong cửa sổ gửi bù |
+| `POST` | `/api/reminders/delete-stale-failed` | 200 `{count}`. Xóa hàng loạt các nhắc `FAILED` đã quá cửa sổ gửi bù (giao diện hỏi xác nhận kèm số lượng trước) |
+| `GET` | `/api/reminders/attention` | 200 `{failed, skippedLate}` cho hai banner: mọi nhắc `FAILED` (mới nhất trước) và nhắc `SKIPPED` vì `LATE` trong 48 giờ qua. Mỗi mục có `reminder`, `targetTitle`, `lastMessage` (lý do lỗi cuối, nếu có), `resendableInBulk` |
+
+Phản hồi của nhắc có giờ địa phương (`date`, `time`) và mốc tuyệt đối (`remindAt`), cùng trạng thái gửi (`status`, `attempts`, `nextAttemptAt`, `finishedAt`, `skipReason`). Cửa sổ gửi bù đặt ở `app.reminder.catch-up-window` (mặc định trong `application.properties`: `12h`).
+
+**Bộ lập lịch** (`reminder/ReminderScheduler.java`, `ReminderDispatcher.java`, `ReminderStore.java`): một luồng quét mỗi phút, lần sau bắt đầu khi lần trước xong. Mỗi vòng lấy tối đa 50 nhắc `PENDING` đã tới lúc xét (lần thử tiếp nếu có, không thì giờ nhắc), sớm nhất trước. Mỗi nhắc xử lý và bắt lỗi riêng, mỗi bước CSDL một transaction riêng, gọi kênh gửi **ngoài** transaction; lỗi bất ngờ ở một nhắc tính là một lần thử (theo lịch 1, 4, 10 phút) và không chặn nhắc sau. Mỗi lần thử hoặc bỏ qua ghi một dòng `notification_log`. Hết vòng ghi mốc "quét thành công" (`ReminderScanStatus`, lát 5.7 đưa ra health). Tin nhắn là chữ thường, giờ theo múi giờ tài khoản, ví dụ `Nhắc việc: Nộp CV` / `Hạn: 23:59 27/12/2026` / `(Trễ 3 giờ)`.
+
+| Thuộc tính | Mặc định | Ý nghĩa |
+|---|---|---|
+| `app.notify.sender` | **không có**, lấy từ biến `APP_NOTIFY_SENDER` | `log`: chỉ ghi tin vào log và coi như đã gửi (dev, test). `telegram`: gửi thật (mục **Telegram** bên dưới). Thiếu hoặc sai thì backend **không khởi động**, vì gửi vào log mà vẫn ghi `SENT` là lỗi im lặng nặng nhất. Dòng log khởi động ghi chế độ đang dùng |
+| `app.reminder.scheduler.enabled` | `true` | Tắt bộ lập lịch. Cấu hình test luôn tắt (test gọi thẳng `ReminderDispatcher` với đồng hồ cố định) |
+| `app.reminder.poll-interval` | `PT1M` | Chu kỳ quét, dạng ISO-8601 |
+| `app.reminder.batch-size` | `50` | Số nhắc tối đa mỗi vòng |
+| `app.reminder.catch-up-window` | `12h` | Cửa sổ gửi bù và gửi lại hàng loạt |
+| `app.telegram.bot-token` | trống, lấy từ `APP_TELEGRAM_BOT_TOKEN` | Bắt buộc khi `telegram` |
+| `app.telegram.chat-id` | trống, lấy từ `APP_TELEGRAM_CHAT_ID` | Bắt buộc khi `telegram`; đồng bộ vào `app_user.telegram_chat_id` mỗi lần khởi động (như tên đăng nhập), để trống thì cột về rỗng |
+| `app.telegram.api-base-url` | `https://api.telegram.org` | Địa chỉ Bot API (test dùng máy chủ giả trên localhost) |
+
+**Telegram** (`reminder/TelegramNotificationSender.java`, `TelegramReply.java`): gọi `sendMessage` của Bot API bằng `HttpClient` của JDK, gửi dạng form, tin là chữ thường (không `parse_mode`). Chờ kết nối 5 giây, chờ phản hồi 10 giây. Phân loại: 2xx kèm `ok=true` là gửi được; 429 là lỗi tạm thời, chờ ít nhất `retry_after`; 5xx, lỗi mạng, hết thời gian chờ là lỗi tạm thời; còn lại (400 sai `chat_id`, 401 sai token, 403 bot bị chặn, 404) là lỗi cố định, `FAILED` ngay.
+
+**Chống lộ token:** token chỉ nằm trong `.env` hoặc `app.env` và trong URL gọi Telegram. Lớp gửi không ghi log; lý do lỗi (vào `notification_log` và banner) chỉ gồm mã HTTP, mô tả của Telegram và **tên** loại lỗi, không bao giờ dùng thông điệp của lỗi kết nối (thường kèm cả URL); nếu lý do lỡ chứa token thì thay bằng `***`. Token sai định dạng bị từ chối lúc khởi động mà không in lại token. Không bật log gỡ lỗi của HTTP client (thuộc tính JVM `jdk.httpclient.HttpClient.log`).
+
+Cài lần đầu (dev hoặc bản thật):
+1. Tạo bot bằng BotFather trong Telegram, lấy token dạng `123456789:AA...`. Mở bot và gửi `/start` để bot được phép nhắn cho bạn.
+2. Lấy `chat_id`: chạy trong terminal của chính bạn (URL có token, đừng dán vào chỗ chia sẻ):
+   ```powershell
+   Invoke-RestMethod "https://api.telegram.org/bot<TOKEN>/getUpdates" | ConvertTo-Json -Depth 6
+   ```
+   Tìm `message.chat.id`.
+3. Ghi vào `.env` (dev) hoặc `app.env` (máy chủ): `APP_NOTIFY_SENDER=telegram`, `APP_TELEGRAM_BOT_TOKEN=...`, `APP_TELEGRAM_CHAT_ID=...`. Khởi động lại; dòng log phải là `Che do gui nhac: telegram`.
+
+Thử gửi thật trên dev: đặt ba biến trên trong `.env`, tạo một nhắc 2 phút sau qua Swagger, chờ tin tới điện thoại, rồi trả `.env` về `APP_NOTIFY_SENDER=log` để dev không nhắn vào điện thoại nữa.
+
+> **Chưa phát hành bản có bộ lập lịch lên máy chủ trước lát 5.6.** `app.env` trên máy chủ chưa có `APP_NOTIFY_SENDER`, nên bản mới sẽ không khởi động. Lát 5.6 thêm biến này và cho script phát hành kiểm trước.
+
+`GET /api/clock` (cần token) trả `{timezone, today, now}` theo múi giờ tài khoản, `now` tính đến phút: nguồn "hôm nay" và "bây giờ" duy nhất của giao diện (tắt nút chọn nhanh nhắc việc đã qua giờ; sau này dùng cho lịch).
 
 ### Chạy frontend
 Dùng Node **24.11.0**, cùng bản với `Dockerfile` (tối thiểu 22.22.0 do React Router 8). Nâng Node ở máy dev thì sửa dòng `FROM node:...` trong `Dockerfile` cùng lúc. Các lệnh chạy trong thư mục `frontend/`.
@@ -514,7 +562,7 @@ docker compose up -d
 Lệnh `down -v` **xóa toàn bộ dữ liệu** trong volume `pis_pgdata`, gồm cả `pis_db` và `pis_test`. Chỉ dùng khi không cần giữ dữ liệu. Sau khi dựng lại, Docker tạo lại cả hai database; bảng `app_user` trống và lần khởi động backend kế tiếp tự tạo lại tài khoản chủ từ `.env`.
 
 ### Áp dụng migration có CHECK mới
-V2, V3, V4 và V5 thêm ràng buộc `CHECK`. `ADD CONSTRAINT` sẽ báo lỗi (và backend không khởi động) nếu dữ liệu cũ vi phạm. Migration **không điền tạm** mốc thời gian cho dòng cũ, vì điền theo đoán là bịa ra dữ liệu hành vi. Trước lần chạy backend đầu tiên có các file này, kiểm tra bốn con số:
+V2 đến V6 thêm ràng buộc `CHECK`. `ADD CONSTRAINT` sẽ báo lỗi (và backend không khởi động) nếu dữ liệu cũ vi phạm. Migration **không điền tạm** mốc thời gian cho dòng cũ, vì điền theo đoán là bịa ra dữ liệu hành vi. Trước lần chạy backend đầu tiên có các file này, kiểm tra bốn con số:
 ```powershell
 docker exec -it pis_postgres psql -U pis_user -d pis_db -c "select (select count(*) from core.task) as task, (select count(*) from core.goal where status = 'COMPLETED') as goal_completed, (select count(*) from core.project where status = 'COMPLETED') as project_completed, (select count(*) from core.task_reschedule_history) as reschedule;"
 ```
@@ -522,11 +570,16 @@ Cả bốn phải bằng 0. Nếu khác 0, xem từng dòng và sửa hoặc xó
 ```powershell
 docker exec -it pis_postgres psql -U pis_user -d pis_db -c "select count(*) as all_day_too_short from core.calendar_event where is_all_day and end_at <= start_at;"
 ```
+Riêng `V6` (trạng thái gửi của nhắc việc), CSDL đã chạy tới V5 chỉ cần kiểm số nhắc khác `PENDING` bằng 0 (trước V6 chưa có mã nào ghi nhắc việc, nên con số này phải là 0; nếu khác 0 thì đừng điền tạm `finished_at`, xem từng dòng trước):
+```powershell
+docker exec -it pis_postgres psql -U pis_user -d pis_db -c "select count(*) as reminder_not_pending from core.reminder where status <> 'PENDING';"
+```
+Bản thật trên máy chủ kiểm cùng câu đó trước lần phát hành đầu tiên có V6 (lát 5.6).
 Sau khi backend chạy, xác nhận:
 ```powershell
 docker exec -it pis_postgres psql -U pis_user -d pis_db -c "select version, description, success from core.flyway_schema_history order by installed_rank;"
 ```
-Phải thấy năm dòng (1 đến 5), cột `success` đều là `t`.
+Phải thấy sáu dòng (1 đến 6), cột `success` đều là `t`.
 
 ### Quy tắc khi thay đổi CSDL
 * `V1__init.sql` đã được làm lại một lần (từ 13 bảng xuống 10 bảng) khi chưa có dữ liệu thật. Từ khi có dữ liệu cần giữ thì **không sửa V1 nữa**, vì Flyway lưu checksum và sẽ báo lỗi `Migration checksum mismatch`.

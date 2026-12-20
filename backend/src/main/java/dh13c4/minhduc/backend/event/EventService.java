@@ -1,6 +1,7 @@
 package dh13c4.minhduc.backend.event;
 
 import dh13c4.minhduc.backend.project.ProjectRepository;
+import dh13c4.minhduc.backend.reminder.ReminderService;
 import dh13c4.minhduc.backend.task.Task;
 import dh13c4.minhduc.backend.task.TaskRepository;
 import dh13c4.minhduc.backend.user.AccountTimeZone;
@@ -32,6 +33,7 @@ public class EventService {
     private final CalendarEventRepository events;
     private final ProjectRepository projects;
     private final TaskRepository tasks;
+    private final ReminderService reminders;
     private final AccountTimeZone accountTimeZone;
     private final Clock clock;
 
@@ -39,11 +41,13 @@ public class EventService {
             CalendarEventRepository events,
             ProjectRepository projects,
             TaskRepository tasks,
+            ReminderService reminders,
             AccountTimeZone accountTimeZone,
             Clock clock) {
         this.events = events;
         this.projects = projects;
         this.tasks = tasks;
+        this.reminders = reminders;
         this.accountTimeZone = accountTimeZone;
         this.clock = clock;
     }
@@ -129,12 +133,17 @@ public class EventService {
         return EventResponse.from(events.saveAndFlush(event), zone);
     }
 
+    /** Sua su kien; doi gio bat dau hoac kieu (ca ngay, co gio) thi doi cac nhac PENDING cung transaction (R12). */
     @Transactional
     public EventResponse update(Long id, EventRequest request) {
         ZoneId zone = accountTimeZone.current();
         CalendarEvent event = find(id);
+        Instant oldStartAt = event.getStartAt();
+        boolean oldAllDay = event.isAllDay();
         apply(request, event, zone);
-        return EventResponse.from(events.saveAndFlush(event), zone);
+        CalendarEvent saved = events.saveAndFlush(event);
+        reminders.shiftForEvent(saved.getId(), oldStartAt, oldAllDay, saved.getStartAt(), saved.isAllDay(), zone);
+        return EventResponse.from(saved, zone);
     }
 
     @Transactional

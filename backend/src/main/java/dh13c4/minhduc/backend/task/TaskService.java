@@ -3,13 +3,16 @@ package dh13c4.minhduc.backend.task;
 import dh13c4.minhduc.backend.goal.GoalRepository;
 import dh13c4.minhduc.backend.project.Project;
 import dh13c4.minhduc.backend.project.ProjectRepository;
+import dh13c4.minhduc.backend.reminder.ReminderService;
 import dh13c4.minhduc.backend.tag.TagRepository;
 import dh13c4.minhduc.backend.task.TaskStateRules.State;
+import dh13c4.minhduc.backend.user.AccountTimeZone;
 import dh13c4.minhduc.backend.work.ConflictCode;
 import dh13c4.minhduc.backend.work.WorkStatus;
 import dh13c4.minhduc.backend.work.WorkTransitionException;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -42,6 +45,8 @@ public class TaskService {
     private final ProjectRepository projects;
     private final GoalRepository goals;
     private final TagRepository tags;
+    private final ReminderService reminders;
+    private final AccountTimeZone accountTimeZone;
     private final Clock clock;
 
     public TaskService(
@@ -50,12 +55,16 @@ public class TaskService {
             ProjectRepository projects,
             GoalRepository goals,
             TagRepository tags,
+            ReminderService reminders,
+            AccountTimeZone accountTimeZone,
             Clock clock) {
         this.tasks = tasks;
         this.rescheduleHistory = rescheduleHistory;
         this.projects = projects;
         this.goals = goals;
         this.tags = tags;
+        this.reminders = reminders;
+        this.accountTimeZone = accountTimeZone;
         this.clock = clock;
     }
 
@@ -292,7 +301,8 @@ public class TaskService {
 
     /**
      * Doi han (duong DUY NHAT doi due_at sau luc tao, R10): ghi mot dong lich su cung transaction. Han moi rong
-     * la bo han. Han khong doi thi khong ghi gi (V4 cam dong khong doi).
+     * la bo han. Han khong doi thi khong ghi gi (V4 cam dong khong doi). Cung transaction, cac nhac PENDING cua task
+     * doi theo so ngay chenh lech va giu gio trong ngay (R12).
      */
     @Transactional
     public TaskResponse reschedule(Long id, Instant requestedDueAt, String reason) {
@@ -314,6 +324,7 @@ public class TaskService {
         row.setReason(reason == null || reason.isBlank() ? null : reason.strip());
         row.setSource(RescheduleSource.USER);
         rescheduleHistory.saveAndFlush(row);
+        reminders.shiftForTaskDue(task.getId(), oldDueAt, newDueAt, accountTimeZone.current());
         return toResponse(task);
     }
 
@@ -476,7 +487,7 @@ public class TaskService {
         Task blocker = task.getBlockedByTaskId() == null
                 ? null
                 : tasks.findById(task.getBlockedByTaskId()).orElse(null);
-        return TaskResponse.from(task, hasEligibleChildren(task), blocker);
+        return TaskResponse.from(task, hasEligibleChildren(task), blocker, accountTimeZone.current());
     }
 
     private List<TaskResponse> toResponses(List<Task> found) {
@@ -491,6 +502,7 @@ public class TaskService {
                 .map(Task::getBlockedByTaskId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
+        ZoneId zone = accountTimeZone.current();
         Map<Long, Task> blockers = blockerIds.isEmpty()
                 ? Map.of()
                 : tasks.findAllById(blockerIds).stream()
@@ -499,7 +511,8 @@ public class TaskService {
                 .map(task -> TaskResponse.from(
                         task,
                         eligibleChildren.getOrDefault(task.getId(), 0L) > 0,
-                        task.getBlockedByTaskId() == null ? null : blockers.get(task.getBlockedByTaskId())))
+                        task.getBlockedByTaskId() == null ? null : blockers.get(task.getBlockedByTaskId()),
+                        zone))
                 .toList();
     }
 

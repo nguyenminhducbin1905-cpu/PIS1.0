@@ -2,6 +2,7 @@ package dh13c4.minhduc.backend.event;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -78,8 +79,8 @@ public final class EventTimes {
         if (local.startTime() == null || local.endTime() == null) {
             throw invalid("Su kien co gio can gio bat dau va gio ket thuc");
         }
-        Instant startAt = ZonedDateTime.of(local.startDate(), local.startTime(), zone).toInstant();
-        Instant endAt = ZonedDateTime.of(local.endDate(), local.endTime(), zone).toInstant();
+        Instant startAt = toInstant(local.startDate(), local.startTime(), zone);
+        Instant endAt = toInstant(local.endDate(), local.endTime(), zone);
         if (endAt.isBefore(startAt)) {
             throw invalid("Gio ket thuc phai tu gio bat dau tro di");
         }
@@ -94,6 +95,19 @@ public final class EventTimes {
             return new LocalSpan(true, start.toLocalDate(), end.toLocalDate().minusDays(1), null, null);
         }
         return new LocalSpan(false, start.toLocalDate(), end.toLocalDate(), start.toLocalTime(), end.toLocalTime());
+    }
+
+    /**
+     * Mot ngay gio dia phuong sang moc tuyet doi (gio bat dau, ket thuc cua su kien; gio nhac viec, SRS R12). Gio roi
+     * vao khoang nhay gio mua he (Viet Nam khong co) thi theo quy tac cua ZonedDateTime.of.
+     */
+    public static Instant toInstant(LocalDate date, LocalTime time, ZoneId zone) {
+        return ZonedDateTime.of(date, time, zone).toInstant();
+    }
+
+    /** Moc tuyet doi sang ngay gio dia phuong; nguoc chieu cua {@link #toInstant}. */
+    public static LocalDateTime toLocalDateTime(Instant instant, ZoneId zone) {
+        return LocalDateTime.ofInstant(instant, zone);
     }
 
     /** 00:00 cua mot ngay theo mui gio tai khoan, la moc tuyet doi. */
