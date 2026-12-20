@@ -187,3 +187,43 @@ Phương án đã chọn: **A** (giữ `timestamptz`, máy chủ quy đổi theo
 **E7. Điều kiện xem lại (chuyển sang phương án B, cột `DATE` cho sự kiện cả ngày).** Khi thêm chức năng đổi múi giờ tài khoản (bắt buộc neo lại toàn bộ sự kiện cả ngày trong cùng transaction), hoặc khi worker Python hay báo cáo SQL tự đọc sự kiện cả ngày từ DB (lúc đó "đúng một lớp quy đổi" không còn đúng). Chuyển sang B là một migration kèm backfill từ `is_all_day` và `app_user.timezone`. Trong 1.0, `app_user.timezone` chỉ đọc (chưa có nơi đổi).
 
 **E8. Nhắc việc của sự kiện** theo R12: dời khi đổi giờ bắt đầu hoặc đổi giữa cả ngày và có giờ, nút chọn nhanh, hộp xác nhận xóa. **[Mới 20/12/2026]**
+
+---
+
+## A5 bổ sung: Trang Hôm nay (bước 6a) **[Mới 20/12/2026]**
+
+Trả lời câu hỏi "hôm nay làm gì, cái gì đã trễ". Luật phân loại nằm ở **máy chủ** (một lớp thuần, có test), để giao diện web, lệnh Telegram "xem việc hôm nay" (FR-TG-02) và tóm tắt đầu ngày (FR-PRO-01) dùng chung một luật. Không có migration.
+
+**T1. Phạm vi và tên.** API `GET /api/today`, trang "Hôm nay" là trang chủ `/` của giao diện. Trang chỉ đọc; thao tác trên trang (Xong, Dời hạn) dùng lại thao tác task có sẵn (R3, R10). Trang này **không phải thống kê**: tỷ lệ hoàn thành, số lần dời hạn và các số đo khác vẫn là mục thống kê của phạm vi 1.0, làm sau; tên `dashboard` để dành cho phần đó.
+
+**T2. Thời điểm.** `now` lấy từ đồng hồ máy chủ; `today` là ngày của `now` theo `app_user.timezone`. Mọi ranh giới ngày tính theo múi giờ tài khoản, qua `EventTimes` (như E6). Phản hồi kèm `timezone`, `today`, `now` để giao diện không dùng đồng hồ hay múi giờ trình duyệt.
+
+**T3. Task được xét.** Task **lá** (R1) đang mở (`TODO`, `IN_PROGRESS`), không nằm trong khối đã đóng (R7: Project hoặc Goal chứa nó không còn `ACTIVE`; đây cũng là định nghĩa "đích đã đóng" của R12). Task ở Inbox luôn được xét. Task cha (có con đủ điều kiện) không bao giờ có dòng riêng: trạng thái của nó suy ra từ con (R4) nên nút Xong vô nghĩa. Task bị chặn vẫn được xét và vẫn đánh Xong được: cờ chặn chỉ để hiển thị (lát C).
+
+**T4. Hạn hiệu lực.** Bằng `due_at` của chính task; nếu trống và task là subtask thì lấy `due_at` của task cha (subtask chỉ một cấp, R2); vẫn trống thì task không có hạn. Phản hồi ghi nguồn hạn (của chính task hay của task cha) và tên task cha. Hạn hiệu lực tính khi đọc, không lưu, không đổi R10: dời hạn luôn chỉ đổi hạn của chính task.
+
+**T5. Phân mục.** Mỗi task hiện **tối đa một lần** trên trang. Xét theo thứ tự, task rơi vào mục đầu tiên khớp:
+1. **Trong dòng sự kiện hôm nay** (T6).
+2. **Quá hạn:** hạn hiệu lực `< now`.
+3. **Hôm nay:** `now <=` hạn hiệu lực `<` 00:00 ngày mai. Task hạn 23:59 hôm nay ở đây đến hết ngày.
+4. **7 ngày tới:** ngày của hạn hiệu lực từ `today + 1` đến `today + 7`, **bao gồm cả hai đầu** (đủ 7 ngày, gồm cùng thứ của tuần sau). Gom theo ngày.
+5. **Đang làm:** task `IN_PROGRESS` chưa rơi vào mục nào ở trên (không có hạn, hoặc hạn sau `today + 7`).
+
+Task `TODO` không có hạn hoặc có hạn sau `today + 7` không hiện (vẫn ở trang Task). Thứ tự trong mỗi mục: hạn hiệu lực tăng dần (không có hạn xếp cuối), rồi ưu tiên (1 trước), rồi `task_id`.
+
+**T6. Sự kiện hôm nay.** Đúng luật E6 cho ngày `today`: gồm sự kiện qua nửa đêm từ hôm qua, sự kiện kết thúc đúng 00:00 hôm nay không hiện, thứ tự cả ngày rồi kéo dài từ hôm trước rồi giờ bắt đầu. Sự kiện gắn một task thỏa T3 thì task đó hiện **trong dòng sự kiện** (kèm nút Xong, và nhãn "Quá hạn" nếu hạn hiệu lực `< now`) và không hiện lại ở mục khác. Nhiều sự kiện hôm nay cùng gắn một task: task nằm ở sự kiện đầu tiên theo thứ tự trên; các sự kiện sau chỉ ghi tên task. Sự kiện gắn task không thỏa T3 (đã `DONE` hay `CANCELLED`, là task cha, nằm trong khối đã đóng) chỉ ghi tên task và trạng thái, không có nút.
+
+**T7. Số đếm "xong trong 7 ngày".** Số task **lá** (xác định tại thời điểm truy vấn, mục Thống kê) ở trạng thái `DONE` có `completed_at` từ 00:00 ngày `today - 6` (theo múi giờ tài khoản) đến `now`. Không đếm task cha (đếm đôi). Tính mọi task lá, kể cả trong khối đã đóng và Inbox.
+
+**T8. Tiến độ Goal.** Các Goal `ACTIVE` kèm tiến độ theo R9, dùng đúng công thức hiện có (`ProgressCalculator`), không tính lại theo cách khác.
+
+**T9. Giao diện.**
+* Tự làm mới mỗi phút và khi quay lại tab, nên tab mở qua đêm tự sang ngày mới theo `today` của máy chủ.
+* Mục Quá hạn hiện 20 dòng đầu kèm "Hiện thêm N"; API vẫn trả đủ.
+* Nút **Xong** dùng thao tác đặt `DONE` có sẵn (R3). Task bị chặn hiện nhãn "Đang bị chặn bởi X", nút Xong vẫn bật.
+* Mục Quá hạn có nút **Dời hạn** (R10, thao tác dời hạn có sẵn) chỉ khi hạn là của chính task. Hạn kế thừa từ task cha thì ghi "hạn theo task cha X" và không có nút: dời ở subtask sẽ âm thầm gán cho nó một hạn riêng, phá luật kế thừa.
+* Subtask hiện kèm tên task cha. Banner nhắc việc (R12) giữ nguyên, trang không lặp lại.
+
+**T10. Để sau, ghi lại để không bỏ sót.**
+* **"Tuần này"** (số buổi xong trên tổng trong tuần của một task cha, ví dụ thể dục 2/5): cần luật mới (tuần bắt đầu thứ mấy, đếm theo hạn hay theo ngày xong, có tính subtask đã hủy không). Quyết ở buổi xem lại 27/12/2026 khi có dữ liệu dùng thật. Dữ liệu thật ngày 20/12/2026: 23 subtask, 18 có hạn riêng, 5 không có hạn.
+* **Thống kê** (T1).
