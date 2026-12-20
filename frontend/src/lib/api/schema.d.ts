@@ -452,6 +452,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/data/wipe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["wipe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -833,6 +849,20 @@ export interface components {
             /** Format: int32 */
             count: number;
         };
+        DataWipeRequest: {
+            password: string;
+            instanceName: string;
+        };
+        DataWipeResponse: {
+            deleted: components["schemas"]["TableCount"][];
+            /** Format: int32 */
+            recheckAfterSeconds: number;
+        };
+        TableCount: {
+            name: string;
+            /** Format: int32 */
+            count: number;
+        };
         LoginRequest: {
             username?: string;
             password?: string;
@@ -939,11 +969,6 @@ export interface components {
             tables: components["schemas"]["TableCount"][];
             wipeEnabled: boolean;
             instanceName?: string;
-        };
-        TableCount: {
-            name: string;
-            /** Format: int32 */
-            count: number;
         };
         DataExport: {
             format: string;
@@ -2003,6 +2028,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ReminderResponse"];
+                };
+            };
+        };
+    };
+    wipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataWipeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DataWipeResponse"];
                 };
             };
         };

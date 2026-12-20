@@ -58,6 +58,12 @@ expect "bien trung" 1 "APP_NOTIFY_SENDER xuat hien 2 lan" "$(valid)"$'\n'"APP_NO
 expect "CRLF" 1 "CRLF" "$(valid | sed 's/$/\r/')"$'\n'
 expect "thieu bien cu (JWT)" 1 "thieu APP_JWT_SECRET" "$(valid | grep -v '^APP_JWT_SECRET=')"$'\n'
 expect "chu thich va dong trong" 0 "" "# ghi chu"$'\n\n'"$(valid)"$'\n'
+expect "xoa toan bo dang bat" 1 "APP_DATA_WIPE_ENABLED dang bat" "$(valid)"$'\n'"APP_DATA_WIPE_ENABLED=true"$'\n'"APP_INSTANCE_NAME=server"$'\n'
+expect "xoa toan bo bat kieu yes" 1 "APP_DATA_WIPE_ENABLED dang bat" "$(valid)"$'\n'"APP_DATA_WIPE_ENABLED=yes"$'\n'
+expect "xoa toan bo dat false" 0 "" "$(valid)"$'\n'"APP_DATA_WIPE_ENABLED=false"$'\n'
+expect "xoa toan bo de trong" 0 "" "$(valid)"$'\n'"APP_DATA_WIPE_ENABLED="$'\n'
+expect "xoa toan bo lap dong" 1 "APP_DATA_WIPE_ENABLED xuat hien 2 lan" "$(valid)"$'\n'"APP_DATA_WIPE_ENABLED=false"$'\n'"APP_DATA_WIPE_ENABLED=true"$'\n'
+expect "ten moi truong lap dong" 1 "APP_INSTANCE_NAME xuat hien 2 lan" "$(valid)"$'\n'"APP_INSTANCE_NAME=server"$'\n'"APP_INSTANCE_NAME=dev"$'\n'
 
 echo
 echo "Xanh: $pass, do: $fail"

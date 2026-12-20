@@ -25,6 +25,14 @@ public class TelegramNotificationSender implements NotificationSender {
     static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
     static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
 
+    /**
+     * Thoi gian toi da cua mot lan gui (cho ket noi cong cho phan hoi). Xoa toan bo dung so nay de biet bao lau sau thi
+     * mot tin dang gui chac chan da xong (SRS D10), nen doi hai thoi gian cho tren thi lan kiem lai tu doi theo.
+     */
+    public static Duration maxAttemptDuration() {
+        return CONNECT_TIMEOUT.plus(REQUEST_TIMEOUT);
+    }
+
     /** Dinh dang token cua BotFather: so, dau hai cham, chu so va - _. */
     private static final Pattern TOKEN_FORMAT = Pattern.compile("\\d+:[A-Za-z0-9_-]+");
 

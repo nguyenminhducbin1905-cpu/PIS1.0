@@ -1,5 +1,6 @@
 package dh13c4.minhduc.backend.common;
 
+import dh13c4.minhduc.backend.data.DataWipeRejectedException;
 import dh13c4.minhduc.backend.work.WorkTransitionException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -16,6 +17,14 @@ public class ApiExceptionHandler {
     @ExceptionHandler(WorkTransitionException.class)
     ProblemDetail handleWorkTransition(WorkTransitionException exception) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+        problem.setProperty("code", exception.code().name());
+        return problem;
+    }
+
+    /** Xoa toan bo bi tu choi (SRS D8): 409 khi dang tat, 400 khi sai ten moi truong hoac mat khau. */
+    @ExceptionHandler(DataWipeRejectedException.class)
+    ProblemDetail handleWipeRejected(DataWipeRejectedException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(exception.code().status(), exception.getMessage());
         problem.setProperty("code", exception.code().name());
         return problem;
     }

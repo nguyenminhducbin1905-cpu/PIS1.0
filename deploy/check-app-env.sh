@@ -22,15 +22,31 @@ value_of() {
     sed -n "s/^$1=//p" "$FILE" | head -n 1
 }
 
-for key in "${REQUIRED[@]}"; do
-    count="$(grep -c "^$key=" "$FILE" || true)"
+# Bao loi neu bien xuat hien hon mot lan; tra 0 khi khong lap. Docker lay dong SAU CUNG, khong bao loi: hai dong khac
+# nhau la loi im lang.
+check_single() {
+    local count
+    count="$(grep -c "^$1=" "$FILE" || true)"
     if [ "$count" -gt 1 ]; then
-        # Docker lay dong SAU CUNG, khong bao loi: hai dong khac nhau la loi im lang.
-        problems+=("$key xuat hien $count lan (chi giu mot dong)")
-    elif [ -z "$(value_of "$key")" ]; then
+        problems+=("$1 xuat hien $count lan (chi giu mot dong)")
+        return 1
+    fi
+}
+
+for key in "${REQUIRED[@]}"; do
+    if check_single "$key" && [ -z "$(value_of "$key")" ]; then
         problems+=("thieu $key hoac de trong")
     fi
 done
+
+# Xoa toan bo (SRS D7, D12): ban that chi bat tam roi tat. Phat hanh khi bien con bat la quen tat, nen tu choi. Chi
+# chap nhan khong co dong, de trong, hoac dung chu false (Spring con hieu true/yes/on/1 la bat).
+check_single APP_DATA_WIPE_ENABLED || true
+check_single APP_INSTANCE_NAME || true
+wipe="$(value_of APP_DATA_WIPE_ENABLED)"
+if [ -n "$wipe" ] && [ "$wipe" != "false" ]; then
+    problems+=("APP_DATA_WIPE_ENABLED dang bat: bo dong do (hoac dat false) roi moi phat hanh (SRS D12)")
+fi
 
 sender="$(value_of APP_NOTIFY_SENDER)"
 if [ -n "$sender" ] && [ "$sender" != "telegram" ]; then
