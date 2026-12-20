@@ -79,7 +79,7 @@ try {
     Step "Chep len may chu ($SshHost)"
     ssh $SshHost "mkdir -p pis/incoming"
     Assert-Ok "ssh mkdir"
-    scp -r $tar deploy/docker-compose.prod.yml deploy/remote-release.sh db/init/01-init-schemas.sql deploy/backup "${SshHost}:pis/incoming/"
+    scp -r $tar deploy/docker-compose.prod.yml deploy/remote-release.sh deploy/check-app-env.sh db/init/01-init-schemas.sql deploy/backup "${SshHost}:pis/incoming/"
     Assert-Ok "scp"
 
     Step "Chay ban moi tren may chu"

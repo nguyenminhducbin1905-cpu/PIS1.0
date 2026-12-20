@@ -281,7 +281,7 @@ Cài lần đầu (dev hoặc bản thật):
 
 Thử gửi thật trên dev: đặt ba biến trên trong `.env`, tạo một nhắc 2 phút sau qua Swagger, chờ tin tới điện thoại, rồi trả `.env` về `APP_NOTIFY_SENDER=log` để dev không nhắn vào điện thoại nữa.
 
-> **Chưa phát hành bản có bộ lập lịch lên máy chủ trước lát 5.6.** `app.env` trên máy chủ chưa có `APP_NOTIFY_SENDER`, nên bản mới sẽ không khởi động. Lát 5.6 thêm biến này và cho script phát hành kiểm trước.
+> **Bản thật bắt buộc gửi qua Telegram.** Trước khi dump hay đụng vào bản đang chạy, `remote-release.sh` gọi `deploy/check-app-env.sh` kiểm `~/pis/app.env`: đủ biến bắt buộc, `APP_NOTIFY_SENDER=telegram` (từ chối `log`), token và `chat_id` đúng định dạng, không biến nào lặp hai lần, không xuống dòng kiểu Windows. Script chỉ in **tên** biến lỗi, không in giá trị. Nó cũng dừng nếu đồng hồ máy chủ chưa đồng bộ NTP (`timedatectl` phải có `System clock synchronized: yes`), vì giờ nhắc tính từ đồng hồ đó.
 
 `GET /api/clock` (cần token) trả `{timezone, today, now}` theo múi giờ tài khoản, `now` tính đến phút: nguồn "hôm nay" và "bây giờ" duy nhất của giao diện (tắt nút chọn nhanh nhắc việc đã qua giờ; sau này dùng cho lịch).
 
@@ -315,7 +315,7 @@ Test dùng **database riêng `pis_test`** trong cùng container, không bao gi�
 * **Frontend:** `cd frontend; npm test` (Vitest). Test chạy với múi giờ cố ý "khó" `Pacific/Kiritimati` (UTC+14, đặt trong `vite.config.ts`), để hàm ngày nào lỡ dùng múi giờ trình duyệt sẽ lệch ngày và đỏ. `src/features/event/event-values.ts` (kiểm tra và chuyển dữ liệu form sự kiện) và `src/features/reminder/reminder-presets.ts` (nút chọn nhanh giờ nhắc) cũng có test. `src/lib/local-date.ts` là nơi **duy nhất** ở giao diện cộng trừ ngày (chuỗi `YYYY-MM-DD`, qua `Date.UTC`) và đặt nhãn giờ của lịch; trang lịch không dùng các hàm theo múi giờ trình duyệt trong `lib/format.ts`.
 * **Đặc tả chạy được của schema:** `schema/SchemaCheckConstraintsTest` ghi thẳng bằng SQL (không qua service) để chứng minh DB tự từ chối dữ liệu sai: mỗi CHECK và UNIQUE có một ca sai (kiểm mã lỗi PostgreSQL và **tên** ràng buộc) và các dòng hợp lệ ở biên. Một ca đọc danh mục `pg_constraint`: thêm CHECK hoặc UNIQUE mới trong migration mà chưa viết đặc tả thì test đỏ. `schema/ForeignKeyDeleteRulesTest` làm tương tự cho **12 quy tắc `ON DELETE`**: mỗi quy tắc một ca (xóa dòng cha bằng SQL rồi kiểm dòng con bị xóa theo hay chỉ mất liên kết), một ca dây chuyền (xóa task cha kéo theo subtask và nhắc việc của nó, nhật ký gửi vẫn còn), và một ca so kiểu xóa thật của từng khóa ngoại trong danh mục với bản đã chốt.
 * **Bản một cổng:** `web/SpaFallbackTest` kiểm đường của giao diện trả `index.html` không cần token, file thiếu trả 404 (không phải `index.html`), `/api/...` không token trả 401 và có token trả 404, phương thức khác `GET` ngoài `/api` trả 401, actuator trả 401, và header bộ nhớ đệm. Giao diện trong test là file mẫu `src/test/resources/static/` (không vào jar thật). `web/ApiPathConventionTest` giữ quy ước mọi controller nằm dưới `/api`.
-* **Backup:** từ thư mục gốc, `docker run --rm -v "${PWD}:/w" -w /w ubuntu:24.04 bash deploy/backup/test/run-tests.sh` (34 kiểm tra) và `.../run-heartbeat-tests.sh` (7). `docker`, `rclone`, `age`, `curl`, `date` là lệnh giả lập trong `deploy/backup/test/stubs/`, không chạm tới B2 hay healthchecks thật; `stubs/rclone` từ chối `copyto` thiếu `--no-check-dest`, giống B2 thật với khóa không có quyền đọc.
+* **Backup:** từ thư mục gốc, `docker run --rm -v "${PWD}:/w" -w /w ubuntu:24.04 bash deploy/backup/test/run-tests.sh` (34 kiểm tra) và `.../run-heartbeat-tests.sh` (7); kiểm `app.env` của bản thật: cùng lệnh `docker run` đó với `bash deploy/test/run-app-env-tests.sh` (13). `docker`, `rclone`, `age`, `curl`, `date` là lệnh giả lập trong `deploy/backup/test/stubs/`, không chạm tới B2 hay healthchecks thật; `stubs/rclone` từ chối `copyto` thiếu `--no-check-dest`, giống B2 thật với khóa không có quyền đọc.
 * **Phiên bản Java:** `mvnw` chạy bằng JDK khác 21 thì dừng ngay (`maven-enforcer-plugin`). Kiểm tra JDK Maven đang dùng: `.\mvnw.cmd -v`. Đổi `JAVA_HOME` xong phải mở lại terminal (và IntelliJ), vì cửa sổ cũ giữ giá trị cũ.
 * Chạy lệnh trong thư mục `backend/` (nơi có `pom.xml`) để ứng dụng tìm thấy `../.env`.
 * Lệnh test:
@@ -379,9 +379,12 @@ POSTGRES_PASSWORD=$(openssl rand -hex 24)
 APP_ADMIN_USERNAME=DOI_TEN_DANG_NHAP
 APP_ADMIN_PASSWORD=DOI_MAT_KHAU_DANG_NHAP
 APP_JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')
+APP_NOTIFY_SENDER=telegram
+APP_TELEGRAM_BOT_TOKEN=DOI_TOKEN_BOT
+APP_TELEGRAM_CHAT_ID=DOI_CHAT_ID
 EOF
 chmod 600 app.env
-nano app.env    # sửa hai dòng DOI_...
+nano app.env    # sửa bốn dòng DOI_... (token và chat_id: mục Telegram)
 ```
 Sau lần phát hành đầu: `sudo tailscale serve --bg 8080` (giữ qua khởi động lại), rồi mở `https://pisserver1.<tên-mạng>.ts.net`. Bản thật có CSDL riêng, không chung dữ liệu với bản dev. `POSTGRES_PASSWORD` chỉ có tác dụng lúc tạo volume lần đầu; đổi về sau phải `ALTER USER` trong Postgres.
 
@@ -391,7 +394,7 @@ git tag v0.1.2            # HEAD phải có đúng một tag vX.Y.Z
 git push origin v0.1.2
 powershell -ExecutionPolicy Bypass -File .\deploy\release.ps1
 ```
-`release.ps1` từ chối chạy nếu HEAD không có tag hoặc phần đưa vào image (`frontend`, `backend`, `deploy`, `db/init`, `Dockerfile`, `.dockerignore`) còn thay đổi chưa commit. Nó chạy `mvnw test`, `npm test`, `npm run lint`, `docker build`, `docker save -o` (không nối ống: PowerShell 5.1 làm hỏng dữ liệu nhị phân), `scp`, rồi `ssh -t pis` chạy `remote-release.sh`. Trước đó nó kiểm tra `deploy/backup/age-recipient.txt` chỉ chứa khóa công khai. File `.tar` trên laptop luôn được xóa, kể cả khi phát hành hỏng giữa chừng. Trên máy chủ, script: kiểm tra `app.env` (quyền 600); **dump CSDL bằng cấu hình cũ** (dump rỗng thì dừng; lần đầu bỏ qua); `docker load`; cài compose, `init/`, `.env` mới; `up -d`; chờ healthy tối đa 3 phút; **cài backup và heartbeat rồi chạy thử một lần backup** (mục [Backup](#backup)); giữ 3 image `pis` mới nhất. Bạn sẽ được hỏi passphrase SSH ba lần (trừ khi bật `ssh-agent`) và mật khẩu sudo một lần. Chỉ đổi script phát hành cũng cần tag mới (bản vá, ví dụ `v0.1.1`).
+`release.ps1` từ chối chạy nếu HEAD không có tag hoặc phần đưa vào image (`frontend`, `backend`, `deploy`, `db/init`, `Dockerfile`, `.dockerignore`) còn thay đổi chưa commit. Nó chạy `mvnw test`, `npm test`, `npm run lint`, `docker build`, `docker save -o` (không nối ống: PowerShell 5.1 làm hỏng dữ liệu nhị phân), `scp`, rồi `ssh -t pis` chạy `remote-release.sh`. Trước đó nó kiểm tra `deploy/backup/age-recipient.txt` chỉ chứa khóa công khai. File `.tar` trên laptop luôn được xóa, kể cả khi phát hành hỏng giữa chừng. Trên máy chủ, script: kiểm tra `app.env` (quyền 600, biến bắt buộc qua `check-app-env.sh`) và đồng hồ NTP; **dump CSDL bằng cấu hình cũ** (dump rỗng thì dừng; lần đầu bỏ qua); `docker load`; cài compose, `init/`, `.env` mới; `up -d`; chờ healthy tối đa 3 phút; **cài backup và heartbeat rồi chạy thử một lần backup** (mục [Backup](#backup)); giữ 3 image `pis` mới nhất. Bạn sẽ được hỏi passphrase SSH ba lần (trừ khi bật `ssh-agent`) và mật khẩu sudo một lần. Chỉ đổi script phát hành cũng cần tag mới (bản vá, ví dụ `v0.1.1`).
 
 **Quay lui** (làm tay; script in sẵn các lệnh này kèm tên bản cũ và file dump khi bản mới không healthy). Chỉ đổi image là chưa đủ nếu migration mới đã chạy, nên đường quay lui thật là image cũ cộng bản dump ngay trước lần phát hành (dữ liệu nhập sau thời điểm dump sẽ mất):
 ```bash

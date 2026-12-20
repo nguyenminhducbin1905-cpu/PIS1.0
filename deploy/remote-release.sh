@@ -2,7 +2,7 @@
 # Chay tren may chu (may ao). deploy/release.ps1 chep file nay len ~/pis/incoming/ va goi:
 #     bash pis/incoming/remote-release.sh <phien ban>
 # Moi lan phat hanh file nay bi ghi de: khong sua tay tren may chu.
-# Thu tu: kiem tra -> dump CSDL (bang cau hinh CU) -> nap image -> cai cau hinh moi -> khoi dong -> cho healthy
+# Thu tu: kiem tra (ca app.env va dong ho, xem check-app-env.sh) -> dump CSDL (bang cau hinh CU) -> nap image -> cai cau hinh moi -> khoi dong -> cho healthy
 #   -> cai backup + heartbeat (deploy/backup/) va chay thu mot lan backup -> don dep.
 # Quay lui KHONG tu dong: neu migration da chay, chi doi image la chua du; script in ra cac lenh quay lui de lam tay.
 set -euo pipefail
@@ -57,13 +57,19 @@ cd "$PIS_DIR"
 step "Kiem tra"
 [ -f app.env ] || die "Chua co $PIS_DIR/app.env (bi mat, tao tay mot lan, xem README muc Phat hanh)."
 [ "$(stat -c %a app.env)" = "600" ] || die "app.env phai co quyen 600: chmod 600 $PIS_DIR/app.env"
-for f in "pis-$VERSION.tar" docker-compose.prod.yml 01-init-schemas.sql; do
+for f in "pis-$VERSION.tar" docker-compose.prod.yml 01-init-schemas.sql check-app-env.sh; do
     [ -f "$IN/$f" ] || die "Thieu $IN/$f"
 done
 for f in pis-backup.sh pis-heartbeat.sh age-recipient.txt "${BACKUP_UNITS[@]}"; do
     [ -f "$IN/backup/$f" ] || die "Thieu $IN/backup/$f"
 done
 grep -q '^age1' "$IN/backup/age-recipient.txt" || die "backup/age-recipient.txt khong co khoa cong khai age."
+# Bien bat buoc cua ban nay (gui nhac qua Telegram, SRS R12): kiem TRUOC khi dump hay dong vao ban dang chay.
+# check-app-env.sh chi in TEN bien loi, khong in gia tri.
+bash "$IN/check-app-env.sh" app.env || die "Sua $PIS_DIR/app.env roi phat hanh lai (README, muc Telegram va muc Phat hanh)."
+# Gio nhac tinh tu dong ho may chu: lech gio la nhac sai gio ma khong ai biet.
+[ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null || true)" = "yes" ] \
+    || die "Dong ho may chu chua dong bo NTP (timedatectl: System clock synchronized phai la yes). Xem README, muc Phat hanh."
 sudo -v
 if [ -f .env ]; then
     OLD_VERSION="$(sed -n 's/^PIS_VERSION=//p' .env)"
