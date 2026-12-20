@@ -1,3 +1,4 @@
+import { fileNameFromDisposition } from "@/lib/api/content-disposition"
 import { ApiError } from "@/lib/api/errors"
 import { clearToken, getToken } from "@/lib/auth/token-store"
 
@@ -19,11 +20,12 @@ async function readErrorCode(response: Response): Promise<string | undefined> {
   return undefined
 }
 
-async function request<T>(
+/** Goi API kem token; 401 thi xoa token; loi thi nem ApiError. Dung chung cho JSON va tai file. */
+async function send(
   method: string,
   path: string,
   body?: unknown
-): Promise<T> {
+): Promise<Response> {
   const headers: Record<string, string> = {}
 
   // path luon la /api/... cung dia chi voi trang web nen token chi gui noi bo.
@@ -52,10 +54,35 @@ async function request<T>(
       await readErrorCode(response)
     )
   }
+  return response
+}
+
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown
+): Promise<T> {
+  const response = await send(method, path, body)
   if (response.status === 204) {
     return undefined as T
   }
   return (await response.json()) as T
+}
+
+/**
+ * Tai file bang fetch kem token (link thuong khong gui duoc header Authorization). Tra noi dung va ten file theo
+ * Content-Disposition cua may chu, khong co thi null.
+ */
+async function download(
+  path: string
+): Promise<{ blob: Blob; fileName: string | null }> {
+  const response = await send("GET", path)
+  return {
+    blob: await response.blob(),
+    fileName: fileNameFromDisposition(
+      response.headers.get("Content-Disposition")
+    ),
+  }
 }
 
 export const api = {
@@ -63,4 +90,5 @@ export const api = {
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),
   put: <T>(path: string, body: unknown) => request<T>("PUT", path, body),
   delete: (path: string) => request<void>("DELETE", path),
+  download,
 }

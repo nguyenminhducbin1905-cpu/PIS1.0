@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router"
 import { AppLayout } from "@/components/layout/app-layout"
 import { LoginPage } from "@/features/auth/login-page"
 import { RequireAuth } from "@/features/auth/require-auth"
+import { DataPage } from "@/features/data/data-page"
 import { AgendaPage } from "@/features/event/agenda-page"
 import { GoalPage } from "@/features/goal/goal-page"
 import { ProjectPage } from "@/features/project/project-page"
@@ -22,6 +23,7 @@ export function App() {
           <Route path="/tasks" element={<TaskPage />} />
           <Route path="/calendar" element={<AgendaPage />} />
           <Route path="/tags" element={<TagPage />} />
+          <Route path="/data" element={<DataPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -13,6 +13,7 @@ const NAV_LINKS = [
   { to: "/tasks", label: "Task" },
   { to: "/calendar", label: "Lịch" },
   { to: "/tags", label: "Tag" },
+  { to: "/data", label: "Dữ liệu" },
 ]
 
 /** Khung chung cho cac trang can dang nhap: dieu huong, nut Dang xuat va banner nhac viec (SRS R12). */
@@ -30,7 +31,7 @@ export function AppLayout() {
         <div className="mx-auto flex min-h-12 max-w-3xl flex-wrap items-center justify-between gap-2 px-4 py-2">
           <div className="flex flex-wrap items-center gap-3">
             <span className="font-medium">PIS</span>
-            <nav className="flex items-center gap-1">
+            <nav className="flex flex-wrap items-center gap-1">
               {NAV_LINKS.map((link) => (
                 <NavLink
                   key={link.to}

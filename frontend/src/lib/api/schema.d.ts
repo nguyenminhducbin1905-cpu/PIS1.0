@@ -860,6 +860,8 @@ export interface components {
         };
         TableCount: {
             name: string;
+            /** @enum {string} */
+            group: "ACCOUNT" | "DATA";
             /** Format: int32 */
             count: number;
         };

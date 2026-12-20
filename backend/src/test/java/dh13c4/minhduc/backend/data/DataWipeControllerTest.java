@@ -87,6 +87,7 @@ class DataWipeControllerTest {
 
         List<String> dataTables = DataTables.dataTables().stream().map(Table::name).toList();
         assertThat(JsonPath.<List<String>>read(body, "$.deleted[*].name")).containsExactlyElementsOf(dataTables);
+        assertThat(JsonPath.<List<String>>read(body, "$.deleted[*].group")).containsOnly("DATA");
         for (String table : dataTables) {
             assertThat(JsonPath.<List<Integer>>read(body, "$.deleted[?(@.name == '" + table + "')].count"))
                     .as(table).containsExactly(before.get(table));

@@ -62,7 +62,7 @@ public class DataWipeService {
             removed.put(table.name(), jdbc.update("delete from " + DataTables.SCHEMA + "." + table.name()));
         }
         List<TableCount> deleted = tables.stream()
-                .map(table -> new TableCount(table.name(), removed.get(table.name())))
+                .map(table -> new TableCount(table.name(), table.group(), removed.get(table.name())))
                 .toList();
         log.info("Xoa toan bo tren moi truong '{}': {}", settings.instanceName(), deleted.stream()
                 .map(count -> count.name() + "=" + count.count())

@@ -46,7 +46,7 @@ public class DataExportService {
     public DataSummaryResponse summary() {
         requireSnapshot();
         List<TableCount> counts = DataTables.ALL.stream()
-                .map(table -> new TableCount(table.name(), count(table)))
+                .map(table -> new TableCount(table.name(), table.group(), count(table)))
                 .toList();
         return new DataSummaryResponse(counts, wipeSettings.enabled(), wipeSettings.instanceName());
     }

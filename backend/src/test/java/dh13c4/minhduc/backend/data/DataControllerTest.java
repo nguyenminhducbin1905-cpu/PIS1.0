@@ -200,6 +200,8 @@ class DataControllerTest {
         for (Table table : DataTables.ALL) {
             assertThat(JsonPath.<List<Integer>>read(body, "$.tables[?(@.name == '" + table.name() + "')].count"))
                     .as(table.name()).containsExactly(countInDatabase(table));
+            assertThat(JsonPath.<List<String>>read(body, "$.tables[?(@.name == '" + table.name() + "')].group"))
+                    .as("nhom cua %s", table.name()).containsExactly(table.group().name());
         }
         // Cau hinh test bat Xoa toan bo voi ten "test" (src/test/resources/config/application.properties).
         assertThat(JsonPath.<Boolean>read(body, "$.wipeEnabled")).isTrue();

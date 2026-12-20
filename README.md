@@ -66,7 +66,7 @@ Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestData
   * `src/lib/api/schema.d.ts`: kiểu dữ liệu API **do máy sinh** (`npm run gen:api`), không sửa tay.
   * `src/lib/api/client.ts`, `errors.ts`: lớp gọi API (gắn token, xử lý 401) và dịch lỗi sang thông báo.
   * `src/lib/auth/token-store.ts`: giữ JWT trong `localStorage` (khóa `pis.accessToken`).
-  * `src/features/auth/`, `src/features/tag/`, `src/features/goal/`, `src/features/project/`, `src/features/task/`, `src/features/event/`: trang đăng nhập, Tag, Goal, Project, Task, Lịch, chia thư mục theo tính năng giống backend; `src/features/work/` chứa phần dùng chung của Goal và Project (biểu mẫu, nhãn trạng thái, thanh tiến độ, nhóm nút hành động, làm mới chéo ba danh sách); `src/components/layout/app-layout.tsx` là khung chung có điều hướng và nút Đăng xuất.
+  * `src/features/auth/`, `src/features/tag/`, `src/features/goal/`, `src/features/project/`, `src/features/task/`, `src/features/event/`, `src/features/today/`, `src/features/data/`: trang đăng nhập, Tag, Goal, Project, Task, Lịch, Hôm nay, Dữ liệu, chia thư mục theo tính năng giống backend; `src/features/work/` chứa phần dùng chung của Goal và Project (biểu mẫu, nhãn trạng thái, thanh tiến độ, nhóm nút hành động, làm mới chéo ba danh sách); `src/components/layout/app-layout.tsx` là khung chung có điều hướng và nút Đăng xuất.
 * `db/init/01-init-schemas.sql`: Docker chạy một lần khi tạo volume mới, để tạo schema `core`, `ai` và extension `vector`; `db/init/02-create-test-db.sql` tạo database riêng cho test `pis_test` (cùng cấu trúc khởi tạo).
 * `docker-compose.yaml`: dựng PostgreSQL (container `pis_postgres`, cổng máy chủ `5433`).
 * `Dockerfile`, `.dockerignore`: đóng gói bản chạy một cổng (giao diện nằm trong jar); `.dockerignore` chặn `.env` ở mọi cấp thư mục.
@@ -305,7 +305,7 @@ Trang **Lịch** hiện hạn task theo SRS T11: task gắn sự kiện cùng ng
 Nút **Danh sách / Tháng** đổi sang **lịch tháng lớn** (`month-view.tsx`, bước 6b.3): lưới 7 cột, mỗi ô một ngày, tối đa 3 dòng (sự kiện màu xanh theo thứ tự agenda, rồi hạn task màu cam có dấu ◦, task gắn sự kiện cùng ngày không có dòng riêng) rồi "+N"; màn hình hẹp chỉ hiện chấm. Bấm một ô thì về Danh sách từ ngày đó. Dòng của ô tính bằng hàm thuần `month-cells.ts` (có test); dữ liệu là cùng API agenda của lưới tháng với lịch nhỏ.
 
 ### API Dữ liệu (bước 7, đang làm)
-Luật ở mục **D1 đến D14** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`. Không có migration. Kế hoạch: 7.1 xuất và tóm tắt (**xong**), 7.2 Xóa toàn bộ (**xong**), 7.3 trang **Dữ liệu**, 7.4 cổng khôi phục trên dev (SRS D13) rồi phát hành.
+Luật ở mục **D1 đến D14** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`. Không có migration. Kế hoạch: 7.1 xuất và tóm tắt (**xong**), 7.2 Xóa toàn bộ (**xong**), 7.3 trang **Dữ liệu** (**xong**), 7.4 cổng khôi phục trên dev (SRS D13) rồi phát hành.
 
 Mã ở `backend/.../data/`. `DataTables` là danh sách bảng **duy nhất** (theo thứ tự khóa ngoại, kèm danh sách cột cho phép và loại trừ của `app_user`); xuất, tóm tắt và xóa đều đọc nó. `DataTablesCatalogTest` so danh sách với CSDL thật: thêm bảng (ở `core` hay `ai`), thêm cột vào `app_user`, đổi tên cột hay đặt bảng sai thứ tự khóa ngoại thì test đỏ. `DataExportService` đọc mọi bảng trong một transaction REPEATABLE READ và **từ chối chạy** nếu bị gọi bên trong một transaction khác (lúc đó Spring bỏ qua mức cô lập đã khai). Giá trị kiểu chưa biết (mảng, `jsonb`, `vector`...) làm xuất báo lỗi thay vì đoán cách ghi (`ExportValues`). Vì lý do trên, `DataControllerTest` **không** chạy trong transaction rollback như các test khác: nó ghi dữ liệu mẫu thật vào `pis_test` và xóa theo id ở cuối mỗi test.
 
@@ -313,9 +313,11 @@ Mã ở `backend/.../data/`. `DataTables` là danh sách bảng **duy nhất** (
 
 | Method | Đường dẫn | Kết quả |
 |---|---|---|
-| `GET` | `/api/data/summary` | 200: số dòng từng bảng, Xóa toàn bộ đang bật hay tắt, tên môi trường khi bật |
+| `GET` | `/api/data/summary` | 200: số dòng từng bảng kèm nhóm (`group`: `DATA` bị Xóa toàn bộ, `ACCOUNT` được giữ; lấy từ `DataTables`, giao diện không tự ghi lại danh sách), Xóa toàn bộ đang bật hay tắt, tên môi trường khi bật |
 | `GET` | `/api/data/export` | 200: file `pis-export-YYYYMMDD-HHmm.json`, mọi bảng nguyên dạng CSDL trong một ảnh chụp, `app_user` chỉ xuất các cột trong danh sách cho phép (không có `password_hash`, `telegram_chat_id`) |
 | `POST` | `/api/data/wipe` | Body `password`, `instanceName`. 200: số dòng đã xóa từng bảng, `recheckAfterSeconds` (lúc giao diện kiểm lại số dòng). 409 `WIPE_DISABLED`; 400 `CONFIRMATION_MISMATCH`, `PASSWORD_MISMATCH` (không phải 401) |
+
+**Giao diện** (`frontend/src/features/data/`, trang **Dữ liệu** `/data`, cuối menu): bảng số dòng; nút **Tải bản xuất** (tải bằng `fetch` kèm token qua `api.download` trong `lib/api/client.ts`, tên file lấy từ `Content-Disposition`); vùng **Xóa toàn bộ**. Đang tắt thì chỉ hiện "Xóa toàn bộ đang tắt trên máy chủ này". Đang bật thì nút mở khung xác nhận: tên môi trường, số dòng sắp mất, nhắc backup, nút tải bản xuất trước, ô gõ tên môi trường (tắt tự viết hoa, tự sửa; chỉ bỏ khoảng trắng hai đầu, máy chủ mới so tên), ô mật khẩu (xóa sau mỗi lần thử). Xóa xong thì làm mới mọi dữ liệu đã lưu tạm của giao diện, và kiểm lại số dòng một lần sau `recheckAfterSeconds`; còn dòng thì báo và cho xóa lần nữa (SRS D10). Tên hiển thị của bảng ở `data-view.ts`; bảng mới chưa có tên thì hiện tên bảng gốc.
 
 Xóa toàn bộ **mặc định tắt** (`app.data.wipe-enabled` mặc định `false` trong `application.properties`); bật bằng `APP_DATA_WIPE_ENABLED=true` kèm `APP_INSTANCE_NAME` (ví dụ `dev`, xem `.env.example`); bật mà thiếu hoặc sai tên thì backend không khởi động, đang bật thì log khởi động có một dòng `WARN`. Cấu hình test bật với tên `test`. Bản thật chỉ bật tạm theo quy trình SRS D12, và script phát hành từ chối phát hành khi biến còn bật. File xuất **không mã hóa**: cất nơi an toàn. 1.0 chưa nạp ngược file xuất được; đường lùi sau khi xóa là bản `pg_dump` (mục [Backup](#backup)).
 
