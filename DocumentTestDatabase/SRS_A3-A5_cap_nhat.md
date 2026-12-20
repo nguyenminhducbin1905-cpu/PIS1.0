@@ -15,6 +15,7 @@ Thay đổi so với bản A1-A6 cũ được đánh dấu **[Mới]**.
   * `ARCHIVED`: **cất đi**, không có nghĩa là bỏ dở. Việc bỏ dở được ghi ở mức Task (`CANCELLED`). Goal và Project không có `CANCELLED` trong 1.0.
 * **[Mới] Inbox:** `task.project_id = NULL` nghĩa là Inbox. Task trong Inbox không thuộc Project hay Goal nào nên **không tính vào tiến độ**.
 * **[Mới] Ưu tiên:** `priority` 1 = HIGH, 2 = MEDIUM (mặc định), 3 = LOW. API và giao diện dùng tên HIGH, MEDIUM, LOW.
+* **[Mới 20/12/2026]** `reminder.attempts` (int, mặc định 0), `reminder.next_attempt_at`, `reminder.finished_at` (timestamptz, nullable), `reminder.skip_reason` (varchar, nullable): theo dõi lần gửi nhắc (V6, lát 5.1; ý nghĩa ở R12).
 
 ## A3. Quy tắc xóa khóa ngoại (đủ 12)
 
@@ -29,8 +30,8 @@ Thay đổi so với bản A1-A6 cũ được đánh dấu **[Mới]**.
 | `task_reschedule_history.task_id` → `task` | `CASCADE` | Xóa task: mất lịch sử dời hạn |
 | `calendar_event.project_id` → `project` | `SET NULL` | Sự kiện giữ lại |
 | `calendar_event.task_id` → `task` | `SET NULL` | Sự kiện giữ lại thành sự kiện độc lập (có thể đổi sang `CASCADE` nếu coi sự kiện chỉ là khung giờ của task) |
-| `reminder.task_id` → `task` | `CASCADE` | Xóa task: mất nhắc việc của task |
-| `reminder.event_id` → `calendar_event` | `CASCADE` | Xóa sự kiện: mất nhắc việc của sự kiện |
+| `reminder.task_id` → `task` | `CASCADE` | Xóa task: mất nhắc việc của task, kể cả nhắc của các subtask bị xóa theo; hộp xác nhận nói số nhắc (R12) |
+| `reminder.event_id` → `calendar_event` | `CASCADE` | Xóa sự kiện: mất nhắc việc của sự kiện; hộp xác nhận nói số nhắc (R12) |
 | `notification_log.reminder_id` → `reminder` | `SET NULL` | Nhật ký thông báo vẫn giữ nội dung (có thể chứa tiêu đề task) |
 
 ## A4. Ràng buộc CHECK bổ sung
@@ -38,6 +39,7 @@ Thay đổi so với bản A1-A6 cũ được đánh dấu **[Mới]**.
 * **[Mới] V2 (`task`):** `(status = 'DONE') = (completed_at IS NOT NULL)`; `(status = 'CANCELLED') = (cancelled_at IS NOT NULL)`; `progress < 100 OR status = 'DONE'` (kết hợp với CHECK cũ: `DONE` khi và chỉ khi `progress = 100`).
 * **[Mới] V3 (`goal`, `project`):** `COMPLETED` thì có `completed_at`; `ACTIVE` thì không có; `ARCHIVED` thì tùy (giữ `completed_at` nếu đã hoàn thành rồi cất).
 * **[Mới] V4 (`task_reschedule_history`):** `old_due_at IS DISTINCT FROM new_due_at` (không ghi dòng không đổi gì).
+* **[Mới 20/12/2026] V6 (`reminder`, `notification_log`, lát 5.1):** `status` của cả hai bảng thêm `SKIPPED`; `attempts >= 0`; `(status = 'PENDING') = (finished_at IS NULL)`; `skip_reason IN ('LATE', 'TARGET_CLOSED')`; `(status = 'SKIPPED') = (skip_reason IS NOT NULL)`. Dòng cũ không phải `PENDING` được điền `finished_at` trước khi thêm CHECK, để migration chạy được cả khi bảng đã có dữ liệu.
 * `IN_PROGRESS` ở 0% **được phép** (không có CHECK cấm).
 
 ## A5. Quy ước nghiệp vụ
@@ -95,20 +97,57 @@ Chỉ hành động **Mở lại** mới đưa về TODO/0 một cách vô đi�
 
 **R11. Việc bỏ dở và nhập nhầm.** Bỏ dở: Hủy (nút chính). Chỉ xóa thật khi nhập nhầm (Xóa vĩnh viễn ở menu phụ, có xác nhận nói đúng hậu quả theo A3). Xóa thật cũng xóa lịch sử dời hạn, là dữ liệu hành vi cho L2B.
 
-**R12. Reminder và Telegram (bản chốt ngày 16/12/2026, áp dụng ở lát Reminder)** **[Mới]**
-* **Đích.** Mỗi nhắc gắn đúng một task **hoặc** một sự kiện (`ck_reminder_target`); cả hai loại đều được dùng. Xóa task hoặc sự kiện thì nhắc bị xóa theo (A3); hộp xác nhận xóa nói rõ "N nhắc việc bị xóa theo".
-* **Trạng thái.** `PENDING`, `SENT`, `FAILED`, `SKIPPED` (`V6` thêm `SKIPPED` vào CHECK và cập nhật `SchemaCheckConstraintsTest` cùng lúc). "Gửi lại" đưa `FAILED` về `PENDING`.
-* **Xét lúc gửi** (thay cho luật cũ "đổi `PENDING` thành `SKIPPED` cùng transaction khi task đóng"). Đến giờ nhắc, nếu task đích đã `DONE` hoặc `CANCELLED`, hoặc Project hay Goal chứa nó không còn `ACTIVE`, thì ghi `SKIPPED` kèm lý do trong nhật ký. Mở lại task hay khôi phục khối **trước** giờ nhắc thì nhắc vẫn đi, không cần luật khôi phục. Nhắc của sự kiện chỉ mất khi sự kiện bị xóa. Lý do đổi: luật nằm ở một chỗ (bộ lập lịch), không phải sửa nhắc hàng loạt mỗi khi đóng, mở, cất hay khôi phục.
-* **Dời hạn.** Khi có cả hạn cũ và hạn mới, các nhắc `PENDING` của task dời cùng độ lệch (hạn mới trừ hạn cũ), trong cùng transaction với dòng lịch sử dời hạn. Đặt hạn lần đầu hoặc bỏ hạn: nhắc giữ nguyên.
-* **Trễ do máy tắt.** Nhắc `PENDING` đã qua giờ: trễ không quá **12 giờ** (cấu hình được) thì gửi bù kèm ghi chú "trễ X"; quá thì `SKIPPED`, để một lần máy tắt lâu không dội cả loạt nhắc đã hết ý nghĩa.
+**R12. Reminder và Telegram (bản chốt ngày 16/12/2026, sửa ngày 20/12/2026; áp dụng ở bước 5, lát 5.1 đến 5.7)** **[Mới]**
+* **Đích.** Mỗi nhắc gắn đúng một task **hoặc** một sự kiện (`ck_reminder_target`); cả hai loại đều được dùng. Xóa task hoặc sự kiện thì nhắc bị xóa theo (A3); hộp xác nhận xóa theo mục **Hộp xác nhận xóa** bên dưới.
+* **Trạng thái.** `PENDING`, `SENT`, `FAILED`, `SKIPPED` (`V6` thêm `SKIPPED` vào CHECK của **cả** `reminder` lẫn `notification_log` và cập nhật `SchemaCheckConstraintsTest` cùng lúc). **[Mới 20/12/2026]** `remind_at` là giờ nhắc gốc: chỉ đổi khi dời theo đích (bên dưới), thử lại hay gửi lại không đổi nó. V6 thêm bốn cột theo dõi cho `reminder` (A2, A4); `notification_log` không thêm cột:
+  * `attempts`: số lần đã thử gửi.
+  * `next_attempt_at`: lúc thử tiếp (lần thử lại kế tiếp, hoặc lúc bấm Gửi lại); trống thì theo `remind_at`.
+  * `finished_at`: lúc rời `PENDING`; trống khi và chỉ khi `PENDING`.
+  * `skip_reason`: `LATE` (quá cửa sổ gửi bù) hoặc `TARGET_CLOSED` (đích đã đóng lúc gửi); có khi và chỉ khi `SKIPPED`.
+  * Ở `notification_log`, cột `sent_at` hiểu là thời điểm ghi dòng nhật ký (kể cả dòng `FAILED`, `SKIPPED`); giữ tên cột để không kéo theo thay đổi khác.
+* **Xét lúc gửi** (thay cho luật cũ "đổi `PENDING` thành `SKIPPED` cùng transaction khi task đóng"). Đến giờ nhắc, nếu task đích đã `DONE` hoặc `CANCELLED`, hoặc Project hay Goal chứa nó không còn `ACTIVE`, thì ghi `SKIPPED` với `skip_reason = TARGET_CLOSED` và một dòng nhật ký. Mở lại task hay khôi phục khối **trước** giờ nhắc thì nhắc vẫn đi, không cần luật khôi phục. Nhắc của sự kiện chỉ mất khi sự kiện bị xóa. Lý do đổi: luật nằm ở một chỗ (bộ lập lịch), không phải sửa nhắc hàng loạt mỗi khi đóng, mở, cất hay khôi phục. **[Mới 20/12/2026]** Nhắc bỏ qua vì `TARGET_CLOSED` không hiện trên banner: người dùng đã chủ động đóng việc nên đó không phải lỗi.
+* **Dời theo đích.** **[Mới 20/12/2026]** (thay cho luật cũ "dời cùng độ lệch"). Chỉ dời nhắc `PENDING`, trong cùng transaction với thay đổi gây ra nó. Luật dời nằm ở một chỗ trong Java, để lịch tuần kéo thả sau này dùng chung.
+  * **Task:** khi dời hạn mà có cả hạn cũ và hạn mới (R10), nhắc dời theo **số ngày chênh lệch** giữa ngày của hạn cũ và ngày của hạn mới (theo `app_user.timezone`) và **giữ nguyên giờ trong ngày**. Ví dụ: hạn 23:59 đổi thành 10:00 cùng ngày thì nhắc 07:00 giữ nguyên; hạn dời từ 21/12 sang 23/12 thì nhắc 07:00 ngày 21/12 thành 07:00 ngày 23/12. Đặt hạn lần đầu hoặc bỏ hạn: nhắc giữ nguyên. Lý do không dời đúng độ lệch: hạn hiện nhập 23:59, khi sửa thành giờ thật thì nhắc buổi sáng bị kéo lùi sang chiều hôm trước.
+  * **Sự kiện:** khi đổi giờ bắt đầu hoặc đổi giữa cả ngày và có giờ. Sự kiện **có giờ cả trước và sau khi sửa**: dời đúng độ lệch của giờ bắt đầu (nhắc "trước 15 phút" luôn đi theo giờ bắt đầu). Mọi trường hợp còn lại (sự kiện cả ngày, đổi giữa cả ngày và có giờ): dời theo số ngày chênh lệch của ngày bắt đầu và giữ giờ trong ngày, vì nhắc như "07:00 ngày diễn ra" gắn với ngày chứ không gắn với giờ bắt đầu.
+  * Nhắc bị dời vào quá khứ được xử lý như mọi nhắc đã qua giờ (mục **Trễ**).
+* **Trễ.** **[Mới 20/12/2026]** (thay cho "Trễ do máy tắt"). Nhắc `PENDING` đã qua giờ: độ trễ để **quyết định** tính từ `next_attempt_at` nếu có, không thì từ `remind_at`. Trễ không quá **12 giờ** (cấu hình được) thì gửi bù; quá thì `SKIPPED` với `skip_reason = LATE`, để một lần máy tắt lâu không dội cả loạt nhắc đã hết ý nghĩa. Chữ "trễ X" trong tin **luôn** tính từ `remind_at`, để tin gửi lại cho một nhắc đã lỡ cả ngày ghi "trễ 1 ngày" chứ không phải "trễ 0 phút"; chỉ ghi khi trễ từ 5 phút trở lên (dưới mức đó là độ trễ bình thường của chu kỳ quét).
 * **Gửi ít nhất một lần** (thà trùng còn hơn mất). Giữ `PENDING` cho đến khi gửi thành công, rồi ghi `SENT` và nhật ký trong cùng transaction; sập giữa chừng thì lần quét sau gửi lại. Chỉ một bộ lập lịch, quét kiểu lần sau bắt đầu khi lần trước xong, nên không có hai luồng gửi cùng lúc.
-* **Lỗi gửi.** Thử lại vài lần trong khoảng 15 phút, vẫn lỗi thì `FAILED`; mỗi lần thử ghi `notification_log`. Giao diện hiện banner "N nhắc gửi lỗi" kèm nút Gửi lại: nhắc không tới mà không ai biết là lỗi tệ nhất của tính năng này.
-* **Kênh gửi.** Interface `NotificationSender`, bản đầu là Telegram. Bot token chỉ nằm trong `.env` (không commit, không in ra log). `chat_id` lưu ở `app_user.telegram_chat_id`, đồng bộ từ `.env` khi khởi động như tên đăng nhập. Mọi giờ trong tin nhắn theo `app_user.timezone`. **[Mới 19/12/2026]** Cảnh báo backup và cảnh báo máy chủ ngừng chạy **không** đi qua kênh này mà qua tích hợp Telegram của healthchecks.io: tín hiệu phải đến từ bên ngoài máy được theo dõi, vì khi máy ảo hay app chết thì bot của PIS cũng chết theo và không báo được gì.
+* **Lỗi gửi.** **[Mới 20/12/2026]** Nhắc không tới mà không ai biết là lỗi tệ nhất của tính năng này, nên lỗi phải hiện ra sớm nhất có thể. Mỗi lần thử ghi một dòng `notification_log`. Phân loại:
+  * **Lỗi cố định** (kênh trả 400, 401, 403: sai `chat_id`, sai token, bot bị chặn): `FAILED` ngay, kèm lý do, vì thử lại cũng không khỏi.
+  * **Lỗi tạm thời** (lỗi mạng, hết thời gian chờ, 5xx, 429): thử lại sau lần trước 1 phút, rồi 4 phút, rồi 10 phút (tối đa 4 lần thử, lần cuối khoảng 15 phút sau lần đầu); với 429 chờ ít nhất `retry_after` mà Telegram gửi kèm. Hết lượt vẫn lỗi thì `FAILED`.
+  * **Lỗi bất ngờ trong mã** khi xử lý một nhắc: tính như một lần thử thất bại, theo cùng lịch; hết lượt thì `FAILED` với lý do "lỗi nội bộ". Không để nhắc nằm `PENDING` mãi mà không ai thấy.
+* **Gửi lại.** **[Mới 20/12/2026]** Đưa nhắc `FAILED` về `PENDING`: `attempts` về 0, `next_attempt_at` là lúc bấm, xóa `finished_at`; `remind_at` giữ nguyên.
+  * Từng nhắc: được với mọi nhắc `FAILED`, kể cả đã quá 12 giờ (tin ghi "trễ X" thật).
+  * Hàng loạt (nút trên banner): chỉ các nhắc `FAILED` có `remind_at` trong 12 giờ qua, cùng cửa sổ với gửi bù tự động, nên một lần bấm không đổ ra hàng loạt tin trễ nhiều ngày.
+  * Nhắc `FAILED` cũ hơn 12 giờ: gửi lại từng cái hoặc xóa; xóa hàng loạt phải hỏi xác nhận kèm số lượng. Xóa nhắc không xóa nhật ký gửi (A3).
+* **Banner.** **[Mới 20/12/2026]**
+  * Đỏ, "N nhắc gửi lỗi": mọi nhắc `FAILED`, hiện đến khi được gửi lại hoặc xóa.
+  * Vàng, "N nhắc bị bỏ qua vì quá giờ": nhắc `SKIPPED` với `skip_reason = LATE` có `finished_at` trong 48 giờ qua; tự hết sau 48 giờ để không treo mãi một nhắc trễ từ tuần trước. Nhắc `TARGET_CLOSED` không hiện.
+  * Tự làm mới mỗi phút và khi quay lại tab.
+* **Tạo nhắc.** **[Mới 20/12/2026]**
+  * Qua API riêng của nhắc việc, gọi **sau khi** task hoặc sự kiện đã lưu; không gộp vào request tạo task hay sự kiện, nên hợp đồng API cũ không đổi. Tạo nhắc lỗi không làm mất bản ghi đã lưu: form chuyển sang chế độ sửa của bản ghi vừa tạo, báo lỗi, và "Thử lại" chỉ tạo lại nhắc (không tạo trùng task hay sự kiện).
+  * Giờ nhắc là giờ tuyệt đối. API nhận và trả ngày giờ địa phương theo `app_user.timezone`; máy chủ quy đổi trong `EventTimes` (cùng nguyên tắc E2, vẫn đúng một lớp quy đổi). Giờ đã qua: 400.
+  * Không có thao tác sửa nhắc: xóa rồi tạo lại.
+  * Nút chọn nhanh chỉ để điền giờ (vẫn lưu giờ tuyệt đối):
+    * Task: "07:00 ngày hạn", "07:00 hôm trước". Không bật sẵn: hạn hiện nhập 23:59 nên "trước hạn N giờ" vô nghĩa, và bật sẵn cho mọi task sẽ thành hàng chục tin lúc 07:00.
+    * Sự kiện có giờ: "trước 15 phút" (**bật sẵn khi tạo mới**, bỏ chọn được), "trước 1 giờ".
+    * Sự kiện cả ngày: "07:00 ngày diễn ra". Không bật sẵn ("trước 15 phút" sẽ thành 23:45 hôm trước).
+    * Khi sửa sự kiện không bật sẵn gì, để khỏi tạo nhắc trùng.
+    * Nút nào cho ra giờ đã qua thì tắt. "Hiện tại" lấy từ máy chủ theo `app_user.timezone` (như `today` ở E6), không dùng đồng hồ hay múi giờ trình duyệt.
+* **Hộp xác nhận xóa.** **[Mới 20/12/2026]**
+  * Xóa task: nói số nhắc bị xóa theo, **gồm cả nhắc của các subtask** (xóa task cha kéo theo subtask, A3).
+  * Xóa sự kiện: nói số nhắc bị xóa theo.
+  * Xóa Project hoặc Goal: không nói về nhắc, vì task chỉ về Inbox (hoặc Project chỉ mất liên kết Goal); nhắc vẫn còn.
+* **Kênh gửi.** Interface `NotificationSender`, bản đầu là Telegram. **[Mới 20/12/2026]** Chế độ gửi chọn bằng `app.notify.sender` (biến `APP_NOTIFY_SENDER`), nhận `log` hoặc `telegram`, **không có giá trị mặc định**: thiếu hoặc sai thì app không khởi động (như `APP_JWT_SECRET`), vì "gửi" vào log mà vẫn ghi `SENT` là lỗi im lặng nặng nhất. `.env.example` và cấu hình test đặt `log`; `app.env` của bản thật đặt `telegram`. Với `telegram`, `APP_TELEGRAM_BOT_TOKEN` và `APP_TELEGRAM_CHAT_ID` bắt buộc, thiếu thì không khởi động; script phát hành kiểm các biến này trong `app.env` và dừng **trước** khi đụng vào bản đang chạy. Dòng log khởi động ghi chế độ gửi. Bot token chỉ nằm trong `.env` và `app.env` (không commit, không in ra log, kể cả trong thông báo lỗi kết nối, vì URL gọi Telegram chứa token; không bật log debug cho HTTP client). `chat_id` lưu ở `app_user.telegram_chat_id`, đồng bộ từ `.env` khi khởi động như tên đăng nhập. Tin nhắn là chữ thường (không Markdown); mọi giờ trong tin nhắn theo `app_user.timezone`. **[Mới 19/12/2026]** Cảnh báo backup và cảnh báo máy chủ ngừng chạy **không** đi qua kênh này mà qua tích hợp Telegram của healthchecks.io: tín hiệu phải đến từ bên ngoài máy được theo dõi, vì khi máy ảo hay app chết thì bot của PIS cũng chết theo và không báo được gì.
+* **Bộ lập lịch.** **[Mới 20/12/2026]** Quét mỗi 60 giây (cấu hình được). Mỗi vòng lấy tối đa một số nhắc đến hạn (cấu hình được), theo thứ tự giờ nhắc; phần còn lại để vòng sau. Mỗi nhắc xử lý và bắt lỗi **riêng**, trong transaction riêng, để một nhắc hỏng không chặn các nhắc sau; việc gọi kênh gửi nằm ngoài transaction. Nhắc bị xóa trong lúc đang gửi: nhật ký vẫn ghi, không gắn nhắc. "Quét thành công" nghĩa là vòng quét chạy hết, không phải mọi nhắc đều gửi được; app ghi mốc lần quét thành công gần nhất. Bộ lập lịch tắt được bằng cấu hình và luôn tắt khi chạy test (test gọi thẳng phần xử lý với đồng hồ cố định).
+* **Giám sát bộ lập lịch.** **[Mới 20/12/2026, làm ở lát 5.7]** `GET /actuator/health` không cần token và chỉ trả trạng thái (xem **Bảo mật API**). Health báo `DOWN` khi mốc quét thành công gần nhất cũ hơn **5 phút**; 5 phút đầu sau khi khởi động vẫn tính `UP`; bộ lập lịch tắt bằng cấu hình thì không xét. Health gồm cả CSDL và dung lượng đĩa (mặc định của Spring Boot; kiểm lại khi làm 5.7). Heartbeat (healthchecks.io) gọi health thay cho `GET /`, nên báo cả khi app còn chạy mà bộ lập lịch kẹt hoặc CSDL hỏng. Healthcheck của container **vẫn dùng `GET /`**: nó chỉ trả lời "bản mới đã lên chưa" để quyết định phát hành thành công; gộp với health thì một lần CSDL chập chờn hay bộ lập lịch chậm cũng làm lần phát hành bị coi là hỏng.
 * **Kiểm tra kênh.** 16/12/2026, từ laptop dev: bot gọi được `getMe`, `getUpdates`, `sendMessage`; tin đến iPhone dùng dữ liệu di động Viettel. 18/12/2026, từ máy chạy bản thật (máy ảo Ubuntu trên Hyper-V ở máy bàn): `getMe` và `sendMessage` đều `ok`, tin đến iPhone. Telegram từng bị chặn ở Việt Nam từ 25/5 đến 10/7/2025, mức chặn khác nhau theo nhà mạng, và chưa thấy thông báo rút lệnh, nên việc hiện `FAILED` trên giao diện là bắt buộc chứ không phải tùy chọn.
 
 ## Bảo mật API **[Mới]**
 
 Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (thiếu, sai, hết hạn token) là **401**; **403 không áp dụng trong 1.0** (CSRF tắt vì dùng bearer token, không có luật theo vai trò, không cấu hình CORS). Bản chạy một cổng chỉ mở thêm đường dẫn file tĩnh; mọi đường dưới `/api` (kể cả đường không tồn tại) vẫn trả 401 khi không có token, không bao giờ rơi về `index.html`. Swagger (`/v3/api-docs`, `/swagger-ui`) chỉ có ở profile `dev`.
+
+**[Mới 20/12/2026, từ lát 5.7]** Thêm đúng một đường không cần token: `GET /actuator/health`, để heartbeat gọi được; chỉ trả trạng thái (`UP` hoặc `DOWN`), không trả chi tiết. Mọi đường `/actuator/**` khác vẫn cần token (R12, mục Giám sát bộ lập lịch).
 
 ## Thống kê (ghi nhận)
 
@@ -122,6 +161,10 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
 3. Thêm hai mốc thời gian (`cancelled_at`, `completed_at` của Goal và Project) vì mốc đã qua không thể lấp lại, cần cho L2B.
 4. R12: bỏ luật "đổi nhắc sang `SKIPPED` ngay khi task đóng", chuyển sang **xét lúc gửi** (16/12/2026).
 5. R12: cảnh báo backup chuyển từ bot Telegram của PIS sang healthchecks.io (19/12/2026).
+6. R12: nhắc của task dời theo **số ngày** và giữ giờ trong ngày (trước đây dời đúng độ lệch, làm nhắc buổi sáng lùi sang chiều hôm trước khi sửa hạn 23:59 thành giờ thật); sự kiện chỉ dời đúng độ lệch khi có giờ cả trước và sau khi sửa (20/12/2026).
+7. R12: `SKIPPED` có thêm trong nhật ký gửi; thêm bốn cột theo dõi lần gửi và hai lý do bỏ qua (`LATE`, `TARGET_CLOSED`); banner chỉ hiện nhắc bỏ qua vì `LATE` (20/12/2026).
+8. R12: lỗi gửi chia thành lỗi cố định (`FAILED` ngay) và lỗi tạm thời (thử lại); lỗi bất ngờ trong mã tính là một lần thử; gửi lại hàng loạt chỉ trong cửa sổ 12 giờ (20/12/2026).
+9. R12: chế độ gửi `app.notify.sender` không có giá trị mặc định; thêm luật tạo nhắc, hộp xác nhận xóa, bộ lập lịch, và giám sát bộ lập lịch qua `/actuator/health` (20/12/2026).
 
 ---
 
@@ -143,4 +186,4 @@ Phương án đã chọn: **A** (giữ `timestamptz`, máy chủ quy đổi theo
 
 **E7. Điều kiện xem lại (chuyển sang phương án B, cột `DATE` cho sự kiện cả ngày).** Khi thêm chức năng đổi múi giờ tài khoản (bắt buộc neo lại toàn bộ sự kiện cả ngày trong cùng transaction), hoặc khi worker Python hay báo cáo SQL tự đọc sự kiện cả ngày từ DB (lúc đó "đúng một lớp quy đổi" không còn đúng). Chuyển sang B là một migration kèm backfill từ `is_all_day` và `app_user.timezone`. Trong 1.0, `app_user.timezone` chỉ đọc (chưa có nơi đổi).
 
-**E8. Nhắc việc của sự kiện** thuộc lát Reminder.
+**E8. Nhắc việc của sự kiện** theo R12: dời khi đổi giờ bắt đầu hoặc đổi giữa cả ngày và có giờ, nút chọn nhanh, hộp xác nhận xóa. **[Mới 20/12/2026]**
