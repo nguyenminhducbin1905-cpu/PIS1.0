@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { CreatePanel } from "@/components/ui/create-panel"
 import { Pill } from "@/components/ui/pill"
+import { Segmented } from "@/components/ui/segmented"
 import { useProjects } from "@/features/project/project-api"
 import { countRemindersOf } from "@/features/reminder/reminder-api"
 import { useReminderRetry } from "@/features/reminder/reminder-hooks"
@@ -114,6 +115,11 @@ function AgendaEntry({
     </div>
   )
 }
+
+const VIEW_OPTIONS: { value: "list" | "month"; label: string }[] = [
+  { value: "list", label: "Danh sách" },
+  { value: "month", label: "Tháng" },
+]
 
 /**
  * Lich dang danh sach theo ngay. Ngay va gio deu do may chu tinh theo mui gio tai khoan; giao dien chi cong tru
@@ -300,24 +306,12 @@ export function AgendaPage() {
             </span>
           )}
         </div>
-        <div className="flex items-center gap-1 rounded-full bg-card p-1 shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-black/[0.04]">
-          <Button
-            size="sm"
-            variant={view === "list" ? "default" : "ghost"}
-            aria-pressed={view === "list"}
-            onClick={() => setView("list")}
-          >
-            Danh sách
-          </Button>
-          <Button
-            size="sm"
-            variant={view === "month" ? "default" : "ghost"}
-            aria-pressed={view === "month"}
-            onClick={() => setView("month")}
-          >
-            Tháng
-          </Button>
-        </div>
+        <Segmented
+          label="Cách xem"
+          options={VIEW_OPTIONS}
+          value={view}
+          onChange={setView}
+        />
       </div>
 
       {reminderRetry.retry && (

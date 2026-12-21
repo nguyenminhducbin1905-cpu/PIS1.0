@@ -36,15 +36,15 @@ export function onTimeCount(outcomes: Outcomes): number {
   return outcomes.onTimeNotPostponed + outcomes.onTimePostponed
 }
 
-/** Chenh lech viec ton trong ky (S6): duong la tang. */
-export function netLabel(net: number): string {
+/** Chenh lech viec ton trong ky (S6): duong la tang. So co dau (o so lon) va cach doc (dong phu). */
+export function netParts(net: number): { value: string; note: string } {
   if (net > 0) {
-    return `+${net} (việc tồn tăng)`
+    return { value: `+${net}`, note: "việc tồn tăng" }
   }
   if (net < 0) {
-    return `${net} (việc tồn giảm)`
+    return { value: `${net}`, note: "việc tồn giảm" }
   }
-  return "0 (không đổi)"
+  return { value: "0", note: "không đổi" }
 }
 
 /** Chieu cao cot (phan tram) theo ngay co so lon nhat trong ky; ky trong thi 0. */

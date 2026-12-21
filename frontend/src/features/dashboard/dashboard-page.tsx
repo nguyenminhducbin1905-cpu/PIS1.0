@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from "react"
 
-import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { Segmented } from "@/components/ui/segmented"
+import { StatTile } from "@/components/ui/stat-tile"
 import { useAccountClock } from "@/features/reminder/reminder-api"
 import { describeApiError } from "@/lib/api/errors"
 import { cn } from "@/lib/utils"
@@ -13,7 +15,7 @@ import {
 import {
   barScale,
   hasRate,
-  netLabel,
+  netParts,
   onTimeCount,
   OUTCOME_GROUPS,
   RANGE_PRESETS,
@@ -23,25 +25,63 @@ import {
   type RangePreset,
 } from "./dashboard-view"
 
-function Block({ title, children }: { title: string; children: ReactNode }) {
+/** Mot the Bento co tieu de nho. */
+function Block({
+  title,
+  className,
+  children,
+}: {
+  title: string
+  className?: string
+  children: ReactNode
+}) {
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-sm font-medium">{title}</h2>
+    <Card className={cn("flex flex-col gap-3", className)}>
+      <h2 className="text-sm font-semibold">{title}</h2>
       {children}
-    </section>
+    </Card>
   )
 }
 
-/** Khoi 1 (S6): cot xong va tao moi tung ngay, roi tong cua ky. */
-function FlowBlock({ flow }: { flow: Dashboard["flow"] }) {
+/** Khoi 1 (S6), phan so: tong cua ky thanh cac o so lon. */
+function FlowTotals({ flow }: { flow: Dashboard["flow"] }) {
+  const net = netParts(flow.net)
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <StatTile label="Tạo mới" value={flow.created} />
+      <StatTile label="Xong" value={flow.done} />
+      <StatTile label="Hủy" value={flow.cancelled} />
+      <StatTile label="Chênh lệch" value={net.value} note={net.note} />
+      <StatTile
+        label="Đang mở hiện tại"
+        className="col-span-2 sm:col-span-1"
+        value={flow.openNow}
+        note={
+          flow.openInClosedBlocks > 0
+            ? `${flow.openInClosedBlocks} trong Project/Goal đã đóng`
+            : undefined
+        }
+      />
+    </div>
+  )
+}
+
+/** Khoi 1 (S6), phan bieu do: cot xong va tao moi tung ngay. */
+function FlowChart({
+  flow,
+  className,
+}: {
+  flow: Dashboard["flow"]
+  className?: string
+}) {
   const scale = barScale(flow.days)
   const first = flow.days[0]
   const last = flow.days[flow.days.length - 1]
 
   return (
-    <Block title="Dòng chảy công việc">
+    <Block title="Dòng chảy công việc" className={className}>
       <div className="flex flex-col gap-1">
-        <div className="flex h-28 items-end gap-px rounded-lg border p-2">
+        <div className="flex h-40 items-end gap-px">
           {flow.days.map((day) => (
             <div
               key={day.date}
@@ -49,109 +89,80 @@ function FlowBlock({ flow }: { flow: Dashboard["flow"] }) {
               className="flex h-full min-w-0 flex-1 items-end justify-center gap-px"
             >
               <div
-                className="w-1/2 max-w-3 rounded-t-sm bg-emerald-500"
+                className="w-1/2 max-w-3 rounded-t-sm bg-brand-700"
                 style={{ height: `${scale(day.done)}%` }}
               />
               <div
-                className="w-1/2 max-w-3 rounded-t-sm bg-muted-foreground/40"
+                className="w-1/2 max-w-3 rounded-t-sm bg-muted-foreground"
                 style={{ height: `${scale(day.created)}%` }}
               />
             </div>
           ))}
         </div>
-        <div className="flex justify-between text-xs text-muted-foreground">
+        <div className="flex justify-between border-t pt-1 text-xs text-muted-foreground">
           <span>{first && shortDate(first.date)}</span>
           <span className="flex gap-3">
             <span className="flex items-center gap-1">
-              <span className="size-2 rounded-sm bg-emerald-500" /> xong
+              <span className="size-2 rounded-sm bg-brand-700" /> xong
             </span>
             <span className="flex items-center gap-1">
-              <span className="size-2 rounded-sm bg-muted-foreground/40" /> tạo
-              mới
+              <span className="size-2 rounded-sm bg-muted-foreground" /> tạo mới
             </span>
           </span>
           <span>{last && shortDate(last.date)}</span>
         </div>
       </div>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
-        <Stat label="Tạo mới" value={flow.created} />
-        <Stat label="Xong" value={flow.done} />
-        <Stat label="Hủy" value={flow.cancelled} />
-        <Stat label="Chênh lệch" value={netLabel(flow.net)} />
-        <Stat
-          label="Đang mở hiện tại"
-          value={
-            flow.openInClosedBlocks > 0
-              ? `${flow.openNow} (${flow.openInClosedBlocks} trong Project/Goal đã đóng)`
-              : flow.openNow
-          }
-        />
-      </dl>
     </Block>
   )
 }
 
-function Stat({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div className="flex flex-col">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="tabular-nums">{value}</dd>
-    </div>
-  )
-}
-
-/** Hai ty le cua khoi 2 (S7, S10): luon co tu tren mau, phan tram chi khi du du lieu. */
-function Rates({ outcomes }: { outcomes: Outcomes }) {
+/** The den noi bat (S7, S10): ty le dung han cua ky. So lon la phan tram khi may chu tra, khong thi tu tren mau. */
+function OnTimeCard({ outcomes }: { outcomes: Outcomes }) {
   const enough = hasRate(outcomes.onTimeRate)
+  const onTime = onTimeCount(outcomes)
   return (
-    <div className="flex flex-col gap-1 text-sm">
-      <p>
-        Đúng hạn:{" "}
-        <span className="font-medium tabular-nums">
-          {rateLabel(
-            onTimeCount(outcomes),
-            outcomes.denominator,
-            outcomes.onTimeRate
-          )}
-        </span>
-      </p>
-      <p>
-        Đúng hạn không dời:{" "}
-        <span className="font-medium tabular-nums">
+    <Card tone="strong" className="flex flex-col gap-3">
+      <span className="text-xs text-neutral-400">Đúng hạn</span>
+      <span className="text-5xl font-semibold tracking-tight tabular-nums">
+        {enough
+          ? `${outcomes.onTimeRate}%`
+          : `${onTime}/${outcomes.denominator}`}
+      </span>
+      <div className="flex flex-col gap-1 text-sm text-neutral-300">
+        {enough && (
+          <span className="tabular-nums">
+            {onTime}/{outcomes.denominator} hạn đã có kết quả
+          </span>
+        )}
+        <span className="tabular-nums">
+          Không dời hạn:{" "}
           {rateLabel(
             outcomes.onTimeNotPostponed,
             outcomes.denominator,
             outcomes.strictOnTimeRate
           )}
         </span>
-      </p>
-      {!enough && (
-        <p className="text-xs text-muted-foreground">
-          Chưa đủ dữ liệu để tính phần trăm (cần ít nhất {outcomes.minSample}{" "}
-          hạn đã có kết quả).
-        </p>
-      )}
-    </div>
+        {!enough && (
+          <span className="text-xs text-neutral-400">
+            Chưa đủ dữ liệu để tính phần trăm (cần ít nhất {outcomes.minSample}{" "}
+            hạn đã có kết quả).
+          </span>
+        )}
+      </div>
+    </Card>
   )
 }
 
-/** Khoi 2 (S7) va bang theo Project (S8). */
-function OutcomesBlock({
-  outcomes,
-  projects,
-}: {
-  outcomes: Outcomes
-  projects: ProjectOutcomes[]
-}) {
+/** Khoi 2 (S7): so han theo tung nhom ket qua. */
+function OutcomesBlock({ outcomes }: { outcomes: Outcomes }) {
   return (
     <Block title="Kết quả của các hạn trong kỳ">
-      <Rates outcomes={outcomes} />
-      <ul className="flex flex-col divide-y rounded-lg border text-sm">
+      <ul className="flex flex-col divide-y text-sm">
         {OUTCOME_GROUPS.map((group) => (
           <li
             key={group.key}
             className={cn(
-              "flex justify-between px-3 py-1.5",
+              "flex justify-between py-1.5",
               !group.inDenominator && "text-muted-foreground"
             )}
           >
@@ -163,61 +174,65 @@ function OutcomesBlock({
           </li>
         ))}
       </ul>
-      {projects.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-sm">
-            <thead className="text-xs text-muted-foreground">
-              <tr className="border-b">
-                <th className="px-3 py-1.5 text-left font-normal">Project</th>
-                <th className="px-3 py-1.5 text-right font-normal">Đúng hạn</th>
-                <th className="px-3 py-1.5 text-right font-normal">
-                  Không dời
-                </th>
-                <th className="px-3 py-1.5 text-right font-normal">Trễ</th>
-                <th className="px-3 py-1.5 text-right font-normal">Quá hạn</th>
-                <th className="px-3 py-1.5 text-right font-normal">
-                  Hủy sau hạn
-                </th>
+    </Block>
+  )
+}
+
+/** Bang theo Project (S8). */
+function ProjectsBlock({ projects }: { projects: ProjectOutcomes[] }) {
+  return (
+    <Block title="Theo Project" className="lg:col-span-3">
+      <div className="-mx-4 overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-xs text-muted-foreground">
+            <tr className="border-b">
+              <th className="px-4 py-1.5 text-left font-normal">Project</th>
+              <th className="px-3 py-1.5 text-right font-normal">Đúng hạn</th>
+              <th className="px-3 py-1.5 text-right font-normal">Không dời</th>
+              <th className="px-3 py-1.5 text-right font-normal">Trễ</th>
+              <th className="px-3 py-1.5 text-right font-normal">Quá hạn</th>
+              <th className="px-3 py-1.5 text-right font-normal">
+                Hủy sau hạn
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {projects.map((row) => (
+              <tr key={row.projectId ?? "inbox"}>
+                <td className="px-4 py-1.5">
+                  {row.projectName ?? "Inbox"}
+                  {row.projectClosed && (
+                    <span className="text-muted-foreground"> (đã đóng)</span>
+                  )}
+                </td>
+                <td className="px-3 py-1.5 text-right tabular-nums">
+                  {rateLabel(
+                    onTimeCount(row.outcomes),
+                    row.outcomes.denominator,
+                    row.outcomes.onTimeRate
+                  )}
+                </td>
+                <td className="px-3 py-1.5 text-right tabular-nums">
+                  {rateLabel(
+                    row.outcomes.onTimeNotPostponed,
+                    row.outcomes.denominator,
+                    row.outcomes.strictOnTimeRate
+                  )}
+                </td>
+                <td className="px-3 py-1.5 text-right tabular-nums">
+                  {row.outcomes.late}
+                </td>
+                <td className="px-3 py-1.5 text-right tabular-nums">
+                  {row.outcomes.overdueOpen}
+                </td>
+                <td className="px-3 py-1.5 text-right tabular-nums">
+                  {row.outcomes.cancelledAfterDue}
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y">
-              {projects.map((row) => (
-                <tr key={row.projectId ?? "inbox"}>
-                  <td className="px-3 py-1.5">
-                    {row.projectName ?? "Inbox"}
-                    {row.projectClosed && (
-                      <span className="text-muted-foreground"> (đã đóng)</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
-                    {rateLabel(
-                      onTimeCount(row.outcomes),
-                      row.outcomes.denominator,
-                      row.outcomes.onTimeRate
-                    )}
-                  </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
-                    {rateLabel(
-                      row.outcomes.onTimeNotPostponed,
-                      row.outcomes.denominator,
-                      row.outcomes.strictOnTimeRate
-                    )}
-                  </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
-                    {row.outcomes.late}
-                  </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
-                    {row.outcomes.overdueOpen}
-                  </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
-                    {row.outcomes.cancelledAfterDue}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Block>
   )
 }
@@ -229,7 +244,7 @@ function PostponementsBlock({
   postponements: Dashboard["postponements"]
 }) {
   return (
-    <Block title="Dời hạn">
+    <Block title="Dời hạn" className="lg:col-span-2">
       <p className="text-sm">
         {postponements.count} lần dời, {postponements.tasks} task bị dời.
         <span className="text-muted-foreground">
@@ -238,12 +253,9 @@ function PostponementsBlock({
         </span>
       </p>
       {postponements.top.length > 0 && (
-        <ul className="flex flex-col divide-y rounded-lg border text-sm">
+        <ul className="flex flex-col divide-y text-sm">
           {postponements.top.map((item) => (
-            <li
-              key={item.taskId}
-              className="flex justify-between gap-3 px-3 py-1.5"
-            >
+            <li key={item.taskId} className="flex justify-between gap-3 py-1.5">
               <span className="min-w-0">
                 {item.title}
                 {item.parentTitle && (
@@ -262,6 +274,11 @@ function PostponementsBlock({
   )
 }
 
+const RANGE_OPTIONS = RANGE_PRESETS.map((preset) => ({
+  value: preset,
+  label: `${preset} ngày`,
+}))
+
 /**
  * Trang Thong ke (SRS S1 den S10). Moi so do do may chu tinh (GET /api/dashboard); "hom nay" lay tu may chu, khong tu
  * dong ho trinh duyet. Trang chi doc.
@@ -273,22 +290,22 @@ export function DashboardPage() {
   const { data, isPending, isError, error, isFetching } = useDashboard(range)
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Thống kê</h1>
-        <div className="flex gap-1">
-          {RANGE_PRESETS.map((preset) => (
-            <Button
-              key={preset}
-              size="sm"
-              variant={preset === days ? "secondary" : "ghost"}
-              aria-pressed={preset === days}
-              onClick={() => setDays(preset)}
-            >
-              {preset} ngày
-            </Button>
-          ))}
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight">Thống kê</h1>
+          {data && (
+            <span className="text-xs text-muted-foreground">
+              Từ {shortDate(data.from)} đến {shortDate(data.to)}
+            </span>
+          )}
         </div>
+        <Segmented
+          label="Khoảng thời gian"
+          options={RANGE_OPTIONS}
+          value={days}
+          onChange={setDays}
+        />
       </div>
 
       {(clock.isError || isError) && (
@@ -301,15 +318,21 @@ export function DashboardPage() {
       )}
 
       {data && (
-        <div className={cn("flex flex-col gap-6", isFetching && "opacity-60")}>
-          <p className="text-sm text-muted-foreground">
-            Từ {shortDate(data.from)} đến {shortDate(data.to)}. Số liệu tính từ
-            trạng thái hiện tại: mở lại task hay đổi hạn có thể làm số của kỳ cũ
-            thay đổi.
+        <div className={cn("flex flex-col gap-4", isFetching && "opacity-60")}>
+          <FlowTotals flow={data.flow} />
+          <div className="grid items-start gap-4 lg:grid-cols-3">
+            <FlowChart flow={data.flow} className="lg:col-span-2" />
+            <OnTimeCard outcomes={data.outcomes} />
+            <PostponementsBlock postponements={data.postponements} />
+            <OutcomesBlock outcomes={data.outcomes} />
+            {data.projects.length > 0 && (
+              <ProjectsBlock projects={data.projects} />
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Số liệu tính từ trạng thái hiện tại: mở lại task hay đổi hạn có thể
+            làm số của kỳ cũ thay đổi.
           </p>
-          <FlowBlock flow={data.flow} />
-          <OutcomesBlock outcomes={data.outcomes} projects={data.projects} />
-          <PostponementsBlock postponements={data.postponements} />
         </div>
       )}
     </div>

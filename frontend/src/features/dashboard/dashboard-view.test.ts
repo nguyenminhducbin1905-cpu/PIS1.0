@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import type { DashboardDay } from "./dashboard-api"
 import {
   barScale,
-  netLabel,
+  netParts,
   rangeFor,
   rateLabel,
   shortDate,
@@ -28,9 +28,9 @@ describe("dashboard-view", () => {
   })
 
   it("chenh lech co dau va loi giai thich", () => {
-    expect(netLabel(3)).toBe("+3 (việc tồn tăng)")
-    expect(netLabel(-2)).toBe("-2 (việc tồn giảm)")
-    expect(netLabel(0)).toBe("0 (không đổi)")
+    expect(netParts(3)).toEqual({ value: "+3", note: "việc tồn tăng" })
+    expect(netParts(-2)).toEqual({ value: "-2", note: "việc tồn giảm" })
+    expect(netParts(0)).toEqual({ value: "0", note: "không đổi" })
   })
 
   it("cot theo ngay lon nhat, ky trong thi 0", () => {
