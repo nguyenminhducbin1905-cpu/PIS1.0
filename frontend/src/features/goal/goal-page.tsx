@@ -1,5 +1,6 @@
 import { useState } from "react"
 
+import { Card } from "@/components/ui/card"
 import { CreatePanel } from "@/components/ui/create-panel"
 import { Label } from "@/components/ui/label"
 import { StatusBadge } from "@/features/work/status-badge"
@@ -82,7 +83,7 @@ export function GoalPage() {
     : null
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold tracking-tight">Goal</h1>
 
       <CreatePanel title="Thêm Goal">
@@ -142,74 +143,76 @@ export function GoalPage() {
       )}
 
       {visible && visible.length > 0 && (
-        <ul className="divide-y rounded-lg border">
+        <ul className="flex flex-col gap-3">
           {visible.map((goal) => (
-            <li key={goal.id} className="p-3">
-              {editingId === goal.id ? (
-                <WorkForm
-                  initial={{
-                    name: goal.name,
-                    description: goal.description,
-                    startDate: goal.startDate,
-                    dueDate: goal.dueDate,
-                  }}
-                  submitLabel="Lưu"
-                  pending={updateGoal.isPending}
-                  error={
-                    updateGoal.isError
-                      ? describeApiError(updateGoal.error, FORM_ERRORS)
-                      : null
-                  }
-                  onSubmit={({ name, description, startDate, dueDate }) =>
-                    updateGoal.mutate(
-                      {
-                        id: goal.id,
-                        input: { name, description, startDate, dueDate },
-                      },
-                      { onSuccess: () => setEditingId(null) }
-                    )
-                  }
-                  onCancel={cancelEdit}
-                />
-              ) : (
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="min-w-0 truncate font-medium">
-                      {goal.name}
-                    </span>
-                    <StatusBadge status={goal.status} />
-                  </div>
-                  {goal.description && (
-                    <p className="text-sm text-muted-foreground">
-                      {goal.description}
-                    </p>
-                  )}
-                  {workMeta(goal) && (
-                    <p className="text-xs text-muted-foreground">
-                      {workMeta(goal)}
-                    </p>
-                  )}
-                  <WorkProgress value={goal.progress} />
-                  <WorkActions
-                    status={goal.status}
-                    pending={busy}
-                    onEdit={() => startEdit(goal)}
-                    onComplete={() =>
-                      goalAction.mutate({ id: goal.id, action: "complete" })
+            <li key={goal.id}>
+              <Card>
+                {editingId === goal.id ? (
+                  <WorkForm
+                    initial={{
+                      name: goal.name,
+                      description: goal.description,
+                      startDate: goal.startDate,
+                      dueDate: goal.dueDate,
+                    }}
+                    submitLabel="Lưu"
+                    pending={updateGoal.isPending}
+                    error={
+                      updateGoal.isError
+                        ? describeApiError(updateGoal.error, FORM_ERRORS)
+                        : null
                     }
-                    onArchive={() =>
-                      goalAction.mutate({ id: goal.id, action: "archive" })
+                    onSubmit={({ name, description, startDate, dueDate }) =>
+                      updateGoal.mutate(
+                        {
+                          id: goal.id,
+                          input: { name, description, startDate, dueDate },
+                        },
+                        { onSuccess: () => setEditingId(null) }
+                      )
                     }
-                    onRestore={() =>
-                      goalAction.mutate({ id: goal.id, action: "restore" })
-                    }
-                    onReopen={() =>
-                      goalAction.mutate({ id: goal.id, action: "reopen" })
-                    }
-                    onDelete={() => handleDelete(goal)}
+                    onCancel={cancelEdit}
                   />
-                </div>
-              )}
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="min-w-0 truncate font-medium">
+                        {goal.name}
+                      </span>
+                      <StatusBadge status={goal.status} />
+                    </div>
+                    {goal.description && (
+                      <p className="text-sm text-muted-foreground">
+                        {goal.description}
+                      </p>
+                    )}
+                    {workMeta(goal) && (
+                      <p className="text-xs text-muted-foreground">
+                        {workMeta(goal)}
+                      </p>
+                    )}
+                    <WorkProgress value={goal.progress} />
+                    <WorkActions
+                      status={goal.status}
+                      pending={busy}
+                      onEdit={() => startEdit(goal)}
+                      onComplete={() =>
+                        goalAction.mutate({ id: goal.id, action: "complete" })
+                      }
+                      onArchive={() =>
+                        goalAction.mutate({ id: goal.id, action: "archive" })
+                      }
+                      onRestore={() =>
+                        goalAction.mutate({ id: goal.id, action: "restore" })
+                      }
+                      onReopen={() =>
+                        goalAction.mutate({ id: goal.id, action: "reopen" })
+                      }
+                      onDelete={() => handleDelete(goal)}
+                    />
+                  </div>
+                )}
+              </Card>
             </li>
           ))}
         </ul>

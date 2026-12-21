@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react"
 
 import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { describeApiError } from "@/lib/api/errors"
@@ -87,7 +88,7 @@ function WipePanel({
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex flex-col gap-3 rounded-lg border border-destructive/40 p-3"
+      className="flex flex-col gap-3 rounded-xl border border-destructive/40 p-3"
     >
       <p className="text-sm">
         Môi trường:{" "}
@@ -217,7 +218,7 @@ export function DataPage() {
   }, [waiting, recheckAfterSeconds, refetch])
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold tracking-tight">Dữ liệu</h1>
 
       {isPending && (
@@ -230,11 +231,11 @@ export function DataPage() {
       )}
 
       {summary && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium">Số dòng</h2>
-          <ul className="flex flex-col divide-y rounded-lg border text-sm">
+        <Card className="flex flex-col gap-2">
+          <h2 className="text-sm font-semibold">Số dòng</h2>
+          <ul className="flex flex-col divide-y text-sm">
             {summary.tables.map((table) => (
-              <li key={table.name} className="flex justify-between px-3 py-1.5">
+              <li key={table.name} className="flex justify-between py-1.5">
                 <span>
                   {tableLabel(table.name)}
                   {table.group === "ACCOUNT" && (
@@ -248,21 +249,23 @@ export function DataPage() {
               </li>
             ))}
           </ul>
-        </section>
+        </Card>
       )}
 
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium">Xuất dữ liệu</h2>
+      <Card className="flex flex-col gap-2">
+        <h2 className="text-sm font-semibold">Xuất dữ liệu</h2>
         <p className="text-sm text-muted-foreground">
           Một file JSON chứa toàn bộ dữ liệu, nguyên dạng bảng CSDL. File chưa
           mã hóa: cất nơi an toàn. Bản 1.0 chưa nạp ngược file này vào PIS được.
         </p>
         <DownloadButton label="Tải bản xuất" />
-      </section>
+      </Card>
 
       {summary && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-destructive">Xóa toàn bộ</h2>
+        <Card className="flex flex-col gap-2 ring-destructive/30">
+          <h2 className="text-sm font-semibold text-destructive">
+            Xóa toàn bộ
+          </h2>
           {!summary.wipeEnabled && (
             <p className="text-sm text-muted-foreground">
               Xóa toàn bộ đang tắt trên máy chủ này. Cách bật tạm: README, quy
@@ -302,7 +305,7 @@ export function DataPage() {
               )}
             </>
           )}
-        </section>
+        </Card>
       )}
     </div>
   )

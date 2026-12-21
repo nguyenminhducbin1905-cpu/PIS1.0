@@ -41,7 +41,7 @@ export function ReminderRetryNotice({
   return (
     <div
       role="alert"
-      className="flex flex-col gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm"
+      className="flex flex-col gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm"
     >
       <p>
         Đã lưu "{retry.title}" nhưng chưa tạo được {retry.inputs.length} nhắc

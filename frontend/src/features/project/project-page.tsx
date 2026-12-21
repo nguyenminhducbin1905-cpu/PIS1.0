@@ -1,5 +1,6 @@
 import { useState } from "react"
 
+import { Card } from "@/components/ui/card"
 import { CreatePanel } from "@/components/ui/create-panel"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
@@ -130,7 +131,7 @@ export function ProjectPage() {
     : null
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold tracking-tight">Project</h1>
 
       <CreatePanel title="Thêm Project">
@@ -210,90 +211,92 @@ export function ProjectPage() {
       )}
 
       {visible && visible.length > 0 && (
-        <ul className="divide-y rounded-lg border">
+        <ul className="flex flex-col gap-3">
           {visible.map((project) => (
-            <li key={project.id} className="p-3">
-              {editingId === project.id ? (
-                <WorkForm
-                  initial={{
-                    name: project.name,
-                    description: project.description,
-                    startDate: project.startDate,
-                    dueDate: project.dueDate,
-                    goalId: project.goalId,
-                  }}
-                  goals={goalOptions}
-                  submitLabel="Lưu"
-                  pending={updateProject.isPending}
-                  error={
-                    updateProject.isError
-                      ? describeApiError(updateProject.error, FORM_ERRORS)
-                      : null
-                  }
-                  onSubmit={(values) =>
-                    updateProject.mutate(
-                      { id: project.id, input: values },
-                      { onSuccess: () => setEditingId(null) }
-                    )
-                  }
-                  onCancel={cancelEdit}
-                />
-              ) : (
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="min-w-0 truncate font-medium">
-                      {project.name}
-                    </span>
-                    <StatusBadge status={project.status} />
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {project.goalId === undefined
-                      ? "Không thuộc Goal nào"
-                      : `Goal: ${goalNames.get(project.goalId) ?? "?"}`}
-                  </p>
-                  {project.description && (
-                    <p className="text-sm text-muted-foreground">
-                      {project.description}
-                    </p>
-                  )}
-                  {workMeta(project) && (
-                    <p className="text-xs text-muted-foreground">
-                      {workMeta(project)}
-                    </p>
-                  )}
-                  <WorkProgress value={project.progress} />
-                  <WorkActions
-                    status={project.status}
-                    pending={busy}
-                    onEdit={() => startEdit(project)}
-                    onComplete={() =>
-                      projectAction.mutate({
-                        id: project.id,
-                        action: "complete",
-                      })
+            <li key={project.id}>
+              <Card>
+                {editingId === project.id ? (
+                  <WorkForm
+                    initial={{
+                      name: project.name,
+                      description: project.description,
+                      startDate: project.startDate,
+                      dueDate: project.dueDate,
+                      goalId: project.goalId,
+                    }}
+                    goals={goalOptions}
+                    submitLabel="Lưu"
+                    pending={updateProject.isPending}
+                    error={
+                      updateProject.isError
+                        ? describeApiError(updateProject.error, FORM_ERRORS)
+                        : null
                     }
-                    onArchive={() =>
-                      projectAction.mutate({
-                        id: project.id,
-                        action: "archive",
-                      })
+                    onSubmit={(values) =>
+                      updateProject.mutate(
+                        { id: project.id, input: values },
+                        { onSuccess: () => setEditingId(null) }
+                      )
                     }
-                    onRestore={() =>
-                      projectAction.mutate({
-                        id: project.id,
-                        action: "restore",
-                      })
-                    }
-                    onReopen={() =>
-                      projectAction.mutate({
-                        id: project.id,
-                        action: "reopen",
-                      })
-                    }
-                    onDelete={() => handleDelete(project)}
+                    onCancel={cancelEdit}
                   />
-                </div>
-              )}
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="min-w-0 truncate font-medium">
+                        {project.name}
+                      </span>
+                      <StatusBadge status={project.status} />
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {project.goalId === undefined
+                        ? "Không thuộc Goal nào"
+                        : `Goal: ${goalNames.get(project.goalId) ?? "?"}`}
+                    </p>
+                    {project.description && (
+                      <p className="text-sm text-muted-foreground">
+                        {project.description}
+                      </p>
+                    )}
+                    {workMeta(project) && (
+                      <p className="text-xs text-muted-foreground">
+                        {workMeta(project)}
+                      </p>
+                    )}
+                    <WorkProgress value={project.progress} />
+                    <WorkActions
+                      status={project.status}
+                      pending={busy}
+                      onEdit={() => startEdit(project)}
+                      onComplete={() =>
+                        projectAction.mutate({
+                          id: project.id,
+                          action: "complete",
+                        })
+                      }
+                      onArchive={() =>
+                        projectAction.mutate({
+                          id: project.id,
+                          action: "archive",
+                        })
+                      }
+                      onRestore={() =>
+                        projectAction.mutate({
+                          id: project.id,
+                          action: "restore",
+                        })
+                      }
+                      onReopen={() =>
+                        projectAction.mutate({
+                          id: project.id,
+                          action: "reopen",
+                        })
+                      }
+                      onDelete={() => handleDelete(project)}
+                    />
+                  </div>
+                )}
+              </Card>
             </li>
           ))}
         </ul>

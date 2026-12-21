@@ -74,7 +74,7 @@ export function ReminderBanner() {
   return (
     <div className="mb-4 flex flex-col gap-2">
       {data.failed.length > 0 && (
-        <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
+        <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-medium text-destructive">
               {data.failed.length} nhắc việc gửi lỗi
@@ -151,7 +151,7 @@ export function ReminderBanner() {
       )}
 
       {data.skippedLate.length > 0 && (
-        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-medium text-amber-800 dark:text-amber-300">
               {data.skippedLate.length} nhắc việc bị bỏ qua vì quá giờ (48 giờ

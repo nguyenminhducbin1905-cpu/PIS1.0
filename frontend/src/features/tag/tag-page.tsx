@@ -1,6 +1,7 @@
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
 import { CreatePanel } from "@/components/ui/create-panel"
 import { describeApiError } from "@/lib/api/errors"
 import { TagForm } from "./tag-form"
@@ -48,7 +49,7 @@ export function TagPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold tracking-tight">Tag</h1>
 
       <CreatePanel key={createFormKey} title="Thêm tag" defaultOpen>
@@ -89,55 +90,57 @@ export function TagPage() {
       )}
 
       {tags && tags.length > 0 && (
-        <ul className="divide-y rounded-lg border">
-          {tags.map((tag) => (
-            <li key={tag.id} className="p-3">
-              {editingId === tag.id ? (
-                <TagForm
-                  initial={tag}
-                  submitLabel="Lưu"
-                  pending={updateTag.isPending}
-                  error={
-                    updateTag.isError
-                      ? describeApiError(updateTag.error, TAG_ERRORS)
-                      : null
-                  }
-                  onSubmit={(input) =>
-                    updateTag.mutate(
-                      { id: tag.id, input },
-                      { onSuccess: () => setEditingId(null) }
-                    )
-                  }
-                  onCancel={cancelEdit}
-                />
-              ) : (
-                <div className="flex items-center gap-3">
-                  <span
-                    aria-hidden
-                    className="size-3 shrink-0 rounded-full ring-1 ring-black/20"
-                    style={{ backgroundColor: tag.color }}
+        <Card className="py-1">
+          <ul className="divide-y">
+            {tags.map((tag) => (
+              <li key={tag.id} className="py-3">
+                {editingId === tag.id ? (
+                  <TagForm
+                    initial={tag}
+                    submitLabel="Lưu"
+                    pending={updateTag.isPending}
+                    error={
+                      updateTag.isError
+                        ? describeApiError(updateTag.error, TAG_ERRORS)
+                        : null
+                    }
+                    onSubmit={(input) =>
+                      updateTag.mutate(
+                        { id: tag.id, input },
+                        { onSuccess: () => setEditingId(null) }
+                      )
+                    }
+                    onCancel={cancelEdit}
                   />
-                  <span className="min-w-0 flex-1 truncate">{tag.name}</span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => startEdit(tag)}
-                  >
-                    Sửa
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    disabled={deleteTag.isPending}
-                    onClick={() => handleDelete(tag)}
-                  >
-                    Xóa
-                  </Button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+                ) : (
+                  <div className="flex items-center gap-3">
+                    <span
+                      aria-hidden
+                      className="size-3 shrink-0 rounded-full ring-1 ring-black/20"
+                      style={{ backgroundColor: tag.color }}
+                    />
+                    <span className="min-w-0 flex-1 truncate">{tag.name}</span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => startEdit(tag)}
+                    >
+                      Sửa
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      disabled={deleteTag.isPending}
+                      onClick={() => handleDelete(tag)}
+                    >
+                      Xóa
+                    </Button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
     </div>
   )
