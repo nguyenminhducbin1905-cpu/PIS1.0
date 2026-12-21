@@ -2,6 +2,7 @@ import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { ColorDot } from "@/components/ui/color-dot"
 import { CreatePanel } from "@/components/ui/create-panel"
 import { describeApiError } from "@/lib/api/errors"
 import { TagForm } from "./tag-form"
@@ -114,11 +115,7 @@ export function TagPage() {
                   />
                 ) : (
                   <div className="flex items-center gap-3">
-                    <span
-                      aria-hidden
-                      className="size-3 shrink-0 rounded-full ring-1 ring-black/20"
-                      style={{ backgroundColor: tag.color }}
-                    />
+                    <ColorDot color={tag.color} className="size-3" />
                     <span className="min-w-0 flex-1 truncate">{tag.name}</span>
                     <Button
                       variant="ghost"

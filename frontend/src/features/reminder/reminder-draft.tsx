@@ -1,6 +1,7 @@
 import { useId, useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import {
   isPast,
@@ -121,12 +122,10 @@ export function ReminderDraftField({
             return (
               <label
                 key={preset.key}
-                className="flex items-center gap-2 text-sm"
+                className="flex cursor-pointer items-center gap-2 text-sm"
                 title={momentLabel(preset.at)}
               >
-                <input
-                  type="checkbox"
-                  className="size-4 accent-primary"
+                <Checkbox
                   disabled={past}
                   checked={!past && draft.presetKeys.includes(preset.key)}
                   onChange={() => togglePreset(preset.key)}

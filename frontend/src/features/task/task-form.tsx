@@ -1,6 +1,8 @@
 import { useId, useState, type FormEvent } from "react"
 
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { ColorDot } from "@/components/ui/color-dot"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
@@ -32,7 +34,7 @@ export type ProjectOption = { id: number; name: string; closed: boolean }
 export type ParentOption = { id: number; title: string }
 /** Task co the chan task khac; where = ten Project hoac Inbox de nguoi dung phan biet task trung ten. */
 export type BlockerOption = { id: number; title: string; where: string }
-export type TagOption = { id: number; name: string }
+export type TagOption = { id: number; name: string; color?: string }
 
 type TaskFormProps = {
   mode: "create" | "edit"
@@ -286,13 +288,15 @@ export function TaskForm({
         ) : (
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {tags.map((tag) => (
-              <label key={tag.id} className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-primary"
+              <label
+                key={tag.id}
+                className="flex cursor-pointer items-center gap-2 text-sm"
+              >
+                <Checkbox
                   checked={tagIds.includes(tag.id)}
                   onChange={() => toggleTag(tag.id)}
                 />
+                <ColorDot color={tag.color} />
                 {tag.name}
               </label>
             ))}

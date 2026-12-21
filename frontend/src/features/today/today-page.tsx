@@ -157,13 +157,15 @@ function Group({
 function NextUpCard({
   item,
   actions,
+  className,
 }: {
   item: TodayTask | null
   actions: TaskActions
+  className?: string
 }) {
   if (item === null) {
     return (
-      <Card className="flex flex-col gap-3">
+      <Card className={cn("flex flex-col gap-3", className)}>
         <CardTitle title="Việc tiếp theo" />
         <Empty>Không có việc nào có hạn.</Empty>
       </Card>
@@ -172,7 +174,7 @@ function NextUpCard({
   const { task } = item
   const due = dueLabel(item, actions.today)
   return (
-    <Card className="flex flex-col gap-3">
+    <Card className={cn("flex flex-col gap-3", className)}>
       <CardTitle title="Việc tiếp theo" />
       <p className="text-xl leading-snug font-semibold">{task.title}</p>
       <div className="flex flex-wrap items-center gap-1.5">
@@ -183,6 +185,14 @@ function NextUpCard({
           </Pill>
         )}
         <PriorityBadge priority={task.priority} />
+        {task.status === "IN_PROGRESS" && (
+          <Pill tone="brand">Đang làm {task.progress}%</Pill>
+        )}
+        {task.blocked && (
+          <Pill tone="danger">
+            Đang bị chặn bởi "{task.blockedByTitle ?? "?"}"
+          </Pill>
+        )}
         {item.parentTitle && <Pill>thuộc "{item.parentTitle}"</Pill>}
       </div>
       <Button
@@ -198,8 +208,58 @@ function NextUpCard({
   )
 }
 
-/** Toi da bao nhieu Goal, Project hien o the tien do; con lai xem o trang Goal, Project. */
-const PROGRESS_LIMIT = 5
+/** Toi da bao nhieu Goal va bao nhieu Project hien o the tien do (moi loai rieng, de Goal nhieu khong che mat Project). */
+const PROGRESS_LIMIT = 3
+
+type ProgressRow = {
+  key: string
+  name: string
+  progress?: number | null
+  to: string
+}
+
+/** Mot nhom trong the tien do: ten nhom, toi da PROGRESS_LIMIT dong, link "Xem tất cả" khi con nhieu hon. */
+function ProgressGroup({
+  title,
+  rows,
+  allTo,
+}: {
+  title: string
+  rows: ProgressRow[]
+  allTo: string
+}) {
+  if (rows.length === 0) {
+    return null
+  }
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-xs font-medium text-muted-foreground">
+        {title} ({rows.length})
+      </h3>
+      <ul className="flex flex-col gap-3">
+        {rows.slice(0, PROGRESS_LIMIT).map((row) => (
+          <li key={row.key} className="flex flex-col gap-1">
+            <Link
+              to={row.to}
+              className="truncate text-sm font-medium hover:underline"
+            >
+              {row.name}
+            </Link>
+            <WorkProgress value={row.progress ?? undefined} />
+          </li>
+        ))}
+      </ul>
+      {rows.length > PROGRESS_LIMIT && (
+        <Link
+          to={allTo}
+          className="text-sm font-medium text-brand-700 hover:underline"
+        >
+          Xem tất cả {title} ({rows.length})
+        </Link>
+      )}
+    </section>
+  )
+}
 
 /**
  * Tien do Goal (tu /api/today) va Project dang chay (tu /api/projects), so lieu may chu da tinh. Bam ten thi mo danh
@@ -208,68 +268,56 @@ const PROGRESS_LIMIT = 5
 function ProgressCard({
   goals,
   projects,
+  className,
 }: {
   goals: Today["activeGoals"]
   projects: Project[]
+  className?: string
 }) {
-  const rows = [
-    ...goals.map((goal) => ({
-      key: `g${goal.id}`,
-      name: goal.name,
-      kind: "Goal",
-      progress: goal.progress,
-      to: `/projects?goal=${goal.id}`,
-    })),
-    ...projects.map((project) => ({
-      key: `p${project.id}`,
-      name: project.name,
-      kind: "Project",
-      progress: project.progress,
-      to: `/tasks?project=${project.id}`,
-    })),
-  ]
-  const shown = rows.slice(0, PROGRESS_LIMIT)
-
   return (
-    <Card className="flex flex-col gap-3">
-      <CardTitle title="Tiến độ Goal và Project" count={rows.length} />
-      {rows.length === 0 ? (
+    <Card className={cn("flex flex-col gap-4", className)}>
+      <CardTitle title="Tiến độ Goal và Project" />
+      {goals.length === 0 && projects.length === 0 ? (
         <Empty>Chưa có Goal hay Project nào đang chạy.</Empty>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {shown.map((row) => (
-            <li key={row.key} className="flex flex-col gap-1">
-              <Link
-                to={row.to}
-                className="truncate text-sm font-medium hover:underline"
-              >
-                {row.name}{" "}
-                <span className="font-normal text-muted-foreground">
-                  · {row.kind}
-                </span>
-              </Link>
-              <WorkProgress value={row.progress} />
-            </li>
-          ))}
-        </ul>
-      )}
-      {rows.length > shown.length && (
-        <Link
-          to="/goals"
-          className="mt-auto text-sm font-medium text-brand-700 hover:underline"
-        >
-          Xem tất cả ({rows.length})
-        </Link>
+        <>
+          <ProgressGroup
+            title="Goal"
+            allTo="/goals"
+            rows={goals.map((goal) => ({
+              key: `g${goal.id}`,
+              name: goal.name,
+              progress: goal.progress,
+              to: `/projects?goal=${goal.id}`,
+            }))}
+          />
+          <ProgressGroup
+            title="Project"
+            allTo="/projects"
+            rows={projects.map((project) => ({
+              key: `p${project.id}`,
+              name: project.name,
+              progress: project.progress,
+              to: `/tasks?project=${project.id}`,
+            }))}
+          />
+        </>
       )}
     </Card>
   )
 }
 
 /** So viec co han tung ngay, tu hom nay den 7 ngay sau (dem tu danh sach may chu tra; khong tinh viec qua han). */
-function WeekLoadCard({ load }: { load: DayLoad[] }) {
+function WeekLoadCard({
+  load,
+  className,
+}: {
+  load: DayLoad[]
+  className?: string
+}) {
   const max = Math.max(1, ...load.map((day) => day.count))
   return (
-    <Card className="flex flex-col gap-3">
+    <Card className={cn("flex flex-col gap-3", className)}>
       <CardTitle title="Việc có hạn trong tuần" />
       <ol
         className="flex h-36 items-end gap-2"
@@ -371,12 +419,12 @@ function UpcomingCard({
   )
 }
 
-/** Menu "Tạo mới": chi chuyen toi trang da co khung them, khong mo form moi. */
+/** Menu "Tạo mới": chuyen toi trang da co khung them va mo san khung do (?create=1), khong lam form moi. */
 const CREATE_LINKS = [
-  { to: "/tasks", label: "Task" },
-  { to: "/calendar", label: "Sự kiện" },
-  { to: "/goals", label: "Goal" },
-  { to: "/projects", label: "Project" },
+  { to: "/tasks?create=1", label: "Task" },
+  { to: "/calendar?create=1", label: "Sự kiện" },
+  { to: "/goals?create=1", label: "Goal" },
+  { to: "/projects?create=1", label: "Project" },
 ]
 
 /**
@@ -496,18 +544,25 @@ export function TodayPage() {
         </p>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <NextUpCard item={nextUp(data)} actions={actions} />
-        <ProgressCard goals={data.activeGoals} projects={activeProjects} />
+      {/* Mot luoi: tren may tinh hang 1 la ba the ngan cao bang nhau, hang 2 la viec can lam (rong) va cot the ben phai.
+          Tren dien thoai xep mot cot theo do uu tien (order): viec tiep theo, viec can lam, sap dien ra, su kien hom
+          nay, dang lam, roi moi den tien do va viec trong tuan. */}
+      <div className="grid gap-4 lg:grid-cols-3">
+        <NextUpCard
+          item={nextUp(data)}
+          actions={actions}
+          className="order-1 lg:order-none"
+        />
+        <ProgressCard
+          goals={data.activeGoals}
+          projects={activeProjects}
+          className="order-4 lg:order-none"
+        />
         <WeekLoadCard
           load={weekLoad(data.today, data.dueToday.length, data.nextDays)}
+          className="order-5 lg:order-none"
         />
-      </div>
-
-      {/* Hai cot: viec can lam ben trai (rong), the ngan ben phai. Moi cot tu xep doc nen khong co o trong khi
-          the cao thap khac nhau; tren dien thoai thu tu la: viec can lam, sap dien ra, su kien hom nay, dang lam. */}
-      <div className="grid items-start gap-4 lg:grid-cols-3">
-        <div className="flex flex-col gap-4 lg:col-span-2">
+        <div className="order-2 flex flex-col gap-4 lg:order-none lg:col-span-2 lg:self-start">
           <Card className="flex flex-col gap-6">
             {noDueTasks && (
               <div className="flex flex-col gap-3">
@@ -556,7 +611,7 @@ export function TodayPage() {
             )}
           </Card>
         </div>
-        <div className="flex flex-col gap-4">
+        <div className="order-3 flex flex-col gap-4 lg:order-none lg:self-start">
           <UpcomingCard
             events={upcomingEvents(agenda?.days ?? [], data.today, data.now)}
             today={data.today}

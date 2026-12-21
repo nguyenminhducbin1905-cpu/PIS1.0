@@ -76,7 +76,7 @@ export function MiniMonth({
               onClick={() => onPick(date)}
               aria-label={`Xem từ ngày ${date}`}
               className={cn(
-                "mx-auto flex size-8 flex-col items-center justify-center rounded-md tabular-nums hover:bg-muted",
+                "mx-auto flex size-8 flex-col items-center justify-center rounded-md tabular-nums hover:bg-muted pointer-coarse:size-10",
                 !inMonth && "text-muted-foreground/50",
                 inRange && "bg-muted/60",
                 isToday && "font-semibold text-primary ring-1 ring-primary"

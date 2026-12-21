@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from "react"
 
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
@@ -123,10 +124,8 @@ export function EventForm({
         />
       </div>
 
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          className="size-4 accent-primary"
+      <label className="flex cursor-pointer items-center gap-2 text-sm">
+        <Checkbox
           checked={values.allDay}
           onChange={(event) => update({ allDay: event.target.checked })}
         />

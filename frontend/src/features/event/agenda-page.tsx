@@ -1,6 +1,7 @@
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Card } from "@/components/ui/card"
 import { CreatePanel } from "@/components/ui/create-panel"
 import { Pill } from "@/components/ui/pill"
@@ -25,6 +26,7 @@ import {
   monthStart,
   timeRangeLabel,
 } from "@/lib/local-date"
+import { useCreateOnArrival } from "@/lib/url-filter"
 import { cn } from "@/lib/utils"
 import {
   useAgenda,
@@ -130,7 +132,11 @@ export function AgendaPage() {
   const [showEmptyDays, setShowEmptyDays] = useState(false)
   // Danh sach theo ngay (mac dinh) hoac lich thang lon (6b.3).
   const [view, setView] = useState<"list" | "month">("list")
-  const [panel, setPanel] = useState<Panel | null>(null)
+  // Den tu menu "Tạo mới" cua trang Hom nay (?create=1): mo san khung Them su kien.
+  const createOnArrival = useCreateOnArrival()
+  const [panel, setPanel] = useState<Panel | null>(
+    createOnArrival ? { kind: "create" } : null
+  )
   const { data, isPending, isError, error, isFetching } = useAgenda(range)
   // Thang cua lich nho (6b.2): null = theo ngay dau cua danh sach; bam mui ten thang thi giu thang da chon.
   const [pickedMonth, setPickedMonth] = useState<string | null>(null)
@@ -326,6 +332,7 @@ export function AgendaPage() {
           title="Thêm sự kiện"
           open={panel?.kind === "create"}
           onOpenChange={(open) => openPanel(open ? { kind: "create" } : null)}
+          autoFocus={createOnArrival}
         >
           {panel?.kind === "create" && (
             <EventForm
@@ -451,10 +458,8 @@ export function AgendaPage() {
                   {shortDate(data.from)} – {shortDate(data.to)}
                 </span>
               )}
-              <label className="ml-auto flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-primary"
+              <label className="ml-auto flex cursor-pointer items-center gap-2 text-sm">
+                <Checkbox
                   checked={showEmptyDays}
                   onChange={(event) => setShowEmptyDays(event.target.checked)}
                 />

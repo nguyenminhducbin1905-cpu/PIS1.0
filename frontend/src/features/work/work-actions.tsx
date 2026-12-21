@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button"
+import { Menu } from "@/components/ui/menu"
 import type { WorkStatus } from "./work-status"
 
 type WorkActionsProps = {
@@ -63,14 +64,17 @@ export function WorkActions({
       <Button size="sm" variant="ghost" disabled={pending} onClick={onEdit}>
         Sửa
       </Button>
-      <Button
-        size="sm"
-        variant="destructive"
-        disabled={pending}
-        onClick={onDelete}
-      >
-        Xóa
-      </Button>
+      {/* Xoa vinh vien o menu phu, giong trang Task, de khong bam nham canh nut Sua. */}
+      <Menu label="Thêm ▾">
+        <Button
+          size="sm"
+          variant="destructive"
+          disabled={pending}
+          onClick={onDelete}
+        >
+          Xóa vĩnh viễn
+        </Button>
+      </Menu>
     </div>
   )
 }

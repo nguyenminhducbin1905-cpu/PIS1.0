@@ -2,6 +2,7 @@ import { useState } from "react"
 
 import { Card } from "@/components/ui/card"
 import { CreatePanel } from "@/components/ui/create-panel"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
 import { useEvents } from "@/features/event/event-api"
@@ -17,7 +18,11 @@ import { taskPresets } from "@/features/reminder/reminder-presets"
 import { ReminderRetryNotice } from "@/features/reminder/reminder-retry-notice"
 import { useTags } from "@/features/tag/tag-api"
 import { describeApiError } from "@/lib/api/errors"
-import { parseIdFilter, useUrlParam } from "@/lib/url-filter"
+import {
+  parseIdFilter,
+  useCreateOnArrival,
+  useUrlParam,
+} from "@/lib/url-filter"
 import type { ReminderInput } from "@/features/reminder/reminder-api"
 import { ReschedulePanel } from "./reschedule-panel"
 import {
@@ -90,6 +95,8 @@ type Panel = { kind: "edit" | "reschedule" | "subtask"; taskId: number }
 export function TaskPage() {
   // Pham vi xem nam tren URL (?project=5, ?project=inbox) de trang Project link thang toi day.
   const [projectParam, setProjectParam] = useUrlParam("project")
+  // Den tu menu "Tạo mới" cua trang Hom nay (?create=1): mo san khung Them task.
+  const createOnArrival = useCreateOnArrival()
   const [showClosed, setShowClosed] = useState(false)
   const [panel, setPanel] = useState<Panel | null>(null)
   // Doi key de form them duoc dat lai tu dau sau khi them thanh cong hoac doi pham vi xem.
@@ -134,8 +141,9 @@ export function TaskPage() {
   const tagOptions: TagOption[] = (tags ?? []).map((tag) => ({
     id: tag.id,
     name: tag.name,
+    color: tag.color,
   }))
-  const tagNames = new Map(tagOptions.map((tag) => [tag.id, tag.name]))
+  const tagsById = new Map(tagOptions.map((tag) => [tag.id, tag]))
 
   // Gom subtask theo cha; task nao co cha khong nam trong danh sach thi coi nhu task thuong.
   const list = tasks ?? []
@@ -413,9 +421,9 @@ export function TaskPage() {
               : projectNames.get(task.projectId)
             : undefined
         }
-        tagNames={task.tagIds.flatMap((id) => {
-          const name = tagNames.get(id)
-          return name ? [name] : []
+        tags={task.tagIds.flatMap((id) => {
+          const tag = tagsById.get(id)
+          return tag ? [tag] : []
         })}
         isSubtask={isSubtask}
         busy={busy}
@@ -455,7 +463,12 @@ export function TaskPage() {
         />
       )}
 
-      <CreatePanel key={`${createFormKey}-${scopeValue}`} title="Thêm task">
+      <CreatePanel
+        key={`${createFormKey}-${scopeValue}`}
+        title="Thêm task"
+        defaultOpen={createOnArrival && createFormKey === 0}
+        autoFocus={createOnArrival}
+      >
         <TaskForm
           mode="create"
           initial={{
@@ -508,10 +521,8 @@ export function TaskPage() {
           </NativeSelect>
         </div>
         <div className="flex items-center gap-2">
-          <input
+          <Checkbox
             id="show-closed-tasks"
-            type="checkbox"
-            className="size-4 accent-primary"
             checked={showClosed}
             onChange={(event) => setShowClosed(event.target.checked)}
           />

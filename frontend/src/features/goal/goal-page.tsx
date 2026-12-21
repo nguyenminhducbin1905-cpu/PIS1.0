@@ -4,6 +4,7 @@ import { Link } from "react-router"
 import { buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { CreatePanel } from "@/components/ui/create-panel"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { StatusBadge } from "@/features/work/status-badge"
 import { WorkActions } from "@/features/work/work-actions"
@@ -12,6 +13,7 @@ import { workMeta } from "@/features/work/work-meta"
 import { WorkProgress } from "@/features/work/work-progress"
 import type { WorkAction } from "@/features/work/work-status"
 import { describeApiError } from "@/lib/api/errors"
+import { useCreateOnArrival } from "@/lib/url-filter"
 import { cn } from "@/lib/utils"
 import {
   useCreateGoal,
@@ -48,6 +50,8 @@ export function GoalPage() {
   const [editingId, setEditingId] = useState<number | null>(null)
   // Doi key de form them duoc dat lai tu dau sau khi them thanh cong.
   const [createFormKey, setCreateFormKey] = useState(0)
+  // Den tu menu "Tạo mới" cua trang Hom nay (?create=1): mo san khung Them Goal.
+  const createOnArrival = useCreateOnArrival()
   const [showArchived, setShowArchived] = useState(false)
 
   const busy = goalAction.isPending || deleteGoal.isPending
@@ -89,7 +93,11 @@ export function GoalPage() {
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold tracking-tight">Goal</h1>
 
-      <CreatePanel title="Thêm Goal">
+      <CreatePanel
+        title="Thêm Goal"
+        defaultOpen={createOnArrival}
+        autoFocus={createOnArrival}
+      >
         <WorkForm
           key={createFormKey}
           submitLabel="Thêm Goal"
@@ -109,10 +117,8 @@ export function GoalPage() {
       </CreatePanel>
 
       <div className="flex items-center gap-2">
-        <input
+        <Checkbox
           id="show-archived-goals"
-          type="checkbox"
-          className="size-4 accent-primary"
           checked={showArchived}
           onChange={(event) => setShowArchived(event.target.checked)}
         />

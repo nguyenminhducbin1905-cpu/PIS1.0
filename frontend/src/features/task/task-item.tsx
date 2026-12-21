@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 
 import { Button } from "@/components/ui/button"
+import { ColorDot } from "@/components/ui/color-dot"
 import { Menu } from "@/components/ui/menu"
 import { Pill } from "@/components/ui/pill"
 import { WorkProgress } from "@/features/work/work-progress"
@@ -16,7 +17,8 @@ type TaskItemProps = {
   now: number
   /** Ten Project, chi hien khi xem "Tat ca". */
   projectName?: string
-  tagNames: string[]
+  /** Tag cua task kem mau (cham mau trong nhan). */
+  tags: { id: number; name: string; color?: string }[]
   isSubtask: boolean
   busy: boolean
   /** Luu tien do bang thanh keo; Promise de thanh biet luc gui xong (loi thi tro ve gia tri cu). */
@@ -36,7 +38,7 @@ export function TaskItem({
   task,
   now,
   projectName,
-  tagNames,
+  tags,
   isSubtask,
   busy,
   onProgress,
@@ -75,7 +77,9 @@ export function TaskItem({
         <span
           className={cn(
             "min-w-0 font-medium",
-            closed && "text-muted-foreground line-through"
+            // Xong: lam diu mau (viec da hoan thanh); Huy moi gach ngang (viec bo do).
+            closed && "text-muted-foreground",
+            task.status === "CANCELLED" && "line-through"
           )}
         >
           {task.title}
@@ -107,8 +111,11 @@ export function TaskItem({
               : `Phụ thuộc "${task.blockedByTitle ?? "?"}" (không còn chặn)`}
           </Pill>
         )}
-        {tagNames.map((name) => (
-          <Pill key={name}>{name}</Pill>
+        {tags.map((tag) => (
+          <Pill key={tag.id} className="gap-1.5">
+            {tag.color && <ColorDot color={tag.color} />}
+            {tag.name}
+          </Pill>
         ))}
       </div>
 

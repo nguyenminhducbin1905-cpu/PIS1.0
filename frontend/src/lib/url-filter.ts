@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react"
 import { useSearchParams } from "react-router"
 
 /**
@@ -55,4 +56,19 @@ export function useUrlParam(
   }
 
   return [params.get(key), set]
+}
+
+/**
+ * Trang duoc mo voi ?create=1 (menu "Tạo mới" cua trang Hom nay) thi mo san khung Them mot lan: tra true o lan dau,
+ * roi bo tham so khoi URL (thay URL hien tai) de tai lai trang hay bam Back khong mo lai.
+ */
+export function useCreateOnArrival(): boolean {
+  const [param, setParam] = useUrlParam("create")
+  const [openOnArrival] = useState(param === "1")
+  useEffect(() => {
+    if (param !== null) {
+      setParam(null)
+    }
+  }, [param, setParam])
+  return openOnArrival
 }

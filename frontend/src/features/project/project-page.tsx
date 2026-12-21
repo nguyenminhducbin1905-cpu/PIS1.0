@@ -4,6 +4,7 @@ import { Link } from "react-router"
 import { buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { CreatePanel } from "@/components/ui/create-panel"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
 import { useEvents } from "@/features/event/event-api"
@@ -21,7 +22,11 @@ import { WorkProgress } from "@/features/work/work-progress"
 import type { WorkAction } from "@/features/work/work-status"
 import { describeApiError } from "@/lib/api/errors"
 import { cn } from "@/lib/utils"
-import { parseIdFilter, useUrlParam } from "@/lib/url-filter"
+import {
+  parseIdFilter,
+  useCreateOnArrival,
+  useUrlParam,
+} from "@/lib/url-filter"
 import {
   useCreateProject,
   useDeleteProject,
@@ -70,6 +75,8 @@ export function ProjectPage() {
   const [createFormKey, setCreateFormKey] = useState(0)
   // Bo loc Goal nam tren URL (?goal=3, ?goal=none) de trang Goal link thang toi day; id khong con ton tai la Tat ca.
   const [goalParam, setGoalParam] = useUrlParam("goal")
+  // Den tu menu "Tạo mới" cua trang Hom nay (?create=1): mo san khung Them Project.
+  const createOnArrival = useCreateOnArrival()
   const goalFilter =
     parseIdFilter(
       goalParam,
@@ -145,7 +152,11 @@ export function ProjectPage() {
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold tracking-tight">Project</h1>
 
-      <CreatePanel title="Thêm Project">
+      <CreatePanel
+        title="Thêm Project"
+        defaultOpen={createOnArrival}
+        autoFocus={createOnArrival}
+      >
         <WorkForm
           key={`${createFormKey}-${goalFilter}`}
           initial={{ name: "", goalId: filterGoalId }}
@@ -188,10 +199,8 @@ export function ProjectPage() {
           </NativeSelect>
         </div>
         <div className="flex items-center gap-2">
-          <input
+          <Checkbox
             id="show-archived-projects"
-            type="checkbox"
-            className="size-4 accent-primary"
             checked={showArchived}
             onChange={(event) => setShowArchived(event.target.checked)}
           />

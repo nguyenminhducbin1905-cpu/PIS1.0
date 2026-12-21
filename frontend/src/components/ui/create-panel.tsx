@@ -12,6 +12,7 @@ function CreatePanel({
   defaultOpen = false,
   open,
   onOpenChange,
+  autoFocus = false,
   className,
   children,
 }: {
@@ -20,12 +21,28 @@ function CreatePanel({
   /** Che do dieu khien (trang Lich): trang giu trang thai mo, vi chi mot khung them/sua duoc mo moi luc. */
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  /** Mo san khi vao trang (menu "Tạo mới"): dua con tro vao o nhap dau tien. */
+  autoFocus?: boolean
   className?: string
   children: React.ReactNode
 }) {
+  const ref = React.useRef<HTMLDetailsElement>(null)
+  const startsOpen = open ?? defaultOpen
+
+  // Chi chay luc gan khung: lan dau mo san thi focus o nhap dau tien.
+  React.useEffect(() => {
+    if (autoFocus && startsOpen) {
+      ref.current
+        ?.querySelector<HTMLElement>("input, textarea, select")
+        ?.focus()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   return (
     <details
-      open={open ?? defaultOpen}
+      ref={ref}
+      open={startsOpen}
       onToggle={(event) => {
         const next = event.currentTarget.open
         if (onOpenChange && next !== open) {
