@@ -63,3 +63,22 @@ export function firstRows<T>(
   }
   return { shown: rows.slice(0, limit), hidden: rows.length - limit }
 }
+
+type NextUpSource<T> = {
+  overdue: T[]
+  dueToday: T[]
+  nextDays: { tasks: T[] }[]
+}
+
+/**
+ * "Việc tiếp theo" o dau trang: dong dau tien theo thu tu may chu da xep (qua han, roi den han hom nay, roi ngay
+ * gan nhat trong 7 ngay toi). Khong tu xep lai, khong tinh gi moi. null khi khong co viec nao co han.
+ */
+export function nextUp<T>(today: NextUpSource<T>): T | null {
+  return (
+    today.overdue[0] ??
+    today.dueToday[0] ??
+    today.nextDays.find((day) => day.tasks.length > 0)?.tasks[0] ??
+    null
+  )
+}

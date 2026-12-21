@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { dueLabel, dueTimeLabel, firstRows } from "./today-view"
+import { dueLabel, dueTimeLabel, firstRows, nextUp } from "./today-view"
 
 describe("dueLabel", () => {
   const today = "2026-12-31"
@@ -101,5 +101,31 @@ describe("dueTimeLabel", () => {
       })
     ).toBe("Hạn 10:00 (theo task cha)")
     expect(dueTimeLabel({})).toBeNull()
+  })
+})
+
+describe("nextUp", () => {
+  const day = (tasks: string[]) => ({ tasks })
+
+  it("uu tien qua han, roi den han hom nay, roi ngay gan nhat", () => {
+    expect(
+      nextUp({ overdue: ["a"], dueToday: ["b"], nextDays: [day(["c"])] })
+    ).toBe("a")
+    expect(
+      nextUp({ overdue: [], dueToday: ["b"], nextDays: [day(["c"])] })
+    ).toBe("b")
+    expect(
+      nextUp({
+        overdue: [],
+        dueToday: [],
+        nextDays: [day([]), day(["c", "d"])],
+      })
+    ).toBe("c")
+  })
+
+  it("khong co viec co han thi null", () => {
+    expect(nextUp({ overdue: [], dueToday: [], nextDays: [day([])] })).toBe(
+      null
+    )
   })
 })

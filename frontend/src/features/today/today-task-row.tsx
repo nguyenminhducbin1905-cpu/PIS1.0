@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button"
+import { Pill } from "@/components/ui/pill"
 import { PriorityBadge } from "@/features/task/task-badges"
 import type { TaskCommand } from "@/features/task/task-api"
 import { ReschedulePanel } from "@/features/task/reschedule-panel"
@@ -43,7 +44,7 @@ export function TodayTaskRow({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-48 flex-1 flex-col">
           <span className="font-medium">{task.title}</span>
           <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
             {item.parentTitle && <span>thuộc "{item.parentTitle}"</span>}
@@ -62,9 +63,9 @@ export function TodayTaskRow({
         </div>
         <PriorityBadge priority={task.priority} />
         {task.blocked && (
-          <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">
+          <Pill tone="danger">
             Đang bị chặn bởi "{task.blockedByTitle ?? "?"}"
-          </span>
+          </Pill>
         )}
         <div className="flex items-center gap-1">
           <Button
