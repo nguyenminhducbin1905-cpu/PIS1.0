@@ -1,27 +1,20 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  isWeekend,
-  monthName,
-  monthTitle,
-  to12Hour,
-  weekdayShort,
-} from "./month-labels"
+import { dayNumber, isWeekend, weekdayShort } from "./month-labels"
 
 describe("month-labels", () => {
-  it("ten thang va thu bang tieng Anh", () => {
-    expect(monthTitle("2026-08-10")).toBe("August 2026")
-    expect(monthName("2026-09-01")).toBe("September")
-    expect(weekdayShort("2026-08-02")).toBe("Sun")
-    expect(weekdayShort("2026-08-08")).toBe("Sat")
+  it("thu viet tat tieng Viet va cuoi tuan", () => {
+    expect(weekdayShort("2026-08-02")).toBe("CN")
+    expect(weekdayShort("2026-08-03")).toBe("T2")
+    expect(weekdayShort("2026-08-08")).toBe("T7")
     expect(isWeekend("2026-08-08")).toBe(true)
+    expect(isWeekend("2026-08-09")).toBe(true)
     expect(isWeekend("2026-08-10")).toBe(false)
   })
 
-  it("gio 12 gio", () => {
-    expect(to12Hour("16:59")).toBe("4:59 PM")
-    expect(to12Hour("00:05")).toBe("12:05 AM")
-    expect(to12Hour("12:00")).toBe("12:00 PM")
-    expect(to12Hour("10:54")).toBe("10:54 AM")
+  it("ngay 1 kem thang, ngay khac chi so", () => {
+    expect(dayNumber("2026-09-01")).toBe("1/9")
+    expect(dayNumber("2026-12-21")).toBe("21")
+    expect(dayNumber("2026-12-05")).toBe("5")
   })
 })

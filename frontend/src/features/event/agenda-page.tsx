@@ -1,6 +1,9 @@
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { CreatePanel } from "@/components/ui/create-panel"
+import { Pill } from "@/components/ui/pill"
 import { useProjects } from "@/features/project/project-api"
 import { countRemindersOf } from "@/features/reminder/reminder-api"
 import { useReminderRetry } from "@/features/reminder/reminder-hooks"
@@ -37,6 +40,7 @@ import {
   type EventTaskOption,
 } from "./event-form"
 import { emptyEventValues, valuesFromEvent } from "./event-values"
+import { CalendarLegend } from "./calendar-legend"
 import { MiniMonth, type DayMarks } from "./mini-month"
 import { MonthView } from "./month-view"
 
@@ -85,7 +89,7 @@ function AgendaEntry({
     <div className="flex flex-wrap items-start gap-3">
       <span
         className={cn(
-          "w-32 shrink-0 text-sm tabular-nums",
+          "w-full shrink-0 text-sm tabular-nums sm:w-32",
           event.allDay ? "font-medium" : "text-muted-foreground"
         )}
       >
@@ -125,8 +129,8 @@ export function AgendaPage() {
   // Thang cua lich nho (6b.2): null = theo ngay dau cua danh sach; bam mui ten thang thi giu thang da chon.
   const [pickedMonth, setPickedMonth] = useState<string | null>(null)
   const month = pickedMonth ?? (data ? monthStart(data.from) : null)
-  // Lich thang lon tuan bat dau Chu nhat, lich nho thu Hai: tai du lieu theo dung luoi dang hien de o nao cung co du lieu.
-  const monthWeeks = month ? monthGrid(month, view === "month" ? 0 : 1) : null
+  // Ca hai lich tuan bat dau thu Hai: tai du lieu theo dung luoi dang hien de o nao cung co du lieu.
+  const monthWeeks = month ? monthGrid(month) : null
   const { data: monthAgenda } = useAgenda(
     monthWeeks
       ? { from: monthWeeks[0][0], to: monthWeeks[monthWeeks.length - 1][6] }
@@ -286,14 +290,34 @@ export function AgendaPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Lịch</h1>
-        {data && (
-          <span className="text-xs text-muted-foreground">
-            Giờ theo múi {data.timezone}
-          </span>
-        )}
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight">Lịch</h1>
+          {data && (
+            <span className="text-xs text-muted-foreground">
+              Giờ theo múi {data.timezone}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-1 rounded-full bg-card p-1 shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-black/[0.04]">
+          <Button
+            size="sm"
+            variant={view === "list" ? "default" : "ghost"}
+            aria-pressed={view === "list"}
+            onClick={() => setView("list")}
+          >
+            Danh sách
+          </Button>
+          <Button
+            size="sm"
+            variant={view === "month" ? "default" : "ghost"}
+            aria-pressed={view === "month"}
+            onClick={() => setView("month")}
+          >
+            Tháng
+          </Button>
+        </div>
       </div>
 
       {reminderRetry.retry && (
@@ -303,143 +327,41 @@ export function AgendaPage() {
         />
       )}
 
-      {data && panel?.kind !== "create" && (
-        <Button
-          variant="outline"
-          className="self-start"
-          onClick={() => openPanel({ kind: "create" })}
+      {data && (
+        <CreatePanel
+          title="Thêm sự kiện"
+          open={panel?.kind === "create"}
+          onOpenChange={(open) => openPanel(open ? { kind: "create" } : null)}
         >
-          Thêm sự kiện
-        </Button>
-      )}
-      {data && panel?.kind === "create" && (
-        <div className="flex flex-col gap-3 rounded-lg border p-3">
-          <h2 className="text-sm font-medium">Thêm sự kiện</h2>
-          <EventForm
-            initial={emptyEventValues(data.today)}
-            projects={projectOptions}
-            tasks={taskOptionsFor()}
-            withReminders
-            submitLabel="Thêm sự kiện"
-            pending={createEvent.isPending}
-            error={
-              createEvent.isError
-                ? describeApiError(createEvent.error, EVENT_ERRORS)
-                : null
-            }
-            onSubmit={(input, reminders) =>
-              createEvent.mutate(input, {
-                onSuccess: (created) => {
-                  setPanel(null)
-                  void reminderRetry.addReminders(
-                    { kind: "event", id: created.id },
-                    created.title,
-                    reminders
-                  )
-                },
-              })
-            }
-            onCancel={() => openPanel(null)}
-          />
-        </div>
-      )}
-
-      <div className="flex items-center gap-1">
-        <Button
-          size="sm"
-          variant={view === "list" ? "secondary" : "ghost"}
-          onClick={() => setView("list")}
-        >
-          Danh sách
-        </Button>
-        <Button
-          size="sm"
-          variant={view === "month" ? "secondary" : "ghost"}
-          onClick={() => setView("month")}
-        >
-          Tháng
-        </Button>
-      </div>
-
-      {view === "month" && data && month && (
-        <MonthView
-          month={month}
-          weeks={monthWeeks ?? []}
-          today={data.today}
-          days={monthAgenda?.days ?? []}
-          onPick={(date) => {
-            pickDate(date)
-            setView("list")
-          }}
-          onMonth={(delta) => setPickedMonth(addMonths(month, delta))}
-          onToday={() => {
-            setPickedMonth(null)
-            setRange(null)
-          }}
-        />
-      )}
-
-      {view === "list" && data && month && (
-        <MiniMonth
-          month={month}
-          today={data.today}
-          from={data.from}
-          to={data.to}
-          marks={marks}
-          onPick={pickDate}
-          onMonth={(delta) => setPickedMonth(addMonths(month, delta))}
-        />
-      )}
-
-      {view === "list" && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!data}
-            onClick={() => shift(-1)}
-          >
-            ← Trước
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={range === null}
-            onClick={() => {
-              setPickedMonth(null)
-              setRange(null)
-            }}
-          >
-            Hôm nay
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!data}
-            onClick={() => shift(1)}
-          >
-            Sau →
-          </Button>
-          {data && (
-            <span
-              className={cn(
-                "text-sm text-muted-foreground",
-                isFetching && "opacity-60"
-              )}
-            >
-              {shortDate(data.from)} – {shortDate(data.to)}
-            </span>
-          )}
-          <label className="ml-auto flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="size-4 accent-primary"
-              checked={showEmptyDays}
-              onChange={(event) => setShowEmptyDays(event.target.checked)}
+          {panel?.kind === "create" && (
+            <EventForm
+              initial={emptyEventValues(data.today)}
+              projects={projectOptions}
+              tasks={taskOptionsFor()}
+              withReminders
+              submitLabel="Thêm sự kiện"
+              pending={createEvent.isPending}
+              error={
+                createEvent.isError
+                  ? describeApiError(createEvent.error, EVENT_ERRORS)
+                  : null
+              }
+              onSubmit={(input, reminders) =>
+                createEvent.mutate(input, {
+                  onSuccess: (created) => {
+                    setPanel(null)
+                    void reminderRetry.addReminders(
+                      { kind: "event", id: created.id },
+                      created.title,
+                      reminders
+                    )
+                  },
+                })
+              }
+              onCancel={() => openPanel(null)}
             />
-            Hiện cả ngày trống
-          </label>
-        </div>
+          )}
+        </CreatePanel>
       )}
 
       {deleteEvent.isError && (
@@ -462,101 +384,194 @@ export function AgendaPage() {
         </p>
       )}
 
-      {view === "list" && data && !hasContent && (
-        <p className="text-sm text-muted-foreground">
-          Không có sự kiện hay hạn task nào trong khoảng này.
-        </p>
+      {view === "month" && data && month && (
+        <MonthView
+          month={month}
+          weeks={monthWeeks ?? []}
+          today={data.today}
+          days={monthAgenda?.days ?? []}
+          onPick={(date) => {
+            pickDate(date)
+            setView("list")
+          }}
+          onMonth={(delta) => setPickedMonth(addMonths(month, delta))}
+          onToday={() => {
+            setPickedMonth(null)
+            setRange(null)
+          }}
+        />
       )}
 
-      {view === "list" && visibleDays.length > 0 && (
-        <ol className="flex flex-col gap-4">
-          {visibleDays.map((day) => {
-            const isToday = day.date === data?.today
-            return (
-              <li key={day.date} className="flex flex-col gap-2">
-                <h2
+      {view === "list" && (
+        <div className="grid items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+          <div className="flex flex-col gap-3 lg:sticky lg:top-4">
+            {data && month && (
+              <MiniMonth
+                month={month}
+                today={data.today}
+                from={data.from}
+                to={data.to}
+                marks={marks}
+                onPick={pickDate}
+                onMonth={(delta) => setPickedMonth(addMonths(month, delta))}
+              />
+            )}
+            <CalendarLegend />
+          </div>
+          <div className="flex min-w-0 flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!data}
+                onClick={() => shift(-1)}
+              >
+                ← Trước
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={range === null}
+                onClick={() => {
+                  setPickedMonth(null)
+                  setRange(null)
+                }}
+              >
+                Hôm nay
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!data}
+                onClick={() => shift(1)}
+              >
+                Sau →
+              </Button>
+              {data && (
+                <span
                   className={cn(
-                    "flex items-center gap-2 border-b pb-1 text-sm font-medium",
-                    isToday && "text-primary"
+                    "text-sm text-muted-foreground",
+                    isFetching && "opacity-60"
                   )}
                 >
-                  {dayHeading(day.date)}
-                  {isToday && (
-                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs">
-                      Hôm nay
-                    </span>
-                  )}
-                </h2>
-                {day.items.length === 0 && day.tasks.length === 0 && (
-                  <p className="text-xs text-muted-foreground">
-                    Không có sự kiện hay hạn task.
-                  </p>
-                )}
-                {day.items.length > 0 && (
-                  <ul className="flex flex-col gap-2">
-                    {day.items.map((item) => (
-                      <li key={item.event.id} className="flex flex-col gap-2">
-                        <AgendaEntry
-                          item={item}
-                          projectName={
-                            item.event.projectId === undefined
-                              ? undefined
-                              : projectNames.get(item.event.projectId)
-                          }
-                          busy={busy}
-                          onEdit={() =>
-                            openPanel({
-                              kind: "edit",
-                              eventId: item.event.id,
-                              date: day.date,
-                            })
-                          }
-                          onDelete={() => void handleDelete(item.event)}
-                        />
-                        {day.tasks
-                          .filter((due) => due.eventId === item.event.id)
-                          .map((due) => (
-                            <div
-                              key={due.task.task.id}
-                              className="ml-4 border-l pl-3 sm:ml-35"
-                            >
-                              <TodayTaskRow
-                                item={due.task}
-                                actions={taskActions}
-                              />
-                            </div>
-                          ))}
-                        {panel?.kind === "edit" &&
-                          panel.eventId === item.event.id &&
-                          panel.date === day.date &&
-                          renderEditPanel(item.event)}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {day.tasks.some((due) => due.eventId === undefined) && (
-                  <div className="flex flex-col gap-2">
-                    <h3 className="text-xs font-medium text-muted-foreground">
-                      Hạn trong ngày
-                    </h3>
-                    <ul className="flex flex-col divide-y rounded-lg border">
-                      {day.tasks
-                        .filter((due) => due.eventId === undefined)
-                        .map((due) => (
-                          <li key={due.task.task.id} className="p-3">
-                            <TodayTaskRow
-                              item={due.task}
-                              actions={taskActions}
-                            />
-                          </li>
-                        ))}
-                    </ul>
-                  </div>
-                )}
-              </li>
-            )
-          })}
-        </ol>
+                  {shortDate(data.from)} – {shortDate(data.to)}
+                </span>
+              )}
+              <label className="ml-auto flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-primary"
+                  checked={showEmptyDays}
+                  onChange={(event) => setShowEmptyDays(event.target.checked)}
+                />
+                Hiện cả ngày trống
+              </label>
+            </div>
+
+            {data && !hasContent && (
+              <p className="text-sm text-muted-foreground">
+                Không có sự kiện hay hạn task nào trong khoảng này.
+              </p>
+            )}
+
+            {visibleDays.length > 0 && (
+              <ol className="flex flex-col gap-3">
+                {visibleDays.map((day) => {
+                  const isToday = day.date === data?.today
+                  return (
+                    <li key={day.date}>
+                      <Card
+                        className={cn(
+                          "flex flex-col gap-3",
+                          isToday && "ring-2 ring-brand-300"
+                        )}
+                      >
+                        <h2 className="flex items-center gap-2 text-sm font-semibold">
+                          {dayHeading(day.date)}
+                          {isToday && <Pill tone="brand">Hôm nay</Pill>}
+                        </h2>
+                        {day.items.length === 0 && day.tasks.length === 0 && (
+                          <p className="text-xs text-muted-foreground">
+                            Không có sự kiện hay hạn task.
+                          </p>
+                        )}
+                        {day.items.length > 0 && (
+                          <ul className="flex flex-col gap-2">
+                            {day.items.map((item) => (
+                              <li
+                                key={item.event.id}
+                                className="flex flex-col gap-2"
+                              >
+                                <AgendaEntry
+                                  item={item}
+                                  projectName={
+                                    item.event.projectId === undefined
+                                      ? undefined
+                                      : projectNames.get(item.event.projectId)
+                                  }
+                                  busy={busy}
+                                  onEdit={() =>
+                                    openPanel({
+                                      kind: "edit",
+                                      eventId: item.event.id,
+                                      date: day.date,
+                                    })
+                                  }
+                                  onDelete={() => void handleDelete(item.event)}
+                                />
+                                {day.tasks
+                                  .filter(
+                                    (due) => due.eventId === item.event.id
+                                  )
+                                  .map((due) => (
+                                    <div
+                                      key={due.task.task.id}
+                                      className="ml-4 border-l pl-3 sm:ml-35"
+                                    >
+                                      <TodayTaskRow
+                                        item={due.task}
+                                        actions={taskActions}
+                                      />
+                                    </div>
+                                  ))}
+                                {panel?.kind === "edit" &&
+                                  panel.eventId === item.event.id &&
+                                  panel.date === day.date &&
+                                  renderEditPanel(item.event)}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {day.tasks.some((due) => due.eventId === undefined) && (
+                          <div className="flex flex-col gap-2">
+                            <h3 className="text-xs font-medium text-muted-foreground">
+                              Hạn trong ngày
+                            </h3>
+                            <ul className="flex flex-col divide-y">
+                              {day.tasks
+                                .filter((due) => due.eventId === undefined)
+                                .map((due) => (
+                                  <li
+                                    key={due.task.task.id}
+                                    className="py-3 first:pt-0 last:pb-0"
+                                  >
+                                    <TodayTaskRow
+                                      item={due.task}
+                                      actions={taskActions}
+                                    />
+                                  </li>
+                                ))}
+                            </ul>
+                          </div>
+                        )}
+                      </Card>
+                    </li>
+                  )
+                })}
+              </ol>
+            )}
+          </div>
+        </div>
       )}
     </div>
   )

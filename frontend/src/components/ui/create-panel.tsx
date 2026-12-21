@@ -3,24 +3,35 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 
 /**
- * Khung gap "Them ..." dung chung cho moi trang (Task, Goal, Project, Tag): mot cach them moi duy nhat. Dung the
+ * Khung gap "Them ..." dung chung cho moi trang (Task, Goal, Project, Tag, Lich): mot cach them moi duy nhat. Dung the
  * details nen mo bang ban phim duoc. Trang doi key sau khi them thanh cong de khung ve trang thai ban dau (dong, hoac mo
  * voi defaultOpen nhu Tag, de nhap nhanh nhieu muc lien tiep).
  */
 function CreatePanel({
   title,
   defaultOpen = false,
+  open,
+  onOpenChange,
   className,
   children,
 }: {
   title: string
   defaultOpen?: boolean
+  /** Che do dieu khien (trang Lich): trang giu trang thai mo, vi chi mot khung them/sua duoc mo moi luc. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   className?: string
   children: React.ReactNode
 }) {
   return (
     <details
-      open={defaultOpen}
+      open={open ?? defaultOpen}
+      onToggle={(event) => {
+        const next = event.currentTarget.open
+        if (onOpenChange && next !== open) {
+          onOpenChange(next)
+        }
+      }}
       className={cn(
         "group rounded-2xl bg-card p-4 shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-black/[0.04]",
         className

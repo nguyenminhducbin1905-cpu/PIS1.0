@@ -1,5 +1,6 @@
 import { useState } from "react"
 
+import { Card } from "@/components/ui/card"
 import { CreatePanel } from "@/components/ui/create-panel"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
@@ -283,7 +284,7 @@ export function TaskPage() {
 
     if (panel.kind === "edit") {
       return (
-        <div className="rounded-lg border p-3">
+        <div className="rounded-xl border p-3">
           <TaskForm
             mode="edit"
             initial={{
@@ -348,7 +349,7 @@ export function TaskPage() {
     const losesOwnState =
       !task.hasEligibleSubtasks && (task.status === "DONE" || task.progress > 0)
     return (
-      <div className="flex flex-col gap-3 rounded-lg border p-3">
+      <div className="flex flex-col gap-3 rounded-xl border p-3">
         <h3 className="text-sm font-medium">Thêm subtask cho "{task.title}"</h3>
         {losesOwnState && (
           <p className="text-xs text-muted-foreground">
@@ -436,7 +437,7 @@ export function TaskPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold tracking-tight">Task</h1>
 
       {reminderRetry.retry && (
@@ -538,10 +539,10 @@ export function TaskPage() {
       )}
 
       {visibleRoots.length > 0 && (
-        <ul className="divide-y rounded-lg border">
+        <ul className="flex flex-col gap-3">
           {visibleRoots.map((task) => (
-            <li key={task.id} className="p-3">
-              {renderTask(task, false)}
+            <li key={task.id}>
+              <Card>{renderTask(task, false)}</Card>
             </li>
           ))}
         </ul>

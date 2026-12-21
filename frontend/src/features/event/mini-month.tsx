@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
 import { monthGrid, monthLabel } from "@/lib/local-date"
 import { cn } from "@/lib/utils"
 
@@ -10,7 +11,8 @@ export type DayMarks = Map<string, { events: boolean; tasks: boolean }>
 /**
  * Lich thang nho de nhay nhanh trong trang Lich (buoc 6b.2). Tuan bat dau thu Hai. Ngay va "hom nay" deu la chuoi
  * ngay theo mui gio tai khoan do may chu tra ve; khong dung dong ho trinh duyet. Cham xanh: co su kien; cham cam: co
- * han task (SRS T11), cung mau voi lich thang lon. Ngay trong khoang danh sach dang hien duoc to nen.
+ * han task (SRS T11), cung mau voi lich thang lon (bien --event, --task-due). Ngay trong khoang danh sach
+ * dang hien duoc to nen.
  */
 export function MiniMonth({
   month,
@@ -35,7 +37,7 @@ export function MiniMonth({
   const currentMonth = month.slice(0, 7)
 
   return (
-    <div className="w-full max-w-xs rounded-lg border p-3">
+    <Card className="w-full">
       <div className="mb-2 flex items-center justify-between">
         <Button
           size="sm"
@@ -83,16 +85,16 @@ export function MiniMonth({
               <span>{Number(date.slice(8))}</span>
               <span className="flex h-1 gap-0.5">
                 {mark?.events && (
-                  <span className="size-1 rounded-full bg-sky-500" />
+                  <span className="size-1 rounded-full bg-event" />
                 )}
                 {mark?.tasks && (
-                  <span className="size-1 rounded-full bg-amber-500" />
+                  <span className="size-1 rounded-full bg-task-due" />
                 )}
               </span>
             </button>
           )
         })}
       </div>
-    </div>
+    </Card>
   )
 }

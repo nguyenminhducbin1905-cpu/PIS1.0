@@ -43,6 +43,8 @@
     --color-brand-700: var(--brand-700);
     --color-brand-300: var(--brand-300);
     --color-surface-strong: var(--surface-strong);
+    --color-event: var(--event);
+    --color-task-due: var(--task-due);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -92,6 +94,9 @@
     --brand-700: #2e6b0f;
     --brand-300: #a8d05a;
     --surface-strong: #111111;
+    /* Lich: su kien va han task, dung chung cho lich nho, lich thang va chu thich. */
+    --event: #2e6b0f;
+    --task-due: #c27400;
 }
 
 @layer base {

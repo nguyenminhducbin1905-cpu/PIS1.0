@@ -53,7 +53,7 @@ export function ReschedulePanel({
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border p-3">
+    <div className="flex flex-col gap-3 rounded-xl border p-3">
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${formId}-due`}>Hạn mới</Label>

@@ -1,6 +1,8 @@
 import type { ReactNode } from "react"
 
 import { Button } from "@/components/ui/button"
+import { Menu } from "@/components/ui/menu"
+import { Pill } from "@/components/ui/pill"
 import { WorkProgress } from "@/features/work/work-progress"
 import { formatDateTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -66,9 +68,10 @@ export function TaskItem({
     task.cancelledAt ? `Hủy lúc ${formatDateTime(task.cancelledAt)}` : null,
   ].filter(Boolean)
 
+  // Tren man hinh rong: noi dung ben trai, cot tien do ben phai (ngang hang moi dong noi dung).
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-col gap-2 sm:grid sm:grid-cols-[minmax(0,1fr)_16rem] sm:gap-x-6">
+      <div className="flex flex-wrap items-center gap-2 sm:col-start-1">
         <span
           className={cn(
             "min-w-0 font-medium",
@@ -82,10 +85,12 @@ export function TaskItem({
       </div>
 
       {task.description && (
-        <p className="text-sm text-muted-foreground">{task.description}</p>
+        <p className="text-sm text-muted-foreground sm:col-start-1">
+          {task.description}
+        </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:col-start-1">
         {task.dueAt && (
           <span className={cn(overdue && "font-medium text-destructive")}>
             Hạn {formatDateTime(task.dueAt)}
@@ -96,27 +101,23 @@ export function TaskItem({
           <span key={text}>{text}</span>
         ))}
         {task.blockedByTaskId !== undefined && (
-          <span
-            className={cn(
-              "rounded-full px-2 py-0.5",
-              task.blocked
-                ? "bg-destructive/10 font-medium text-destructive"
-                : "bg-muted"
-            )}
-          >
+          <Pill tone={task.blocked ? "danger" : "neutral"}>
             {task.blocked
               ? `Đang bị chặn bởi "${task.blockedByTitle ?? "?"}"`
               : `Phụ thuộc "${task.blockedByTitle ?? "?"}" (không còn chặn)`}
-          </span>
+          </Pill>
         )}
         {tagNames.map((name) => (
-          <span key={name} className="rounded-full bg-muted px-2 py-0.5">
-            {name}
-          </span>
+          <Pill key={name}>{name}</Pill>
         ))}
       </div>
 
-      <div className="flex flex-col gap-1">
+      <div
+        className={cn(
+          "flex flex-col gap-1 sm:col-start-2 sm:row-start-1 sm:self-center",
+          task.description ? "sm:row-span-4" : "sm:row-span-3"
+        )}
+      >
         {open && !derived ? (
           // Task la dang mo: thanh keo toi 95, nut Xong ngay canh la duong toi 100% (R3).
           <div className="flex items-center gap-2">
@@ -139,7 +140,7 @@ export function TaskItem({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1 sm:col-start-1">
         {closed && (!derived || task.status === "CANCELLED") && (
           <Button
             size="sm"
@@ -181,24 +182,21 @@ export function TaskItem({
             Thêm subtask
           </Button>
         )}
-        <details className="relative">
-          <summary className="cursor-pointer list-none rounded-lg px-2 py-1 text-sm text-muted-foreground select-none hover:text-foreground [&::-webkit-details-marker]:hidden">
-            Thêm ▾
-          </summary>
-          <div className="absolute z-10 mt-1 rounded-lg border bg-background p-1 shadow-md">
-            <Button
-              size="sm"
-              variant="destructive"
-              disabled={busy}
-              onClick={onDelete}
-            >
-              Xóa vĩnh viễn
-            </Button>
-          </div>
-        </details>
+        <Menu label="Thêm ▾">
+          <Button
+            size="sm"
+            variant="destructive"
+            disabled={busy}
+            onClick={onDelete}
+          >
+            Xóa vĩnh viễn
+          </Button>
+        </Menu>
       </div>
 
-      {children}
+      <div className="flex flex-col gap-2 empty:hidden sm:col-span-2">
+        {children}
+      </div>
     </div>
   )
 }
