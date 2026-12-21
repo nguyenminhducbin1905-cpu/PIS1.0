@@ -410,7 +410,7 @@ export function TaskPage() {
         isSubtask={isSubtask}
         busy={busy}
         onProgress={(progress) =>
-          command.mutate({ type: "progress", id: task.id, progress })
+          command.mutateAsync({ type: "progress", id: task.id, progress })
         }
         onDone={() =>
           command.mutate({ type: "status", id: task.id, status: "DONE" })

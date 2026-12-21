@@ -1,7 +1,6 @@
-import { useState, type FormEvent, type ReactNode } from "react"
+import type { ReactNode } from "react"
 
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { WorkProgress } from "@/features/work/work-progress"
 import { formatDateTime } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -18,7 +17,8 @@ type TaskItemProps = {
   tagNames: string[]
   isSubtask: boolean
   busy: boolean
-  onProgress: (progress: number) => void
+  /** Luu tien do bang thanh keo; Promise de thanh biet luc gui xong (loi thi tro ve gia tri cu). */
+  onProgress: (progress: number) => Promise<unknown>
   onDone: () => void
   onReopen: () => void
   onCancel: () => void
@@ -28,45 +28,6 @@ type TaskItemProps = {
   onDelete: () => void
   /** Panel dang mo (sua, doi han, them subtask) va danh sach subtask. */
   children?: ReactNode
-}
-
-/** Dat tien do cho task la: nhap so 0 den 100 roi bam Dat. */
-function ProgressControl({
-  value,
-  disabled,
-  onSubmit,
-}: {
-  value: number
-  disabled: boolean
-  onSubmit: (progress: number) => void
-}) {
-  const [draft, setDraft] = useState(String(value))
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const progress = Number(draft)
-    if (Number.isInteger(progress) && progress >= 0 && progress <= 100) {
-      onSubmit(progress)
-    }
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="flex items-center gap-1">
-      <Input
-        type="number"
-        min={0}
-        max={100}
-        step={1}
-        aria-label="Tiến độ (%)"
-        className="h-7 w-20"
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-      />
-      <Button type="submit" size="sm" variant="outline" disabled={disabled}>
-        Đặt
-      </Button>
-    </form>
-  )
 }
 
 export function TaskItem({
@@ -156,7 +117,21 @@ export function TaskItem({
       </div>
 
       <div className="flex flex-col gap-1">
-        <WorkProgress value={task.progress} />
+        {open && !derived ? (
+          // Task la dang mo: thanh keo toi 95, nut Xong ngay canh la duong toi 100% (R3).
+          <div className="flex items-center gap-2">
+            <WorkProgress
+              value={task.progress}
+              busy={busy}
+              onCommit={onProgress}
+            />
+            <Button size="sm" disabled={busy} onClick={onDone}>
+              Xong
+            </Button>
+          </div>
+        ) : (
+          <WorkProgress value={task.progress} />
+        )}
         {derived && (
           <p className="text-xs text-muted-foreground">
             Tiến độ và trạng thái tính theo subtask.
@@ -165,19 +140,6 @@ export function TaskItem({
       </div>
 
       <div className="flex flex-wrap items-center gap-1">
-        {open && !derived && (
-          <ProgressControl
-            key={task.progress}
-            value={task.progress}
-            disabled={busy}
-            onSubmit={onProgress}
-          />
-        )}
-        {open && !derived && (
-          <Button size="sm" disabled={busy} onClick={onDone}>
-            Xong
-          </Button>
-        )}
         {closed && (!derived || task.status === "CANCELLED") && (
           <Button
             size="sm"
