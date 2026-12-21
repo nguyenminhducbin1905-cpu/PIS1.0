@@ -275,7 +275,7 @@ export function DashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-medium">Thống kê</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Thống kê</h1>
         <div className="flex gap-1">
           {RANGE_PRESETS.map((preset) => (
             <Button

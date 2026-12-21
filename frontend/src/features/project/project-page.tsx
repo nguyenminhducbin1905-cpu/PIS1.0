@@ -1,5 +1,6 @@
 import { useState } from "react"
 
+import { CreatePanel } from "@/components/ui/create-panel"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
 import { useEvents } from "@/features/event/event-api"
@@ -130,10 +131,9 @@ export function ProjectPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-lg font-medium">Project</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Project</h1>
 
-      <section className="rounded-lg border p-3">
-        <h2 className="mb-3 text-sm font-medium">Thêm Project</h2>
+      <CreatePanel title="Thêm Project">
         <WorkForm
           key={`${createFormKey}-${goalFilter}`}
           initial={{ name: "", goalId: filterGoalId }}
@@ -151,7 +151,7 @@ export function ProjectPage() {
             })
           }
         />
-      </section>
+      </CreatePanel>
 
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex items-center gap-2">

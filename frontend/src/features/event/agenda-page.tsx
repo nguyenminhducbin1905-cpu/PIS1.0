@@ -288,7 +288,7 @@ export function AgendaPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-lg font-medium">Lịch</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Lịch</h1>
         {data && (
           <span className="text-xs text-muted-foreground">
             Giờ theo múi {data.timezone}

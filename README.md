@@ -304,7 +304,7 @@ Trang **Lịch** hiện hạn task theo SRS T11: task gắn sự kiện cùng ng
 
 Nút **Danh sách / Tháng** đổi sang **lịch tháng lớn** (`month-view.tsx`, bước 6b.3): lưới 7 cột, mỗi ô một ngày, tối đa 3 dòng (sự kiện màu xanh theo thứ tự agenda, rồi hạn task màu cam có dấu ◦, task gắn sự kiện cùng ngày không có dòng riêng) rồi "+N"; màn hình hẹp chỉ hiện chấm. Bấm một ô thì về Danh sách từ ngày đó. Dòng của ô tính bằng hàm thuần `month-cells.ts` (có test); dữ liệu là cùng API agenda của lưới tháng với lịch nhỏ.
 
-**Giao diện mới của lịch tháng lớn** (21/12/2026, kiểu tối giản, mềm): chữ tiếng Anh và giờ AM/PM theo yêu cầu (chỉ riêng lịch tháng lớn, nhãn ở `month-labels.ts`, có test; các trang khác vẫn tiếng Việt, 24h), tuần bắt đầu **Chủ nhật** (lịch nhỏ vẫn thứ Hai: `monthGrid(date, weekStartsOn)`). Sự kiện có giờ và hạn task là vạch màu bên trái (xanh, cam) kèm giờ và tên; sự kiện cả ngày là viên màu; cột cuối tuần nền nhạt; hôm nay khoanh tròn, thứ của hôm nay in đậm; ngày 1 ghi tên tháng. Trên màn hình rộng lịch tràn ra tối đa `6xl` để ô đủ chỗ. Trang Lịch tải dữ liệu theo đúng lưới đang hiện (Chủ nhật cho lịch lớn, thứ Hai cho lịch nhỏ) nên ô nào cũng có dữ liệu. Bấm ô, "+N more", chấm trên điện thoại giữ như cũ.
+**Giao diện mới của lịch tháng lớn** (21/12/2026, kiểu tối giản, mềm): chữ tiếng Anh và giờ AM/PM theo yêu cầu (chỉ riêng lịch tháng lớn, nhãn ở `month-labels.ts`, có test; các trang khác vẫn tiếng Việt, 24h), tuần bắt đầu **Chủ nhật** (lịch nhỏ vẫn thứ Hai: `monthGrid(date, weekStartsOn)`). Sự kiện có giờ và hạn task là vạch màu bên trái (xanh, cam) kèm giờ và tên; sự kiện cả ngày là viên màu; cột cuối tuần nền nhạt; hôm nay khoanh tròn, thứ của hôm nay in đậm; ngày 1 ghi tên tháng. Trang Lịch dùng khung trang rộng (`6xl`, mục [Giao diện chung](#giao-diện-chung)) nên ô đủ chỗ. Trang Lịch tải dữ liệu theo đúng lưới đang hiện (Chủ nhật cho lịch lớn, thứ Hai cho lịch nhỏ) nên ô nào cũng có dữ liệu. Bấm ô, "+N more", chấm trên điện thoại giữ như cũ.
 
 ### API Thống kê (bước 8, đang làm)
 Cần token. Luật ở mục **S1 đến S11** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`; mọi phép tính nằm ở `dashboard/DashboardRules.java` (lớp thuần, test `DashboardRulesTest`). Không có migration. Kế hoạch: 8.1 backend (**xong**), 8.2 trang **Thống kê** (**xong**), 8.3 phát hành.
@@ -347,6 +347,31 @@ npm run dev
 * **Kiểm tra mã:** `npm run build` (kiểm kiểu rồi đóng gói) và `npm run lint`.
 * **Giao diện:** `/login` (đăng nhập bằng tài khoản trong `.env` của backend), `/goals` (Goal: thêm, sửa, xóa, Hoàn thành, Cất đi, Khôi phục, Mở lại, tiến độ), `/projects` (Project: như Goal, thêm bộ lọc và ô chọn Goal), `/tasks` (Task: xem theo Tất cả, Inbox hoặc một Project; subtask thụt vào dưới cha; đặt tiến độ bằng **thanh kéo** 0–95, bước 5 (kéo chỉ đổi số tại chỗ, thả tay hoặc nhả phím mới lưu; chạm mà không kéo thì không lưu; lỗi thì trở về giá trị cũ; 100% đi qua nút Xong đặt ngay cạnh thanh vì đó là chuyển trạng thái, SRS R3; task cha, task Xong, task Hủy chỉ xem; một component `WorkProgress` dùng chung với Goal, Project, Hôm nay, luật ở `features/work/progress-drag.ts` có test), Xong, Mở lại, **Hủy việc là nút chính**, Đổi hạn kèm lịch sử, Thêm subtask, gắn Tag, chọn task chặn (nhãn "Đang bị chặn bởi ..."); **Xóa vĩnh viễn nằm trong menu "Thêm"** và có xác nhận nói rõ hậu quả, kèm số subtask, số task được mở chặn và số sự kiện trên lịch được giữ lại (tính cả sự kiện của subtask); hộp xóa Project cũng nói số sự kiện giữ lại), `/calendar` (Lịch: danh sách theo ngày; ngày và giờ do máy chủ tính theo múi giờ tài khoản, sự kiện cả ngày đứng đầu, sự kiện qua nửa đêm hiện ở mỗi ngày nó phủ; nút Trước, Hôm nay, Sau; thêm, sửa, xóa sự kiện bằng ô ngày và ô giờ địa phương, ngày kết thúc tính cả ngày đó; gắn task thì Project lấy theo task) và `/tags`; đường dẫn khác chuyển về `/goals`. Mục đã cất ẩn mặc định (có ô tick để hiện); tiến độ vắng mặt hiển thị "Chưa có tiến độ". JWT lưu trong `localStorage`, không dùng refresh cookie. Mọi yêu cầu `/api` tự kèm `Authorization: Bearer ...`; gặp 401 thì xóa token và quay về `/login`.
 * **Quy ước hợp đồng API:** trường trả về luôn có thì đánh dấu `@NotNull` (jakarta.validation) ở backend (xem `TagResponse`, `GoalResponse`), nếu không kiểu sinh ra sẽ có dấu `?` và frontend phải kiểm tra thừa. Trường tùy chọn (như `color`) để trống thì không xuất hiện trong JSON.
+
+### Giao diện chung
+Đợt làm lại giao diện (từ 21/12/2026, phong cách Bento, tối giản) **chỉ đổi phần hiển thị**: không đổi API, route, xác thực hay luật nghiệp vụ. Làm theo pha: pha 1 là bộ màu, khung trang và component dùng chung; các pha sau làm từng trang (Hôm nay, Task, Lịch, Thống kê, rồi các trang còn lại).
+
+* **Bộ màu** ở `frontend/src/index.css` (biến CSS của shadcn): nền trang `#F4F4F2`, thẻ trắng, nút chính xanh rêu `#0B1F0A`, header là dải màu `#0B1F0A` sang `#2E6B0F`, điểm nhấn `#A8D05A` (luôn đi với chữ tối), thẻ nổi bật `#111111`. Các màu thương hiệu dùng qua lớp Tailwind `brand-950`, `brand-700`, `brand-300`, `surface-strong`. **Chỉ có giao diện sáng**: bỏ `ThemeProvider` (trước đây tự theo chế độ tối của máy và phím `d`), vì bộ màu mới chưa có bản tối.
+* **Khung trang** (`components/layout/app-layout.tsx`): header xanh, menu dạng viên thuốc theo thứ tự dùng nhiều (Hôm nay, Task, Lịch, Thống kê, Goal, Project, Tag, Dữ liệu); trên điện thoại menu cuộn ngang và tự đưa tab đang chọn vào giữa. Hai cỡ trang: **rộng** `6xl` cho Hôm nay, Task, Lịch, Thống kê; **hẹp** `3xl` cho Goal, Project, Tag, Dữ liệu (danh sách và form dễ đọc hơn khi không quá dài dòng).
+* **Component dùng chung** ở `components/ui/`: nút bo tròn dạng viên thuốc (`button.tsx`); `Pill` là nhãn trạng thái pastel kèm chữ, mọi nhãn trạng thái và ưu tiên (`features/work/status-badge.tsx`, `features/task/task-badges.tsx`) đều gọi nó; `CreatePanel` là khung gập "Thêm ..." **duy nhất** cho Task, Goal, Project, Tag (Tag mở sẵn để nhập nhanh); `Card` là thẻ Bento (trắng hoặc đen) cho các pha sau. Chấm màu Tag có viền mảnh để màu rất nhạt vẫn thấy.
+* **Tương phản** (WCAG, mức AA cho chữ thường là 4,5:1), tính bằng công thức độ sáng tương đối trước khi chốt màu:
+
+| Cặp chữ / nền | Tỷ lệ |
+|---|---|
+| Chữ chính `#141414` / nền trang `#F4F4F2` | 16,7 |
+| Chữ phụ `#64685F` / thẻ trắng; / nền trang | 5,7; 5,2 |
+| Chữ trắng / nút chính `#0B1F0A` | 17,3 |
+| Chữ trắng / cuối dải header `#2E6B0F` (chỗ nhạt nhất) | 6,5 |
+| Chữ `#0B1F0A` / tab đang chọn `#A8D05A` | 9,7 |
+| Chữ trắng; chữ phụ `#A3A3A3` / thẻ đen `#111111` | 18,9; 7,5 |
+| Nhãn xám `#4A4D45` / `#EFEFEC` (Chưa làm, Đã cất) | 7,5 |
+| Nhãn xanh lá `#2E5A12` / `#E6F2D3` (Đang làm, Đang chạy) | 7,0 |
+| Nhãn xanh ngọc `#1B6A3A` / `#DDF3E4` (Xong, Hoàn thành) | 5,7 |
+| Nhãn đỏ `#A3261B` / `#FBE3E1` (Đã hủy, Ưu tiên cao) | 6,0 |
+| Nhãn cam `#7A4A00` / `#FCEFD5`; nhãn lam `#1D5B94` / `#E0EEFB` (dự phòng) | 6,6; 6,0 |
+| Chữ lỗi `#C9271B` / thẻ trắng | 5,5 |
+
+  Hai cặp **không đạt** nên không dùng: chữ trắng trên `#A8D05A` (1,8) và chữ trắng mờ 75% trên header (4,3). Đổi màu nào thì tính lại bảng này.
 
 ### Chạy kiểm thử
 Test dùng **database riêng `pis_test`** trong cùng container, không bao giờ chạm `pis_db` (dữ liệu dev hoặc dữ liệu thật).

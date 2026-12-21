@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
 
-// Khoa rieng cho JWT, khac voi khoa "theme" cua ThemeProvider.
+// Khoa rieng cho JWT.
 const TOKEN_KEY = "pis.accessToken"
 
 const listeners = new Set<() => void>()

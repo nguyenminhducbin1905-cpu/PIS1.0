@@ -166,7 +166,7 @@ export function TodayPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-lg font-medium">
+        <h1 className="text-2xl font-semibold tracking-tight">
           Hôm nay · {dayHeading(data.today)}
         </h1>
         <span className="text-sm text-muted-foreground">

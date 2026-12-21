@@ -1,5 +1,6 @@
 import { useState } from "react"
 
+import { CreatePanel } from "@/components/ui/create-panel"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
 import { useEvents } from "@/features/event/event-api"
@@ -436,7 +437,7 @@ export function TaskPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-lg font-medium">Task</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Task</h1>
 
       {reminderRetry.retry && (
         <ReminderRetryNotice
@@ -445,42 +446,34 @@ export function TaskPage() {
         />
       )}
 
-      <details
-        key={`${createFormKey}-${scopeValue}`}
-        className="rounded-lg border p-3"
-      >
-        <summary className="cursor-pointer text-sm font-medium select-none">
-          Thêm task
-        </summary>
-        <div className="mt-3">
-          <TaskForm
-            mode="create"
-            initial={{
-              projectId: typeof scope === "number" ? scope : undefined,
-            }}
-            projects={projectOptions}
-            parents={parentOptionsFor()}
-            blockers={blockerOptionsFor()}
-            tags={tagOptions}
-            withReminders
-            submitLabel="Thêm task"
-            pending={createTask.isPending}
-            error={
-              createTask.isError && panel === null
-                ? describeApiError(createTask.error, FORM_ERRORS, CONFLICT_MESSAGES)
-                : null
-            }
-            onSubmit={(values, reminders) =>
-              createTask.mutate(values, {
-                onSuccess: (created) => {
-                  setCreateFormKey((key) => key + 1)
-                  addReminders(created, reminders)
-                },
-              })
-            }
-          />
-        </div>
-      </details>
+      <CreatePanel key={`${createFormKey}-${scopeValue}`} title="Thêm task">
+        <TaskForm
+          mode="create"
+          initial={{
+            projectId: typeof scope === "number" ? scope : undefined,
+          }}
+          projects={projectOptions}
+          parents={parentOptionsFor()}
+          blockers={blockerOptionsFor()}
+          tags={tagOptions}
+          withReminders
+          submitLabel="Thêm task"
+          pending={createTask.isPending}
+          error={
+            createTask.isError && panel === null
+              ? describeApiError(createTask.error, FORM_ERRORS, CONFLICT_MESSAGES)
+              : null
+          }
+          onSubmit={(values, reminders) =>
+            createTask.mutate(values, {
+              onSuccess: (created) => {
+                setCreateFormKey((key) => key + 1)
+                addReminders(created, reminders)
+              },
+            })
+          }
+        />
+      </CreatePanel>
 
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex items-center gap-2">

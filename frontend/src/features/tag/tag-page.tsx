@@ -1,6 +1,7 @@
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { CreatePanel } from "@/components/ui/create-panel"
 import { describeApiError } from "@/lib/api/errors"
 import { TagForm } from "./tag-form"
 import {
@@ -48,23 +49,24 @@ export function TagPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-lg font-medium">Tag</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Tag</h1>
 
-      <TagForm
-        key={createFormKey}
-        submitLabel="Thêm tag"
-        pending={createTag.isPending}
-        error={
-          createTag.isError
-            ? describeApiError(createTag.error, TAG_ERRORS)
-            : null
-        }
-        onSubmit={(input) =>
-          createTag.mutate(input, {
-            onSuccess: () => setCreateFormKey((key) => key + 1),
-          })
-        }
-      />
+      <CreatePanel key={createFormKey} title="Thêm tag" defaultOpen>
+        <TagForm
+          submitLabel="Thêm tag"
+          pending={createTag.isPending}
+          error={
+            createTag.isError
+              ? describeApiError(createTag.error, TAG_ERRORS)
+              : null
+          }
+          onSubmit={(input) =>
+            createTag.mutate(input, {
+              onSuccess: () => setCreateFormKey((key) => key + 1),
+            })
+          }
+        />
+      </CreatePanel>
 
       {deleteTag.isError && (
         <p role="alert" className="text-sm text-destructive">
@@ -112,7 +114,7 @@ export function TagPage() {
                 <div className="flex items-center gap-3">
                   <span
                     aria-hidden
-                    className="size-3 shrink-0 rounded-full border"
+                    className="size-3 shrink-0 rounded-full ring-1 ring-black/20"
                     style={{ backgroundColor: tag.color }}
                   />
                   <span className="min-w-0 flex-1 truncate">{tag.name}</span>

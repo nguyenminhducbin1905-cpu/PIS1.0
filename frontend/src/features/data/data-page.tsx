@@ -218,7 +218,7 @@ export function DataPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-lg font-medium">Dữ liệu</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Dữ liệu</h1>
 
       {isPending && (
         <p className="text-sm text-muted-foreground">Đang tải...</p>

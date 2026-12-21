@@ -1,5 +1,6 @@
 import { useState } from "react"
 
+import { CreatePanel } from "@/components/ui/create-panel"
 import { Label } from "@/components/ui/label"
 import { StatusBadge } from "@/features/work/status-badge"
 import { WorkActions } from "@/features/work/work-actions"
@@ -82,10 +83,9 @@ export function GoalPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-lg font-medium">Goal</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Goal</h1>
 
-      <section className="rounded-lg border p-3">
-        <h2 className="mb-3 text-sm font-medium">Thêm Goal</h2>
+      <CreatePanel title="Thêm Goal">
         <WorkForm
           key={createFormKey}
           submitLabel="Thêm Goal"
@@ -102,7 +102,7 @@ export function GoalPage() {
             )
           }
         />
-      </section>
+      </CreatePanel>
 
       <div className="flex items-center gap-2">
         <input

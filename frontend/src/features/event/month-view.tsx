@@ -74,8 +74,7 @@ export function MonthView({
   const todayInGrid = weeks.some((week) => week.includes(today))
 
   return (
-    // Tren man hinh rong, lich tran ra ngoai cot noi dung 3xl cua trang (toi da 6xl) de o ngay du cho; dien thoai giu nguyen.
-    <div className="flex flex-col gap-3 sm:relative sm:left-1/2 sm:w-[min(calc(100vw-2rem),72rem)] sm:-translate-x-1/2">
+    <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-2xl font-semibold tracking-tight">
           {monthTitle(month)}
