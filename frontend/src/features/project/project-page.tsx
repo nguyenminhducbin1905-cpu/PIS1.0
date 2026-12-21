@@ -1,5 +1,7 @@
 import { useState } from "react"
+import { Link } from "react-router"
 
+import { buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { CreatePanel } from "@/components/ui/create-panel"
 import { Label } from "@/components/ui/label"
@@ -18,6 +20,8 @@ import { workMeta } from "@/features/work/work-meta"
 import { WorkProgress } from "@/features/work/work-progress"
 import type { WorkAction } from "@/features/work/work-status"
 import { describeApiError } from "@/lib/api/errors"
+import { cn } from "@/lib/utils"
+import { parseIdFilter, useUrlParam } from "@/lib/url-filter"
 import {
   useCreateProject,
   useDeleteProject,
@@ -64,7 +68,14 @@ export function ProjectPage() {
   const [editingId, setEditingId] = useState<number | null>(null)
   // Doi key de form them duoc dat lai tu dau sau khi them thanh cong hoac doi bo loc.
   const [createFormKey, setCreateFormKey] = useState(0)
-  const [goalFilter, setGoalFilter] = useState(FILTER_ALL)
+  // Bo loc Goal nam tren URL (?goal=3, ?goal=none) de trang Goal link thang toi day; id khong con ton tai la Tat ca.
+  const [goalParam, setGoalParam] = useUrlParam("goal")
+  const goalFilter =
+    parseIdFilter(
+      goalParam,
+      [FILTER_NONE],
+      goals?.map((goal) => goal.id)
+    ) ?? FILTER_ALL
   const [showArchived, setShowArchived] = useState(false)
 
   const goalOptions: GoalOption[] = (goals ?? []).map((goal) => ({
@@ -161,7 +172,11 @@ export function ProjectPage() {
             id="project-goal-filter"
             className="w-56"
             value={goalFilter}
-            onChange={(event) => setGoalFilter(event.target.value)}
+            onChange={(event) =>
+              setGoalParam(
+                event.target.value === FILTER_ALL ? null : event.target.value
+              )
+            }
           >
             <option value={FILTER_ALL}>Tất cả</option>
             <option value={FILTER_NONE}>Không thuộc Goal nào</option>
@@ -247,6 +262,15 @@ export function ProjectPage() {
                         {project.name}
                       </span>
                       <StatusBadge status={project.status} />
+                      <Link
+                        to={`/tasks?project=${project.id}`}
+                        className={cn(
+                          buttonVariants({ variant: "ghost", size: "sm" }),
+                          "ml-auto shrink-0"
+                        )}
+                      >
+                        Xem task →
+                      </Link>
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {project.goalId === undefined

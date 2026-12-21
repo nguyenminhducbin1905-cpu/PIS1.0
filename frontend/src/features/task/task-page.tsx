@@ -17,6 +17,7 @@ import { taskPresets } from "@/features/reminder/reminder-presets"
 import { ReminderRetryNotice } from "@/features/reminder/reminder-retry-notice"
 import { useTags } from "@/features/tag/tag-api"
 import { describeApiError } from "@/lib/api/errors"
+import { parseIdFilter, useUrlParam } from "@/lib/url-filter"
 import type { ReminderInput } from "@/features/reminder/reminder-api"
 import { ReschedulePanel } from "./reschedule-panel"
 import {
@@ -87,7 +88,8 @@ function commandConflict(type: TaskCommand["type"]): string {
 type Panel = { kind: "edit" | "reschedule" | "subtask"; taskId: number }
 
 export function TaskPage() {
-  const [scopeValue, setScopeValue] = useState("all")
+  // Pham vi xem nam tren URL (?project=5, ?project=inbox) de trang Project link thang toi day.
+  const [projectParam, setProjectParam] = useUrlParam("project")
   const [showClosed, setShowClosed] = useState(false)
   const [panel, setPanel] = useState<Panel | null>(null)
   // Doi key de form them duoc dat lai tu dau sau khi them thanh cong hoac doi pham vi xem.
@@ -95,6 +97,13 @@ export function TaskPage() {
   // Moc "bay gio" lay mot lan khi mo trang de danh dau qua han on dinh.
   const [now] = useState(() => Date.now())
 
+  const { data: projects } = useProjects()
+  const scopeValue =
+    parseIdFilter(
+      projectParam,
+      ["inbox"],
+      projects?.map((project) => project.id)
+    ) ?? "all"
   const scope: TaskScope =
     scopeValue === "all" || scopeValue === "inbox"
       ? scopeValue
@@ -105,7 +114,6 @@ export function TaskPage() {
   const { data: allTasks } = useTasks("all")
   // Dem su kien se mat lien ket khi xoa task (SRS E5).
   const { data: events } = useEvents()
-  const { data: projects } = useProjects()
   const { data: tags } = useTags()
   const createTask = useCreateTask()
   const updateTask = useUpdateTask()
@@ -485,7 +493,9 @@ export function TaskPage() {
             value={scopeValue}
             onChange={(event) => {
               setPanel(null)
-              setScopeValue(event.target.value)
+              setProjectParam(
+                event.target.value === "all" ? null : event.target.value
+              )
             }}
           >
             <option value="all">Tất cả</option>

@@ -1,5 +1,7 @@
 import { useState } from "react"
+import { Link } from "react-router"
 
+import { buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { CreatePanel } from "@/components/ui/create-panel"
 import { Label } from "@/components/ui/label"
@@ -10,6 +12,7 @@ import { workMeta } from "@/features/work/work-meta"
 import { WorkProgress } from "@/features/work/work-progress"
 import type { WorkAction } from "@/features/work/work-status"
 import { describeApiError } from "@/lib/api/errors"
+import { cn } from "@/lib/utils"
 import {
   useCreateGoal,
   useDeleteGoal,
@@ -180,6 +183,15 @@ export function GoalPage() {
                         {goal.name}
                       </span>
                       <StatusBadge status={goal.status} />
+                      <Link
+                        to={`/projects?goal=${goal.id}`}
+                        className={cn(
+                          buttonVariants({ variant: "ghost", size: "sm" }),
+                          "ml-auto shrink-0"
+                        )}
+                      >
+                        Xem project →
+                      </Link>
                     </div>
                     {goal.description && (
                       <p className="text-sm text-muted-foreground">
