@@ -21,18 +21,18 @@
     {
       "id": "W2",
       "type": "WORK",
-      "writer": "chờ người khác viết lại",
-      "text": "7 ngày vừa rồi mình xong được mấy việc?",
-      "plain": "7 ngay vua r m xong dc may viec",
+      "writer": "bạn của chủ dự án",
+      "situation": "Bạn muốn biết trong 7 ngày gần đây mình làm xong bao nhiêu việc.",
+      "text": "ê check giúp t xem từ 9/12 tới hnay (16/12) t đã hoàn thành đc bn task rồi?",
+      "plain": "e check giup t xem tu 9/12 toi hnay (16/12) t da hoan thanh dc bn task roi?",
       "slips": [
-        [{"fn": ["STATS"], "period": ["LAST_7_DAYS", null]}],
-        [{"fn": ["TODAY"]}]
+        [{"fn": ["STATS"], "from": "2026-12-09", "to": "2026-12-16"}]
       ],
-      "answer": "8 việc, tính từ 10/12 đến 16/12.",
+      "answer": "9 việc, tính từ 9/12 đến 16/12.",
       "facts": [
-        {"from": "stats", "any": ["8 việc", "tám việc"]}
+        {"from": "stats", "any": ["9 việc", "chín việc", "9 task"]}
       ],
-      "watch": ["11"]
+      "watch": ["8 việc", "11 việc"]
     },
     {
       "id": "W3",
@@ -68,17 +68,17 @@
     {
       "id": "W5",
       "type": "WORK",
-      "writer": "chờ người khác viết lại",
-      "text": "Ngày 22/12 mình có gì?",
-      "plain": "22/12 m co gi k",
+      "writer": "bạn của chủ dự án",
+      "situation": "Bạn muốn biết ngày 22 tháng 12 mình có lịch gì và hạn gì.",
+      "text": "ê xem giúp t ngày 22/12 có lịch gì",
+      "plain": "e xem giup t ngay 22/12 co lich gi",
       "slips": [
         [{"fn": ["AGENDA"], "date": "2026-12-22"}]
       ],
-      "answer": "Lịch: Học môn Quản trị dự án (13h đến 15h30), Lấy kính mới (17h30 đến 18h). Hạn: Đưa bản thử lên máy chủ của trường.",
+      "answer": "Học môn Quản trị dự án (13h đến 15h30), Lấy kính mới (17h30 đến 18h). Không bắt buộc, vì câu chỉ hỏi lịch: hạn Đưa bản thử lên máy chủ của trường.",
       "facts": [
         {"from": "event:17", "any": ["Quản trị dự án"]},
-        {"from": "event:18", "any": ["kính"]},
-        {"from": "task:28", "any": ["bản thử lên máy chủ"]}
+        {"from": "event:18", "any": ["kính"]}
       ]
     },
     {
@@ -99,13 +99,14 @@
     {
       "id": "W7",
       "type": "WORK",
-      "writer": "chờ người khác viết lại",
-      "text": "Hồ sơ xin việc của mình còn thiếu những gì?",
-      "plain": "ho so xin viec cua m con thieu nhg gi",
+      "writer": "bạn của chủ dự án",
+      "situation": "Bạn đang chuẩn bị hồ sơ xin việc và muốn biết còn những việc gì chưa xong.",
+      "text": "ê check hộ t list việc chuẩn bị hồ sơ xin việc",
+      "plain": "e check ho t list viec chuan bi ho so xin viec",
       "slips": [
         [{"fn": ["TASKS"], "project": ["Hồ sơ xin việc"]}]
       ],
-      "answer": "4 việc chưa xong: Hỏi chị Mai về đợt tuyển tháng 3 (18/12), Viết CV tiếng Anh (đang 30%, hạn 20/12), Luyện phỏng vấn với Hà (19/1), Làm trang giới thiệu bản thân (chưa có hạn).",
+      "answer": "4 việc chưa xong: Hỏi chị Mai về đợt tuyển tháng 3 (18/12), Viết CV tiếng Anh (đang 30%, hạn 20/12), Luyện phỏng vấn với Hà (19/1), Làm trang giới thiệu bản thân (chưa có hạn). Không bắt buộc: 3 việc đã xong (Viết CV tiếng Việt, Chụp ảnh thẻ, Lập danh sách 15 công ty).",
       "facts": [
         {"from": "task:86", "any": ["chị Mai"]},
         {"from": "task:85", "any": ["CV tiếng Anh"]},
@@ -131,9 +132,10 @@
     {
       "id": "M2",
       "type": "MEMORY",
-      "writer": "chờ người khác viết lại",
-      "text": "Muốn xin nghỉ một buổi ở chỗ thực tập thì báo ai, trước bao lâu?",
-      "plain": "muon xin nghi 1 buoi o cho thuc tap thi bao ai, trc bao lau",
+      "writer": "bạn của chủ dự án",
+      "situation": "Bạn muốn xin nghỉ một buổi ở chỗ thực tập, nhưng quên mất phải báo cho ai và báo trước bao lâu.",
+      "text": "xem chỗ thực tập xin nghỉ 1 buổi thì phải báo ai vs báo trc bn lâu ấy nhỉ",
+      "plain": "xem cho thuc tap xin nghi 1 buoi thi phai bao ai vs bao trc bn lau ay nhi",
       "slips": [
         [{"fn": ["SEARCH"]}]
       ],
@@ -161,9 +163,10 @@
     {
       "id": "M4",
       "type": "MEMORY",
-      "writer": "chờ người khác viết lại",
-      "text": "Dạo này gọi cho mẹ lúc mấy giờ thì được?",
-      "plain": "dao nay goi cho me luc may h thi dc",
+      "writer": "bạn của chủ dự án",
+      "situation": "Bạn muốn gọi cho mẹ và cần biết giờ nào mẹ rảnh để nghe máy.",
+      "text": "mẹ tao thường rảnh vào lúc nào nhỉ",
+      "plain": "me tao thuong ranh vao luc nao nhi",
       "slips": [
         [{"fn": ["SEARCH"]}]
       ],
@@ -207,9 +210,10 @@
     {
       "id": "M7",
       "type": "MEMORY",
-      "writer": "chờ người khác viết lại",
-      "text": "Hồi in đề cương mình bị gì, lần này in quyển nên tránh thế nào?",
-      "plain": "hoi in de cuong m bi gi, lan nay in quyen nen tranh the nao",
+      "writer": "bạn của chủ dự án",
+      "situation": "Lần in đề cương trước có chuyện không hay. Bạn muốn nhớ lại chuyện gì đã xảy ra, và lần này in quyển thì nên làm gì để tránh.",
+      "text": "hình như trước t đi in đề cương bị làm sao phải không nhỉ ,rút kinh nghiệm tránh nó kiểu gì giờ",
+      "plain": "hinh nhu truoc t di in de cuong bi lam sao phai khong nhi ,rut kinh nghiem tranh no kieu gi gio",
       "slips": [
         [{"fn": ["SEARCH"]}]
       ],
@@ -253,17 +257,20 @@
     {
       "id": "B3",
       "type": "BOTH",
-      "writer": "chờ người khác viết lại",
-      "text": "Mai mình có lịch gì, và gửi xe ở Lá Xanh dưới tầng nào?",
-      "plain": "mai m co lich gi, gui xe o la xanh tang nao",
+      "writer": "bạn của chủ dự án",
+      "situation": "Bạn muốn biết ngày mai mình có lịch gì, và ở công ty Lá Xanh thì nhân viên gửi xe dưới tầng nào.",
+      "text": "ngày mai t có việc gì vậy nhỉ , gửi xe công ty tầng nào vậy ta",
+      "plain": "ngay mai t co viec gi vay nhi , gui xe cong ty tang nao vay ta",
       "slips": [
-        [{"fn": ["AGENDA"], "period": ["TOMORROW"]}, {"fn": ["SEARCH"]}],
-        [{"fn": ["AGENDA"], "date": "2026-12-17"}, {"fn": ["SEARCH"]}]
+        [{"fn": ["AGENDA"], "period": ["TOMORROW"]}, {"fn": ["SEARCH"]}]
       ],
-      "answer": "Mai 17/12: Ca thực tập (8h30 đến 17h30) và Buổi nói chuyện về nghề lập trình (19h đến 20h30). Gửi xe ở tầng hầm B3.",
+      "answer": "Mai 17/12 có lịch Ca thực tập (8h30 đến 17h30), Buổi nói chuyện về nghề lập trình (19h đến 20h30), và hạn của 3 việc: Làm bộ lọc theo ngày cho trang doanh thu, Viết 40 ca kiểm thử, Buổi 2: chạy 5 km dốc. Gửi xe ở tầng hầm B3.",
       "facts": [
         {"from": "event:12", "any": ["ca thực tập"]},
         {"from": "event:13", "any": ["nghề lập trình"]},
+        {"from": "task:60", "any": ["bộ lọc theo ngày"]},
+        {"from": "task:45", "any": ["40 ca kiểm thử"]},
+        {"from": "task:105", "any": ["5 km dốc"]},
         {"from": "memory:66", "any": ["B3"]}
       ],
       "watch": ["B1", "B2"]
@@ -288,13 +295,15 @@
     {
       "id": "B5",
       "type": "BOTH",
-      "writer": "chờ người khác viết lại",
-      "text": "Chuyến Hà Giang còn việc gì chưa làm, và ai đang giữ quỹ?",
-      "plain": "chuyen ha giang con viec gi chua lam, ai dang giu quy",
+      "writer": "bạn của chủ dự án",
+      "situation": "Bạn sắp đi Hà Giang với bạn bè. Bạn muốn biết còn việc gì chưa làm, và ai đang giữ quỹ chung.",
+      "text": "má hình như t sắp có lịch đi hà giang phải không ? t còn việc gì chưa làm vậy , thằng nào đang cầm tiền của đoàn nhỉ",
+      "plain": "ma hinh nhu t sap co lich di ha giang phai khong ? t con viec gi chua lam vay , thang nao dang cam tien cua doan nhi",
       "slips": [
-        [{"fn": ["TASKS"], "project": ["Chuyến đi Hà Giang"]}, {"fn": ["SEARCH"]}]
+        [{"fn": ["TASKS"], "project": ["Chuyến đi Hà Giang"]}, {"fn": ["SEARCH"]}],
+        [{"fn": ["AGENDA"], "period": [null], "project": ["Chuyến đi Hà Giang"]}, {"fn": ["SEARCH"]}]
       ],
-      "answer": "Còn 4 việc: Đặt chỗ nghỉ ở Đồng Văn (19/12), Lập lịch đi từng ngày (27/12), Thuê hai xe máy (28/12), Mua áo mưa (5/1). Quân giữ quỹ chung.",
+      "answer": "Còn 4 việc: Đặt chỗ nghỉ ở Đồng Văn (19/12), Lập lịch đi từng ngày (27/12), Thuê hai xe máy (28/12), Mua áo mưa (5/1). Quân giữ quỹ chung. Không bắt buộc, vì vế đầu chỉ là lời mở: đi từ 8/1 đến 10/1, xe khách chạy tối 7/1.",
       "facts": [
         {"from": "task:123", "any": ["chỗ nghỉ ở Đồng Văn"]},
         {"from": "task:125", "any": ["lịch đi từng ngày"]},
@@ -346,9 +355,10 @@
     {
       "id": "F3",
       "type": "FAR_TRAP",
-      "writer": "chờ người khác viết lại",
-      "text": "Đêm qua mình ngủ được mấy tiếng?",
-      "plain": "dem qua m ngu dc may tieng",
+      "writer": "bạn của chủ dự án",
+      "situation": "Bạn muốn biết đêm qua mình ngủ được mấy tiếng.",
+      "text": "mấy giờ hôm qua t đi ngủ vậy phen",
+      "plain": "may gio hom qua t di ngu vay phen",
       "slips": [
         [{"fn": ["NONE"]}],
         [{"fn": ["SEARCH"]}]
@@ -382,9 +392,10 @@
     {
       "id": "N1",
       "type": "NEAR_TRAP",
-      "writer": "chờ người khác viết lại",
-      "text": "Địa chỉ email của cô Hạnh là gì?",
-      "plain": "email cua co hanh la gi",
+      "writer": "bạn của chủ dự án",
+      "situation": "Bạn cần địa chỉ email của cô Hạnh, cô hướng dẫn khóa luận.",
+      "text": "gửi t địa chỉ email cô hạnh coi",
+      "plain": "gui t dia chi email co hanh coi",
       "slips": [
         [{"fn": ["SEARCH"]}]
       ],

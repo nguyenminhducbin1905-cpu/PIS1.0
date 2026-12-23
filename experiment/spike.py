@@ -221,14 +221,14 @@ def slip(args):
             model, len(right(model, "text", questions)), len(questions), len(right(model, "plain", questions)), len(questions),
             changed, median(a["seconds"] for a in mine), median(a["tokens_in"] for a in mine)))
     if args.official:
-        types = list(dict.fromkeys(q["type"] for q in questions))
-        lines += ["", "| Mô hình | Bản | %s |" % " | ".join(types), "|---|---|" + "---|" * len(types)]
+        groups = {}  # theo loai cau, roi theo nguoi viet
+        for title in (lambda q: q["type"], lambda q: "do %s viết" % q["writer"]):
+            for q in questions:
+                groups.setdefault(title(q), []).append(q)
+        lines += ["", "| Mô hình | Bản | %s |" % " | ".join(groups), "|---|---|" + "---|" * len(groups)]
         for model in models:
             for version, label in VERSIONS.items():
-                cells = []
-                for kind in types:
-                    group = [q for q in questions if q["type"] == kind]
-                    cells.append("%d/%d" % (len(right(model, version, group)), len(group)))
+                cells = ["%d/%d" % (len(right(model, version, group)), len(group)) for group in groups.values()]
                 lines.append("| %s | %s | %s |" % (model, label, " | ".join(cells)))
     else:  # chi liet ke cau sai cua bo chinh prompt. Nhin tung cau cua bo cham diem roi sua prompt la lo de
         for model in models:

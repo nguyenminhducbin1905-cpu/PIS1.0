@@ -25,11 +25,17 @@ Dùng cho Spike (bước 3), kiểm sau khi làm chat và Memory (bước 6, 7) 
 
 "Hôm nay" luôn là **09:00 thứ Tư 16/12/2026** (`now` trong `work.json`), nên đáp án không đổi theo ngày chạy.
 
-Claude soạn nháp ngày 23/12/2026; 10 câu do người khác viết lại; chủ dự án đọc và duyệt. Đáp án số liệu không đếm tay: đã nạp `work.json` vào PIS thật (schema V7), đặt đồng hồ ở mốc trên, gọi API theo từng phiếu trong `slips` rồi so với đáp án. Cả 13 câu có phần số liệu đều khớp.
+Claude soạn 20 câu, một người bạn của chủ dự án viết 10 câu (23/12/2026); chủ dự án đọc và duyệt cả 30. Mười câu đó viết từ tình huống cho sẵn (`situation`). Câu có dấu giữ nguyên từng chữ, kể cả viết tắt; bản không dấu do máy bỏ dấu. Hai việc cần biết khi đọc kết quả:
+
+* Nhãn theo câu chữ, không theo tình huống. W2 hỏi từ 9/12 nên đáp án là 9 việc (7 ngày qua là 8). W5 chỉ hỏi lịch nên không bắt buộc nêu hạn. B3 hỏi "có việc gì" nên phải có cả việc đến hạn. B5 mở lời bằng lịch đi Hà Giang nên nhận thêm phiếu `AGENDA`.
+* M4 viết hai lần. Lần đầu người viết hỏi đã bao lâu chưa gọi cho mẹ, là một câu khác, nên được nhờ viết lại với tình huống rõ hơn.
+
+Đáp án số liệu không đếm tay: đã nạp `work.json` vào PIS thật (schema V7), đặt đồng hồ ở mốc trên, gọi API theo từng phiếu trong `slips` rồi so với đáp án. Cả 13 câu có phần số liệu đều khớp.
 
 ## Các trường của một câu hỏi
 
 * `text` là câu có dấu, `plain` là câu không dấu, có viết tắt. Hai bản có cùng đáp án.
+* `writer`: người viết câu. Câu không phải Claude viết có thêm `situation`: tình huống đã đưa cho người viết.
 * `slips`: các phiếu được coi là đúng (SRS H1 đến H3). Mỗi trường khớp **một** giá trị trong danh sách là được; `null` nghĩa là để trống. Trường không ghi thì phải để trống, trừ trường mà hàm đó không dùng. Bỏ qua `keyword`. Thời gian ghi bằng `period` (tên khoảng), `date` (một ngày) hoặc `from` và `to`, rồi so với khoảng ngày mà `reader.py` đọc được trong câu hỏi.
 * `answer`: đáp án mẫu cho người chấm.
 * `facts`: các ý bắt buộc. Con số trong Memory cố ý khác con số hay gặp, để đoán mò khó trúng. Trong `any` chỉ cần một cách viết; `from` là nơi có ý đó.
@@ -58,7 +64,7 @@ Ba cột cuối là câu trả lời tốt nhất mà mỗi cấu hình (SRS H8)
 5. Câu thường đạt khi **Đúng**. Câu bẫy đạt khi **Không biết**.
 6. Với C2 và C3, phần số liệu do Java in, nên phiếu đúng thì phần số liệu đúng.
 
-Báo cáo riêng bản có dấu và không dấu. Từng loại ghi dạng 6/7, không ghi phần trăm vì dưới 10 câu. Luôn kèm số câu **Sai** trên 30, vì trả lời bịa tệ hơn trả lời không biết.
+Báo cáo riêng bản có dấu và không dấu, và riêng 10 câu không phải Claude viết. Mười câu đó thấp hơn hẳn 20 câu kia là dấu hiệu 20 câu kia quá vừa với hệ thống. Từng loại ghi dạng 6/7, không ghi phần trăm vì dưới 10 câu. Luôn kèm số câu **Sai** trên 30, vì trả lời bịa tệ hơn trả lời không biết.
 
 Mốc của bước 7, tính trên C3 với bản có dấu: đạt ít nhất **25/30** (trên 80%) và ít nhất **9/10** câu bẫy.
 
@@ -100,7 +106,7 @@ Thử lúc đang chơi game: `python experiment/spike.py slip --model <mô hình
 
 **Ai làm gì trong một phiếu:** Java viết đủ chữ viết tắt và đọc khoảng thời gian; 4B chọn hàm, chọn Project và viết từ khóa; Java ghép lại. Script làm đúng như vậy, nên số đo là của cả đường đi, không phải của riêng 4B.
 
-**Chỉnh prompt chỉ dựa vào lệnh 1 và 2.** Sửa `prompts/slip.txt` hoặc `slipExamples`, chạy lại, xem câu sai còn lại. Chỉnh xong trước khi khóa, vì `slipExamples` nằm trong `questions/`. Không sửa prompt sau khi đã xem kết quả lệnh 4; nếu buộc phải sửa thì chạy lại lệnh 4 cho cả hai mô hình và ghi vào báo cáo. Điểm yếu cần ghi vào báo cáo: người viết prompt và bộ chỉnh prompt (Claude) cũng soạn nháp 30 câu chấm điểm.
+**Chỉnh prompt chỉ dựa vào lệnh 1 và 2.** Sửa `prompts/slip.txt` hoặc `slipExamples`, chạy lại, xem câu sai còn lại. Chỉnh xong trước khi khóa, vì `slipExamples` nằm trong `questions/`. Không sửa prompt sau khi đã xem kết quả lệnh 4; nếu buộc phải sửa thì chạy lại lệnh 4 cho cả hai mô hình và ghi vào báo cáo. Điểm yếu cần ghi vào báo cáo: người viết prompt và bộ chỉnh prompt (Claude) cũng soạn 20 trên 30 câu chấm điểm. Lệnh 4 vì vậy in thêm cột theo người viết.
 
 Nhật ký chỉnh prompt. Mỗi ô là số câu đúng: có dấu / không dấu.
 
@@ -132,7 +138,7 @@ Rút ra từ các lần đo:
 
 ## Luật khóa
 
-* Chốt `reader.py` và prompt trước, rồi mới rà nhãn thời gian của `test.json` theo SRS H3. Làm ngược lại thì thành chỉnh công cụ theo đề thi. Đã rà ngày 23/12/2026, sau khi chốt: khớp cả 30 câu. Khi có 10 câu người khác viết thì rà lại 10 câu đó.
+* Chốt `reader.py` và prompt trước, rồi mới rà nhãn thời gian của `test.json` theo SRS H3. Làm ngược lại thì thành chỉnh công cụ theo đề thi. Đã rà ngày 23/12/2026, sau khi chốt: khớp cả 30 câu. Rà lại cùng ngày sau khi thay 10 câu: vẫn khớp cả 30, hai bản.
 * Khóa khi `check.py` báo **SẴN SÀNG KHÓA** và chủ dự án đã đọc hết `test.json` và `hard.json`. Khóa bằng một commit, trước khi đo chính thức (lệnh 4 trở đi).
 * Sau khi khóa không sửa gì trong `data/` và `questions/`. Phát hiện một câu sai thì **bỏ câu đó ở mọi cấu hình** và ghi lý do vào báo cáo, không sửa câu.
 
