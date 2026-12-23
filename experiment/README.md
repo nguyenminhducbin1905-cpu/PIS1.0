@@ -13,9 +13,11 @@ Dùng cho Spike (bước 3), kiểm sau khi làm chat và Memory (bước 6, 7) 
 | `questions/test.json` | 30 câu hỏi để chấm |
 | `questions/search.json` | 40 câu để so ba cách tìm |
 | `questions/hard.json` | 10 việc khó để chấm mù Claude với mô hình 4B |
-| `questions/tuning.json` | 40 câu chọn ngưỡng, 40 câu chỉnh prompt và các ví dụ trong prompt. **Không dùng để chấm** |
+| `questions/tuning.json` | 40 câu chọn ngưỡng, 50 câu chỉnh prompt và các ví dụ trong prompt. **Không dùng để chấm** |
 | `prompts/slip.txt` | Prompt điền phiếu. Sửa ở đây khi chỉnh prompt |
-| `check.py` | Kiểm bộ này trước khi khóa: `python experiment/check.py` |
+| `reader.py` | Phần Java làm trước khi hỏi 4B: viết đủ chữ viết tắt và đọc khoảng thời gian trong câu hỏi (SRS H3) |
+| `reader.json` | Bài kiểm của `reader.py`. Lớp Java ở bước 6 phải qua đúng các bài này |
+| `check.py` | Kiểm bộ này trước khi khóa, gồm cả bài kiểm của `reader.py`: `python experiment/check.py` |
 | `spike.py` | Đo mô hình trong nhà: phiếu, cách tìm, tốc độ, VRAM. Xem mục [Đo thử](#đo-thử-bước-3) |
 | `blind.py` | Chấm mù Claude với mô hình trong nhà |
 | `results/` | Kết quả đo, mỗi lần chạy hai file `.md` và `.json`. Commit cùng dự án |
@@ -28,7 +30,7 @@ Claude soạn nháp ngày 23/12/2026; 10 câu do người khác viết lại; ch
 ## Các trường của một câu hỏi
 
 * `text` là câu có dấu, `plain` là câu không dấu, có viết tắt. Hai bản có cùng đáp án.
-* `slips`: các phiếu được coi là đúng (SRS H1 đến H3). Mỗi trường khớp **một** giá trị trong danh sách là được; `null` nghĩa là để trống. Trường không ghi thì phải để trống, trừ trường mà hàm đó không dùng. Bỏ qua `keyword`. `date` ở đây là ngày thật, so với ngày Java đổi ra từ phiếu.
+* `slips`: các phiếu được coi là đúng (SRS H1 đến H3). Mỗi trường khớp **một** giá trị trong danh sách là được; `null` nghĩa là để trống. Trường không ghi thì phải để trống, trừ trường mà hàm đó không dùng. Bỏ qua `keyword`. Thời gian ghi bằng `period` (tên khoảng), `date` (một ngày) hoặc `from` và `to`, rồi so với khoảng ngày mà `reader.py` đọc được trong câu hỏi.
 * `answer`: đáp án mẫu cho người chấm.
 * `facts`: các ý bắt buộc. Con số trong Memory cố ý khác con số hay gặp, để đoán mò khó trúng. Trong `any` chỉ cần một cách viết; `from` là nơi có ý đó.
 * `watch`: thấy chữ này thì phải đọc kỹ, vì thường là lấy nhầm mục gần giống. Không tự động tính sai.
@@ -85,7 +87,7 @@ Cần Python 3.10 trở lên (`python --version`; máy có nhiều bản thì th
 
 | Thứ tự | Lệnh | Khi nào chạy được | Trả lời câu hỏi |
 |---|---|---|---|
-| 1 | `python experiment/spike.py slip` | Ngay | Prompt đã tốt chưa, sai ở câu nào (40 câu chỉnh prompt) |
+| 1 | `python experiment/spike.py slip` | Ngay | Prompt đã tốt chưa, sai ở câu nào (50 câu chỉnh prompt) |
 | 2 | `python experiment/spike.py search` | Ngay | Hàm `SEARCH` nên tìm bằng câu gốc, bằng từ khóa 4B viết, hay cả hai |
 | 3 | `python experiment/spike.py speed` | Ngay, lúc không ai chơi game | Bao lâu thì có chữ đầu tiên, tốn bao nhiêu VRAM, `bge-m3` nên nằm trên card hay trong RAM |
 | 4 | `python experiment/spike.py slip --official` | Sau khi khóa | Mô hình nào điền phiếu đúng hơn trên 30 câu chấm điểm |
@@ -96,6 +98,8 @@ Thử lúc đang chơi game: `python experiment/spike.py slip --model <mô hình
 
 **Hai ứng viên 4B:** `qwen3:4b-instruct` và `qwen3.5:4b`, đều tắt suy nghĩ khi điền phiếu. Không dùng `qwen3:4b`, vì tên đó trỏ tới bản chỉ chạy ở chế độ suy nghĩ. Việc khó thì dùng `qwen3.5:4b` có suy nghĩ, để mô hình trong nhà được làm bài ở mức tốt nhất.
 
+**Ai làm gì trong một phiếu:** Java viết đủ chữ viết tắt và đọc khoảng thời gian; 4B chọn hàm, chọn Project và viết từ khóa; Java ghép lại. Script làm đúng như vậy, nên số đo là của cả đường đi, không phải của riêng 4B.
+
 **Chỉnh prompt chỉ dựa vào lệnh 1 và 2.** Sửa `prompts/slip.txt` hoặc `slipExamples`, chạy lại, xem câu sai còn lại. Chỉnh xong trước khi khóa, vì `slipExamples` nằm trong `questions/`. Không sửa prompt sau khi đã xem kết quả lệnh 4; nếu buộc phải sửa thì chạy lại lệnh 4 cho cả hai mô hình và ghi vào báo cáo. Điểm yếu cần ghi vào báo cáo: người viết prompt và bộ chỉnh prompt (Claude) cũng soạn nháp 30 câu chấm điểm.
 
 Nhật ký chỉnh prompt. Mỗi ô là số câu đúng: có dấu / không dấu.
@@ -104,16 +108,25 @@ Nhật ký chỉnh prompt. Mỗi ô là số câu đúng: có dấu / không d�
 |---|---|---|---|
 | 1 (23/12/2026) | Bản đầu, 26 câu | 18 / 16 trên 26 | 23 / 22 trên 26 |
 | 2 (23/12/2026) | Liệt kê tên các khoảng thời gian cho mô hình biết. Câu hỏi không nhắc dự án thì để trống, và sửa một ví dụ từng dạy nó đoán dự án. Thu hẹp `NONE`. Nói rõ khi nào dùng `date`. Thêm P27 đến P40, để biết prompt mới có học tủ 26 câu cũ không | 31 / 27 trên 40 | 39 / 31 trên 40 |
+| 3 (23/12/2026) | Thời gian không hỏi 4B nữa, `reader.py` đọc thẳng từ câu hỏi. Viết đủ chữ viết tắt trước khi hỏi. Prompt ngắn lại, chỉ rõ ba câu dễ lẫn giữa `AGENDA`, `STATS` và `TODAY`, thêm ví dụ không dấu. Thêm P41 đến P50 để kiểm học tủ | 47 / 44 trên 50 | 48 / 46 trên 50 |
 
-**Phiếu đúng** khi khớp một phiếu trong `slips`. Hai phiếu ra cùng một ngày được coi là một, ví dụ `TOMORROW` và "mai". Trả lời sai khuôn thì tính sai. Từ khóa không được chấm ở đây, nên một phiếu "đúng" vẫn có thể mang từ khóa sai. Lệnh `search` đo phần đó.
+Rút ra từ hai lần đo đầu:
 
-**"Vừa nghỉ" và "đang thức":** sau 1 phút không ai hỏi, Ollama gỡ mô hình khỏi card. Câu đầu tiên sau đó phải chờ nạp lại, nên phải đo riêng. Ollama nạp từng mô hình một, nên nạp cả 4B lẫn `bge-m3` thì phải chờ hai lần. Dòng "CPU, nằm sẵn" thử cách để `bge-m3` luôn ở trong RAM (1,2 GB, không tốn VRAM), khi đó chỉ còn chờ 4B.
+* **Thời gian nên để luật cố định đọc.** Lần 2 có 32 phiếu sai trên 160, trong đó 23 phiếu chỉ sai phần thời gian. Giữ nguyên các câu trả lời đó và thay phần thời gian bằng `reader.py` thì `qwen3:4b-instruct` từ 31 / 27 lên 38 / 37, `qwen3.5:4b` từ 39 / 31 lên 40 / 36.
+* **Tìm theo nghĩa kém với câu không dấu.** Dùng câu gốc chỉ đúng 6/20, dùng từ khóa 4B viết lại đúng 15/20. Tìm theo chữ (BM25), bỏ dấu ở cả hai bên, đúng 19/20 với cả hai bản. Bộ này dùng nhiều chữ trùng với dữ liệu, nên con số 19 chỉ cho biết phải có thêm cách tìm theo chữ, chưa cho biết cách nào hơn.
+* **`bge-m3` nên chạy bằng CPU và nằm sẵn trong RAM.** Câu đầu tiên sau khi nghỉ, với `qwen3.5:4b`, có chữ đầu tiên sau 8,7 giây; để trên card thì 11,4 giây, quá mốc 10 giây.
+* **Card chứa đủ** một mô hình 4B và `bge-m3`, khoảng 3,8 GB, lúc không ai chơi game.
+
+**Phiếu đúng** khi khớp một phiếu trong `slips`. Trả lời sai khuôn thì tính sai. Từ khóa không được chấm ở đây, nên một phiếu "đúng" vẫn có thể mang từ khóa sai. Lệnh `search` đo phần đó.
+
+**"Vừa nghỉ" và "đang thức":** sau 1 phút không ai hỏi, Ollama gỡ mô hình khỏi card. Câu đầu tiên sau đó phải chờ nạp lại, nên phải đo riêng. Ollama nạp từng mô hình một, nên nạp cả 4B lẫn `bge-m3` thì phải chờ hai lần. Dòng "CPU, nằm sẵn" là cách để `bge-m3` luôn ở trong RAM (1,2 GB, không tốn VRAM), khi đó chỉ còn chờ 4B.
 
 **Khóa API Claude** chỉ gõ vào cửa sổ khi `blind.py` hỏi. Script không ghi khóa ra file nào.
 
 ## Luật khóa
 
-* Khóa khi `check.py` báo **SẴN SÀNG KHÓA** và chủ dự án đã đọc hết `test.json` và `hard.json`. Khóa bằng một commit, trước khi chạy Spike.
+* Chốt `reader.py` và prompt trước, rồi mới rà nhãn thời gian của `test.json` theo SRS H3. Làm ngược lại thì thành chỉnh công cụ theo đề thi.
+* Khóa khi `check.py` báo **SẴN SÀNG KHÓA** và chủ dự án đã đọc hết `test.json` và `hard.json`. Khóa bằng một commit, trước khi đo chính thức (lệnh 4 trở đi).
 * Sau khi khóa không sửa gì trong `data/` và `questions/`. Phát hiện một câu sai thì **bỏ câu đó ở mọi cấu hình** và ghi lý do vào báo cáo, không sửa câu.
 
 ## Nạp vào PIS (từ bước 6)

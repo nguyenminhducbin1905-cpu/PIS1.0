@@ -4,15 +4,15 @@ Chay:  python experiment/check.py
 """
 import json
 import sys
-import unicodedata
 from collections import Counter
+from datetime import date
 from difflib import SequenceMatcher
 from pathlib import Path
 
+from reader import failures, month, one_day, strip_marks, week
+
 HERE = Path(__file__).parent
 FUNCTIONS = {"TODAY", "STATS", "AGENDA", "TASKS", "SEARCH", "NONE"}
-PERIODS = {None, "YESTERDAY", "TODAY", "TOMORROW", "LAST_WEEK", "THIS_WEEK", "NEXT_WEEK", "LAST_MONTH", "THIS_MONTH",
-           "NEXT_MONTH", "LAST_7_DAYS", "NEXT_7_DAYS"}
 TYPES = {"WORK": 7, "MEMORY": 7, "BOTH": 6, "FAR_TRAP": 5, "NEAR_TRAP": 5}
 WAITING = "chờ người khác viết lại"
 errors = []
@@ -27,17 +27,30 @@ def expect(condition, message):
         errors.append(message)
 
 
-def strip_marks(text):
-    text = unicodedata.normalize("NFD", text.lower().replace("đ", "d"))
-    return "".join(ch for ch in text if unicodedata.category(ch) != "Mn")
-
-
 work, memories = load("data/work.json"), load("data/memories.json")["memories"]
 test, search = load("questions/test.json")["questions"], load("questions/search.json")["queries"]
 tuning, hard = load("questions/tuning.json"), load("questions/hard.json")["tasks"]
 memory_text = {"memory:%d" % m["id"]: m["text"] for m in memories}
 known = {"stats"} | set(memory_text) | {"task:%d" % t["id"] for t in work["tasks"]} | {"event:%d" % e["id"] for e in work["events"]}
 projects = {None} | {p["name"] for p in work["projects"]}
+NOW = date.fromisoformat(work["now"][:10])
+PERIODS = {None: None, "YESTERDAY": one_day(NOW, -1), "TODAY": one_day(NOW, 0), "TOMORROW": one_day(NOW, 1),
+           "LAST_WEEK": week(NOW, -1), "THIS_WEEK": week(NOW), "NEXT_WEEK": week(NOW, 1),
+           "LAST_MONTH": month(NOW, -1), "THIS_MONTH": month(NOW), "NEXT_MONTH": month(NOW, 1),
+           "LAST_7_DAYS": (one_day(NOW, -6)[0], NOW), "NEXT_7_DAYS": (one_day(NOW, 1)[0], one_day(NOW, 7)[0])}
+
+
+def spans(call):
+    """Cac khoang ngay duoc chap nhan cua mot loi goi trong phieu dung, dang chu nhu trong JSON."""
+    if "from" in call:
+        return [[call["from"], call["to"]]]
+    if "date" in call:
+        return [[call["date"], call["date"]]]
+    return [span and [day.isoformat() for day in span] for span in (PERIODS[name] for name in call.get("period", [None]))]
+
+
+# Bo doc thoi gian (reader.py) qua het bai kiem
+errors += ["Bo doc thoi gian: " + line for line in failures()]
 
 # So luong va id
 expect(len(memories) == 150 and len(set(memory_text.values())) == 150, "Phai co 150 Memory khac nhau")
@@ -50,7 +63,7 @@ expect(len({q["id"] for q in everything}) == len(everything), "Trung id cau hoi"
 # Phieu dung cua bo cham diem va bo chinh prompt deu hop le
 for q in test + tuning["slipQuestions"]:
     for call in (call for slip in q["slips"] for call in slip):
-        expect(set(call["fn"]) <= FUNCTIONS and set(call.get("period", [])) <= PERIODS and set(call.get("project", [])) <= projects,
+        expect(set(call["fn"]) <= FUNCTIONS and set(call.get("period", [])) <= set(PERIODS) and set(call.get("project", [])) <= projects,
                "%s: phieu ghi ham, khoang hoac Project khong co that" % q["id"])
 
 # 30 cau: moi y can co deu nam trong dap an mau va trong nguon

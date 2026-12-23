@@ -10,17 +10,17 @@ So voi Claude: blind.py. Cach dung va cach doc ket qua: README.md, muc "Do thu".
 import argparse
 import atexit
 import json
-import re
 import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
-from datetime import date, datetime, timedelta
+from datetime import datetime
 from itertools import permutations
 from statistics import median
 
-from check import HERE, PERIODS, WAITING, errors, memories, strip_marks, test, tuning, work
+from check import HERE, NOW, WAITING, errors, memories, spans, test, tuning, work
+from reader import expand, read_times
 
 OLLAMA = "http://127.0.0.1:11434"
 MODELS = ["qwen3:4b-instruct", "qwen3.5:4b"]  # khong dung qwen3:4b: do la ban chi chay o che do suy nghi
@@ -28,7 +28,6 @@ EMBED = "bge-m3:latest"
 # Khoa phien ban: khac mot cho la so do khong so duoc voi nhau nua (SRS H7)
 EXPECTED = {"ollama": "0.40.24", "qwen3:4b-instruct": "0edcdef34593", "qwen3.5:4b": "d8b0f5e9760c", EMBED: "790764642607"}
 NUM_CTX = 4096  # moi loi goi cua mot mo hinh phai cung num_ctx, khac di thi Ollama nap lai mo hinh
-NOW = date.fromisoformat(work["now"][:10])
 PROJECTS = [p["name"] for p in work["projects"]]
 VERSIONS = {"text": "có dấu", "plain": "không dấu"}
 RESULTS = HERE / "results"
@@ -125,90 +124,52 @@ def unload(keep=None):
 
 # ---------- Phieu (SRS H1 den H3) ----------
 def slip_schema():
-    names = [p for p in PERIODS if p]
-    period, project, words = {"enum": sorted(names) + [None]}, {"enum": PROJECTS + [None]}, {"type": "string"}
-
     def shape(fn, **fields):
         return {"type": "object", "properties": {"fn": {"const": fn}, **fields}, "required": ["fn", *fields], "additionalProperties": False}
 
-    shapes = [shape("TODAY"), shape("STATS", period=period), shape("STATS", date=words), shape("AGENDA", period=period, project=project),
-              shape("AGENDA", date=words, project=project), shape("TASKS", project=project), shape("SEARCH", keyword=words), shape("NONE")]
+    project = {"enum": PROJECTS + [None]}
+    shapes = [shape("TODAY"), shape("STATS"), shape("AGENDA", project=project), shape("TASKS", project=project),
+              shape("SEARCH", keyword={"type": "string"}), shape("NONE")]
     return {"type": "object", "properties": {"calls": {"type": "array", "items": {"anyOf": shapes}, "minItems": 1, "maxItems": 2}},
             "required": ["calls"], "additionalProperties": False}
 
 
 def slip_messages(question):
-    def full(example):  # vi du trong prompt phai dung khuon, ke ca truong de trong
-        fields = {"STATS": ["period"], "AGENDA": ["period", "project"], "TASKS": ["project"], "SEARCH": ["keyword"]}.get(example["fn"], [])
-        if "date" in example:
-            fields = ["date", *fields[1:]]
-        return {"fn": example["fn"], **{f: example.get(f) for f in fields}}
-
     messages = [{"role": "system", "content": (HERE / "prompts/slip.txt").read_text(encoding="utf-8").replace("{projects}", ", ".join(PROJECTS))}]
-    for example in tuning["slipExamples"]:
-        slip = json.dumps({"calls": [full(c) for c in example["calls"]]}, ensure_ascii=False)
-        messages += [{"role": "user", "content": example["question"]}, {"role": "assistant", "content": slip}]
+    for example in tuning["slipExamples"]:  # vi du trong prompt phai dung khuon, ke ca Project de trong
+        calls = [{**call, "project": call.get("project")} if call["fn"] == "AGENDA" else call for call in example["calls"]]
+        messages += [{"role": "user", "content": expand(example["question"])},
+                     {"role": "assistant", "content": json.dumps({"calls": calls}, ensure_ascii=False)}]
     return messages + [{"role": "user", "content": question}]
 
 
+def with_time(calls, question):
+    """Java dien khoang ngay doc duoc trong cau hoi vao cac loi goi can thoi gian, theo thu tu."""
+    timed = 0
+    for index, call in enumerate(calls):
+        if call["fn"] in ("STATS", "AGENDA"):
+            found = read_times(question, NOW, past=call["fn"] == "STATS")
+            place = index if len(found) >= len(calls) else min(timed, len(found) - 1)
+            call["time"] = [day.isoformat() for day in found[place]] if found else None
+            timed += 1
+    return calls
+
+
 def fill(model, question, seed=1):
-    """Nho 4B dien mot phieu."""
+    """Java viet du chu viet tat, 4B chon ham, Java dien thoi gian."""
+    question = expand(question)
     reply = chat(model, slip_messages(question), 200, schema=slip_schema(), options={"temperature": 0, "seed": seed})
     try:
-        reply["calls"] = json.loads(reply["text"])["calls"]
+        reply["calls"] = with_time(json.loads(reply["text"])["calls"], question)
     except ValueError:
         reply["calls"] = []  # sai khuon thi Java coi nhu NONE (H1)
     return reply
 
 
-def read_date(words):
-    """Doi chu chi ngay ra ngay that, nhu Java se lam (SRS H3). Khong hieu thi tra None."""
-    text = " " + strip_marks(words or "") + " "
-    found = re.search(r"(\d{1,2})\s*(?:[/.-]|thang)\s*(\d{1,2})(?:\s*(?:[/.-]|nam)\s*(\d{4}))?", text)
-    if found:
-        day, month, year = int(found[1]), int(found[2]), found[3]
-        options = []
-        for y in [int(year)] if year else [NOW.year - 1, NOW.year, NOW.year + 1]:
-            try:
-                options.append(date(y, month, day))
-            except ValueError:
-                pass
-        return min(options, key=lambda d: abs(d - NOW), default=None)
-    found = re.search(r"\b(?:thu|t)\s*(hai|ba|tu|nam|sau|bay|[2-7])\b|\b(chu nhat|cn)\b", text)
-    if found:
-        weekday = 6 if found[2] else {"hai": 0, "ba": 1, "tu": 2, "nam": 3, "sau": 4, "bay": 5}.get(found[1], int(found[1]) - 2 if found[1].isdigit() else 0)
-        monday, rest = NOW - timedelta(NOW.weekday()), text[found.end():]
-        if re.search(r"tuan (sau|toi)", rest):
-            return monday + timedelta(7 + weekday)
-        if re.search(r"tuan (truoc|trc|roi)", rest):
-            return monday + timedelta(weekday - 7)
-        if "tuan nay" in rest:
-            return monday + timedelta(weekday)
-        if re.search(r"vua|truoc|trc|roi|qua", rest):
-            return NOW - timedelta((NOW.weekday() - weekday - 1) % 7 + 1)
-        return NOW + timedelta((weekday - NOW.weekday()) % 7)
-    for pattern, days in ((r"hom kia", -2), (r"hom qua|hqua|toi qua|dem qua", -1), (r"ngay kia|ngay mot", 2), (r"\bmai\b", 1), (r"\b(hom|bua|sang|trua|chieu|toi|dem) nay\b|\bhnay\b", 0)):
-        if re.search(pattern, text):
-            return NOW + timedelta(days)
-    return None
-
-
-def when(period, words=None):
-    """Hai phieu ra cung mot ngay thi la mot: TOMORROW va 'mai' nhu nhau."""
-    if words:
-        return read_date(words) or "không hiểu"
-    return {"YESTERDAY": NOW - timedelta(1), "TODAY": NOW, "TOMORROW": NOW + timedelta(1)}.get(period, period)
-
-
 def same_call(got, wanted):
-    fn = got.get("fn")
-    if fn not in wanted["fn"]:
-        return False
-    if fn in ("STATS", "AGENDA"):
-        allowed = [date.fromisoformat(wanted["date"])] if "date" in wanted else [when(p) for p in wanted.get("period", [None])]
-        if when(got.get("period"), got.get("date")) not in allowed:
-            return False
-    return fn not in ("AGENDA", "TASKS") or got.get("project") in wanted.get("project", [None])
+    fn = got["fn"]
+    return (fn in wanted["fn"] and (fn not in ("STATS", "AGENDA") or got["time"] in spans(wanted))
+            and (fn not in ("AGENDA", "TASKS") or got["project"] in wanted.get("project", [None])))
 
 
 def slip_ok(calls, slips):
@@ -216,7 +177,11 @@ def slip_ok(calls, slips):
 
 
 def show(calls):
-    return " + ".join(" ".join([c.get("fn", "?")] + ["%s=%s" % (k, v) for k, v in c.items() if k not in ("fn", "keyword") and v]) for c in calls) or "(sai khuôn)"
+    """AGENDA 14/12-20/12 project=Nhà trọ + SEARCH"""
+    def one(call):
+        time_span = call.get("time") and "-".join(dict.fromkeys("/".join(reversed(day[5:].split("-"))) for day in call["time"]))
+        return " ".join(filter(None, [call["fn"], time_span, call.get("project") and "project=" + call["project"]]))
+    return " + ".join(map(one, calls)) or "(sai khuôn)"
 
 
 def slip(args):
@@ -295,7 +260,7 @@ def search(args):
     for kind in ("task", "event"):
         sources.update({"%s:%d" % (kind, x["id"]): ". ".join(filter(None, [x["title"], x.get("description")])) for x in work[kind + "s"]})
     ids, vectors = list(sources), embed(list(sources.values()))
-    texts = sorted({q[v] for q in questions for v in VERSIONS} | {k for found in keys.values() for k in found})
+    texts = sorted({expand(q[v]) for q in questions for v in VERSIONS} | {k for found in keys.values() for k in found})
     vector = dict(zip(texts, embed(texts)))
 
     ways, rows, missed = ["câu gốc", "từ khóa", "cả hai"], [], []
@@ -307,7 +272,8 @@ def search(args):
             for q in questions:
                 words = keys[model, version, q["id"]]
                 row = {"model": model, "version": version, "id": q["id"], "calls": chosen[model, version, q["id"]], "keywords": words, "SEARCH": bool(words)}
-                for way, tried in zip(ways, ([q[version]], words, [q[version], *words])):  # khong chon SEARCH thi khong co lan tim nao
+                raw = expand(q[version])
+                for way, tried in zip(ways, ([raw], words, [raw, *words])):  # khong chon SEARCH thi khong co lan tim nao
                     row[way] = bool(words) and any(ids[i] in q["relevant"] for i in nearest([vector[t] for t in tried], vectors))
                 rows.append(row)
                 if not words:
@@ -389,8 +355,8 @@ def locked_commit():
     waiting = [q["id"] for q in test if q["writer"] == WAITING]
     if errors or waiting:
         sys.exit("Chưa khóa bộ câu hỏi, nên chưa đo chính thức được. Xem: python experiment/check.py")
-    if git("status", "--porcelain", "--", "data", "questions"):
-        sys.exit("data/ hoặc questions/ còn thay đổi chưa commit. Khóa bằng một commit rồi mới đo.")
+    if git("status", "--porcelain", "--", ".", ":!results"):
+        sys.exit("Thư mục experiment/ còn thay đổi chưa commit. Commit rồi mới đo, để sau này biết số đo ra từ bản nào.")
     return git("rev-parse", "HEAD")
 
 
