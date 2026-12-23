@@ -7,7 +7,6 @@ import dh13c4.minhduc.backend.reminder.TelegramApi;
 import dh13c4.minhduc.backend.reminder.TelegramNotificationSender;
 import java.io.IOException;
 import java.time.Duration;
-import java.util.Collections;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -37,13 +36,13 @@ class TelegramCommandReaderTest {
         telegram.close();
     }
 
-    private TelegramCommandReader reader(Supplier<String> ownerChatId, Function<TelegramCommand, String> answers) {
+    private TelegramCommandReader reader(Supplier<String> ownerChatId, Function<TelegramAsk, String> answers) {
         TelegramApi api = new TelegramApi(telegram.baseUrl(), FakeTelegram.TOKEN);
         return new TelegramCommandReader(api, new TelegramNotificationSender(api, () -> OWNER), ownerChatId, answers);
     }
 
     private TelegramCommandReader reader() {
-        return reader(() -> OWNER, command -> "du lieu " + command);
+        return reader(() -> OWNER, ask -> "du lieu " + ask.name());
     }
 
     @Test
@@ -52,7 +51,7 @@ class TelegramCommandReaderTest {
 
         assertThat(reader().poll()).isZero();
 
-        assertThat(telegram.sent()).containsExactly(OWNER + ": du lieu TODAY", OWNER + ": du lieu OVERDUE");
+        assertThat(telegram.sent()).containsExactly(OWNER + ": du lieu /homnay", OWNER + ": du lieu /tre");
     }
 
     @Test
@@ -61,7 +60,7 @@ class TelegramCommandReaderTest {
 
         reader().poll();
 
-        assertThat(telegram.sent()).containsExactly(OWNER + ": du lieu NEXT_DAYS");
+        assertThat(telegram.sent()).containsExactly(OWNER + ": du lieu /tuan");
         assertThat(output).containsOnlyOnce(STRANGER).doesNotContain("mat khau").doesNotContain(OWNER);
     }
 
@@ -69,27 +68,28 @@ class TelegramCommandReaderTest {
     void withoutAnOwnerNobodyIsAnswered() {
         telegram.receive(10, OWNER, "/homnay");
 
-        reader(() -> null, command -> "du lieu").poll();
+        reader(() -> null, ask -> "du lieu").poll();
 
         assertThat(telegram.sent()).isEmpty();
     }
 
     @Test
-    void anythingElseFromTheOwnerGetsTheHelp() {
-        telegram.receive(10, OWNER, "/start", OWNER, "chao PIS", OWNER, "/homnay mai");
+    void smallTalkAndUnknownWordsAreAnsweredToo() {
+        telegram.receive(10, OWNER, "Chào PIS", OWNER, "/homnay mai", OWNER, "thời tiết sao");
 
         reader().poll();
 
-        assertThat(telegram.sent()).containsExactly(OWNER + ": " + TelegramMessages.help());
+        assertThat(telegram.sent()).containsExactly(OWNER + ": du lieu GREETING", OWNER + ": du lieu (khong hieu)");
     }
 
     @Test
-    void aRepeatedCommandInOneBatchIsAnsweredOnce() {
-        telegram.receive(10, OWNER, "/homnay", OWNER, "/tre", OWNER, "/homnay", OWNER, "/HOMNAY");
+    void theSameAskInOneBatchIsAnsweredOnce() {
+        telegram.receive(
+                10, OWNER, "/homnay", OWNER, "chào", OWNER, "/homnay", OWNER, "/HOMNAY", OWNER, "xin chào nhé");
 
         reader().poll();
 
-        assertThat(telegram.sent()).containsExactly(OWNER + ": du lieu TODAY", OWNER + ": du lieu OVERDUE");
+        assertThat(telegram.sent()).containsExactly(OWNER + ": du lieu /homnay", OWNER + ": du lieu GREETING");
     }
 
     @Test
@@ -118,7 +118,7 @@ class TelegramCommandReaderTest {
                     }
                     return OWNER;
                 },
-                command -> "du lieu " + command);
+                ask -> "du lieu " + ask.name());
 
         telegram.receive(10, OWNER, "/homnay");
         assertThat(reader.poll()).isEqualTo(TelegramCommandReader.FIRST_RETRY);
@@ -127,24 +127,24 @@ class TelegramCommandReaderTest {
         assertThat(reader.poll()).isZero();
 
         assertThat(telegram.calls("getUpdates")).extracting(params -> params.get("offset")).containsExactly("0", "0");
-        assertThat(telegram.sent()).containsExactly(OWNER + ": du lieu TODAY");
+        assertThat(telegram.sent()).containsExactly(OWNER + ": du lieu /homnay");
         assertThat(output).contains("Da doc lai duoc lenh Telegram");
     }
 
     @Test
     void anErrorWhileReadingDataIsToldToTheOwnerAndDoesNotStopTheReader() {
-        TelegramCommandReader reader = reader(() -> OWNER, command -> {
-            if (command == TelegramCommand.TODAY) {
+        TelegramCommandReader reader = reader(() -> OWNER, ask -> {
+            if (ask.command() == TelegramCommand.TODAY) {
                 throw new IllegalStateException("loi thu");
             }
-            return "du lieu " + command;
+            return "du lieu " + ask.name();
         });
         telegram.receive(10, OWNER, "/homnay", OWNER, "/tre");
 
         assertThat(reader.poll()).isZero();
 
         assertThat(telegram.sent())
-                .containsExactly(OWNER + ": " + TelegramMessages.FAILED, OWNER + ": du lieu OVERDUE");
+                .containsExactly(OWNER + ": " + ButlerMessages.FAILED, OWNER + ": du lieu /tre");
     }
 
     @Test
@@ -184,16 +184,6 @@ class TelegramCommandReaderTest {
             assertThat(params).containsEntry("commands", TelegramJson.menu());
             assertThat(params).containsEntry("scope", TelegramJson.chatScope(OWNER));
         });
-    }
-
-    @Test
-    void aLongAnswerIsSentInSeveralMessages() {
-        String line = "• " + "x".repeat(200);
-        telegram.receive(10, OWNER, "/tre");
-
-        reader(() -> OWNER, command -> String.join("\n", Collections.nCopies(50, line))).poll();
-
-        assertThat(telegram.sent()).hasSize(3);
     }
 
     @Test

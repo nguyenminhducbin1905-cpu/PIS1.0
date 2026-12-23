@@ -9,14 +9,13 @@ import java.time.Duration;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Doc tin gui cho bot bang long polling va tra loi lenh cua chu (SRS TG2 den TG6). Mot luong, mot vong lap: hoi
+ * Doc tin gui cho bot bang long polling va tra loi chu (SRS TG2 den TG6, QG2). Mot luong, mot vong lap: hoi
  * getUpdates, Telegram giu cau hoi toi khi co tin hoac het {@link #POLL_TIMEOUT}, tra loi xong moi hoi tiep.
  *
  * <p>Cau tra loi di qua {@link NotificationSender}, tuc la luon toi chat_id cua chu: ke ca khi doc nham nguoi gui thi
@@ -34,7 +33,7 @@ final class TelegramCommandReader implements Runnable {
     private final TelegramApi api;
     private final NotificationSender sender;
     private final Supplier<String> ownerChatId;
-    private final Function<TelegramCommand, String> answers;
+    private final Function<TelegramAsk, String> answers;
 
     /** Tin tiep theo can doc; goi getUpdates voi so nay cung la xac nhan da doc cac tin truoc do. 0: tu tin cu nhat. */
     private long nextOffset;
@@ -46,7 +45,7 @@ final class TelegramCommandReader implements Runnable {
             TelegramApi api,
             NotificationSender sender,
             Supplier<String> ownerChatId,
-            Function<TelegramCommand, String> answers) {
+            Function<TelegramAsk, String> answers) {
         this.api = api;
         this.sender = sender;
         this.ownerChatId = ownerChatId;
@@ -100,18 +99,18 @@ final class TelegramCommandReader implements Runnable {
             return;
         }
         String owner = ownerChatId.get();
-        // Lay tu chinh loat nay, khong so voi so cu: sau mot tuan khong co tin, Telegram danh so lai ngau nhien, so moi co
-        // the nho hon.
+        // Lay tu chinh loat nay, khong so voi so cu: sau mot tuan khong co tin, Telegram danh so lai ngau nhien, so moi
+        // co the nho hon.
         nextOffset = batch.getLast().updateId() + 1;
 
         Set<String> strangers = new LinkedHashSet<>();
-        Set<Optional<TelegramCommand>> asked = new LinkedHashSet<>();
+        Set<TelegramAsk> asked = new LinkedHashSet<>();
         for (Incoming incoming : batch) {
             if (incoming.chatId() == null) {
                 continue;
             }
             if (incoming.chatId().equals(owner)) {
-                asked.add(TelegramCommand.parse(incoming.text()));
+                asked.add(TelegramAsk.of(incoming.text()));
             } else {
                 strangers.add(incoming.chatId());
             }
@@ -122,24 +121,21 @@ final class TelegramCommandReader implements Runnable {
         asked.forEach(this::reply);
     }
 
-    private void reply(Optional<TelegramCommand> command) {
-        String name = command.map(known -> "/" + known.keyword()).orElse("(khong phai lenh)");
-        for (String part : TelegramMessages.split(textFor(command, name))) {
-            SendResult sent = sender.send(part);
-            if (!sent.isDelivered()) {
-                log.warn("Khong gui duoc tra loi cho {}: {}", name, sent.detail());
-                return;
-            }
+    private void reply(TelegramAsk ask) {
+        SendResult sent = sender.send(textFor(ask));
+        if (sent.isDelivered()) {
+            log.info("Da tra loi tin Telegram {}", ask.name());
+        } else {
+            log.warn("Khong gui duoc tra loi cho {}: {}", ask.name(), sent.detail());
         }
-        log.info("Da tra loi tin Telegram {}", name);
     }
 
-    private String textFor(Optional<TelegramCommand> command, String name) {
+    private String textFor(TelegramAsk ask) {
         try {
-            return command.map(answers).orElseGet(TelegramMessages::help);
+            return answers.apply(ask);
         } catch (RuntimeException error) {
-            log.error("Khong doc duoc du lieu cho lenh Telegram {}", name, error);
-            return TelegramMessages.FAILED;
+            log.error("Khong doc duoc du lieu cho tin Telegram {}", ask.name(), error);
+            return ButlerMessages.FAILED;
         }
     }
 

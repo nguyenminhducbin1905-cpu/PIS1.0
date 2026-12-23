@@ -34,7 +34,7 @@ class TelegramCommandListenerTest {
     @Test
     void telegramModeAnswersAndStopsWhileWaitingForMessages() throws Exception {
         when(owner.telegramChatId()).thenReturn(OWNER);
-        when(answers.answer(TelegramCommand.TODAY)).thenReturn("du lieu hom nay");
+        when(answers.answer(new TelegramAsk(TelegramCommand.TODAY, null))).thenReturn("du lieu hom nay");
         try (FakeTelegram telegram = new FakeTelegram(Duration.ofSeconds(20))) {
             TelegramApi api = new TelegramApi(telegram.baseUrl(), FakeTelegram.TOKEN);
             TelegramCommandListener listener =

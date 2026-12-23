@@ -17,6 +17,7 @@ Thay đổi so với bản A1-A6 cũ được đánh dấu **[Mới]**.
 * **[Mới] Ưu tiên:** `priority` 1 = HIGH, 2 = MEDIUM (mặc định), 3 = LOW. API và giao diện dùng tên HIGH, MEDIUM, LOW.
 * **[Mới 20/12/2026]** `reminder.attempts` (int, mặc định 0), `reminder.next_attempt_at`, `reminder.finished_at` (timestamptz, nullable), `reminder.skip_reason` (varchar, nullable): theo dõi lần gửi nhắc (V6, lát 5.1; ý nghĩa ở R12).
 * **[Mới 22/12/2026]** `reminder.minutes_before_due` (int, nullable): có giá trị thì đây là nhắc tự động của task, giờ nhắc = hạn **hiện tại** trừ số phút này; trống là nhắc giờ tuyệt đối như cũ (V7; ý nghĩa ở R12, mục Nhắc tự động trước hạn).
+* **[Mới 23/12/2026]** `notification_log.type` (varchar, mặc định `REMINDER`): loại tin. `REMINDER` là tin nhắc việc (R12), `DAILY_BRIEF` là tin buổi sáng (V8; ý nghĩa ở QG4).
 
 ## A3. Quy tắc xóa khóa ngoại (đủ 12)
 
@@ -42,6 +43,7 @@ Thay đổi so với bản A1-A6 cũ được đánh dấu **[Mới]**.
 * **[Mới] V4 (`task_reschedule_history`):** `old_due_at IS DISTINCT FROM new_due_at` (không ghi dòng không đổi gì).
 * **[Mới 20/12/2026] V6 (`reminder`, `notification_log`, lát 5.1):** `status` của cả hai bảng thêm `SKIPPED`; `attempts >= 0`; `(status = 'PENDING') = (finished_at IS NULL)`; `skip_reason IN ('LATE', 'TARGET_CLOSED')`; `(status = 'SKIPPED') = (skip_reason IS NOT NULL)`. Như V2, migration **không điền tạm** `finished_at` cho dòng cũ (điền theo đoán là bịa ra dữ liệu hành vi): trước khi chạy, kiểm số nhắc khác `PENDING` bằng 0 (README, mục Áp dụng migration có CHECK mới).
 * **[Mới 22/12/2026] V7 (`reminder`):** `minutes_before_due` lớn hơn 0 và chỉ có ở nhắc của task; chỉ mục duy nhất có điều kiện giữ luật mỗi task tối đa một nhắc tự động. Cột mới nên không dòng cũ nào vi phạm, không cần kiểm trước.
+* **[Mới 23/12/2026] V8 (`notification_log`):** `type IN ('REMINDER', 'DAILY_BRIEF')`. Dòng cũ đều là tin nhắc việc nên nhận đúng giá trị mặc định, không cần kiểm trước. Hai loại còn lại trong bảng yêu cầu (`OVERDUE_ALERT`, `WEEKLY_REVIEW`) thêm khi làm tính năng đó.
 * `IN_PROGRESS` ở 0% **được phép** (không có CHECK cấm).
 
 ## A5. Quy ước nghiệp vụ
@@ -148,7 +150,7 @@ Chỉ hành động **Mở lại** mới đưa về TODO/0 một cách vô đi�
   * Xóa task: nói số nhắc bị xóa theo, **gồm cả nhắc của các subtask** (xóa task cha kéo theo subtask, A3).
   * Xóa sự kiện: nói số nhắc bị xóa theo.
   * Xóa Project hoặc Goal: không nói về nhắc, vì task chỉ về Inbox (hoặc Project chỉ mất liên kết Goal); nhắc vẫn còn.
-* **Kênh gửi.** Interface `NotificationSender`, bản đầu là Telegram. **[Mới 20/12/2026]** Chế độ gửi chọn bằng `app.notify.sender` (biến `APP_NOTIFY_SENDER`), nhận `log` hoặc `telegram`, **không có giá trị mặc định**: thiếu hoặc sai thì app không khởi động (như `APP_JWT_SECRET`), vì "gửi" vào log mà vẫn ghi `SENT` là lỗi im lặng nặng nhất. `.env.example` và cấu hình test đặt `log`; `app.env` của bản thật đặt `telegram`. Với `telegram`, `APP_TELEGRAM_BOT_TOKEN` và `APP_TELEGRAM_CHAT_ID` bắt buộc, thiếu thì không khởi động; script phát hành kiểm các biến này trong `app.env` và dừng **trước** khi đụng vào bản đang chạy (bản thật từ chối cả `log`, biến lặp hai lần và file xuống dòng kiểu Windows; kiểm thêm đồng hồ máy chủ đã đồng bộ NTP vì giờ nhắc tính từ đồng hồ đó; không bao giờ in giá trị). Dòng log khởi động ghi chế độ gửi. Bot token chỉ nằm trong `.env` và `app.env` (không commit, không in ra log, kể cả trong thông báo lỗi kết nối, vì URL gọi Telegram chứa token; không bật log debug cho HTTP client). `chat_id` lưu ở `app_user.telegram_chat_id`, đồng bộ từ `.env` khi khởi động như tên đăng nhập. Tin nhắn là chữ thường (không Markdown); mọi giờ trong tin nhắn theo `app_user.timezone`. **[Mới 19/12/2026]** Cảnh báo backup và cảnh báo máy chủ ngừng chạy **không** đi qua kênh này mà qua tích hợp Telegram của healthchecks.io: tín hiệu phải đến từ bên ngoài máy được theo dõi, vì khi máy ảo hay app chết thì bot của PIS cũng chết theo và không báo được gì.
+* **Kênh gửi.** Interface `NotificationSender`, bản đầu là Telegram. **[Mới 20/12/2026]** Chế độ gửi chọn bằng `app.notify.sender` (biến `APP_NOTIFY_SENDER`), nhận `log` hoặc `telegram`, **không có giá trị mặc định**: thiếu hoặc sai thì app không khởi động (như `APP_JWT_SECRET`), vì "gửi" vào log mà vẫn ghi `SENT` là lỗi im lặng nặng nhất. `.env.example` và cấu hình test đặt `log`; `app.env` của bản thật đặt `telegram`. Với `telegram`, `APP_TELEGRAM_BOT_TOKEN` và `APP_TELEGRAM_CHAT_ID` bắt buộc, thiếu thì không khởi động; script phát hành kiểm các biến này trong `app.env` và dừng **trước** khi đụng vào bản đang chạy (bản thật từ chối cả `log`, biến lặp hai lần và file xuống dòng kiểu Windows; kiểm thêm đồng hồ máy chủ đã đồng bộ NTP vì giờ nhắc tính từ đồng hồ đó; không bao giờ in giá trị). Dòng log khởi động ghi chế độ gửi. Bot token chỉ nằm trong `.env` và `app.env` (không commit, không in ra log, kể cả trong thông báo lỗi kết nối, vì URL gọi Telegram chứa token; không bật log debug cho HTTP client). `chat_id` lưu ở `app_user.telegram_chat_id`, đồng bộ từ `.env` khi khởi động như tên đăng nhập. Tin nhắn là chữ thường (không Markdown), giọng quản gia (QG1); mọi giờ trong tin nhắn theo `app_user.timezone`. **[Mới 19/12/2026]** Cảnh báo backup và cảnh báo máy chủ ngừng chạy **không** đi qua kênh này mà qua tích hợp Telegram của healthchecks.io: tín hiệu phải đến từ bên ngoài máy được theo dõi, vì khi máy ảo hay app chết thì bot của PIS cũng chết theo và không báo được gì.
 * **Bộ lập lịch.** **[Mới 20/12/2026]** Quét mỗi 60 giây (cấu hình được). Mỗi vòng lấy tối đa một số nhắc đến hạn (cấu hình được), theo thứ tự giờ nhắc; phần còn lại để vòng sau. Mỗi nhắc xử lý và bắt lỗi **riêng**, trong transaction riêng, để một nhắc hỏng không chặn các nhắc sau; việc gọi kênh gửi nằm ngoài transaction. Nhắc bị xóa trong lúc đang gửi: nhật ký vẫn ghi, không gắn nhắc. "Quét thành công" nghĩa là vòng quét chạy hết, không phải mọi nhắc đều gửi được; app ghi mốc lần quét thành công gần nhất. Bộ lập lịch tắt được bằng cấu hình và luôn tắt khi chạy test (test gọi thẳng phần xử lý với đồng hồ cố định).
 * **Giám sát bộ lập lịch.** **[Mới 20/12/2026, làm ở lát 5.7]** `GET /actuator/health` không cần token và chỉ trả trạng thái (xem **Bảo mật API**). Health báo `DOWN` khi mốc quét thành công gần nhất cũ hơn **5 phút**; 5 phút đầu sau khi khởi động vẫn tính `UP`; bộ lập lịch tắt bằng cấu hình thì không xét. Health gồm cả CSDL và dung lượng đĩa (mặc định của Spring Boot; `SpaFallbackTest` kiểm hai thành phần `db`, `diskSpace` có mặt). Heartbeat (healthchecks.io) gọi health thay cho `GET /`, nên báo cả khi app còn chạy mà bộ lập lịch kẹt hoặc CSDL hỏng. Healthcheck của container **vẫn dùng `GET /`**: nó chỉ trả lời "bản mới đã lên chưa" để quyết định phát hành thành công; gộp với health thì một lần CSDL chập chờn hay bộ lập lịch chậm cũng làm lần phát hành bị coi là hỏng.
 * **Kiểm tra kênh.** 16/12/2026, từ laptop dev: bot gọi được `getMe`, `getUpdates`, `sendMessage`; tin đến iPhone dùng dữ liệu di động Viettel. 18/12/2026, từ máy chạy bản thật (máy ảo Ubuntu trên Hyper-V ở máy bàn): `getMe` và `sendMessage` đều `ok`, tin đến iPhone. Telegram từng bị chặn ở Việt Nam từ 25/5 đến 10/7/2025, mức chặn khác nhau theo nhà mạng, và chưa thấy thông báo rút lệnh, nên việc hiện `FAILED` trên giao diện là bắt buộc chứ không phải tùy chọn.
@@ -184,6 +186,7 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
 14. PIS 2.0: chốt luật H1 đến H9. OI-01 chọn mô hình chạy trong nhà; Claude là phần mở rộng, chỉ gọi khi chủ bấm nút (H9). Gọi thẳng Ollama và thư viện của Anthropic, không dùng LiteLLM. Lên máy chủ hai lần: v0.7.0 (nhắc trước hạn và ba lệnh Telegram, chưa có AI), v0.8.0 (AI trong nhà và Memory) sau khoảng 10/1/2027 (23/12/2026).
 15. PIS 2.0: sửa H1, H2, H3, H7 theo số đo của Spike. Java đọc thời gian từ câu hỏi thay cho 4B; `bge-m3` chạy bằng CPU và nằm sẵn trong RAM (23/12/2026).
 16. PIS 2.0: chốt luật ba lệnh Telegram (TG1 đến TG6). `/tuan` theo trang Lịch, có cả sự kiện, thay cho mục "7 ngày tới" của trang Hôm nay (23/12/2026).
+17. PIS 2.0: bot nói giọng quản gia ("tôi" và "cậu chủ"), trả lời câu xã giao và tự gửi tin buổi sáng (QG1 đến QG5). Tin buổi sáng là phần tóm tắt của FR-PRO-01, làm sớm vì không cần AI; phần gợi ý ưu tiên vẫn để PIS 3.0. `/tre` kể thêm việc quá hạn gắn với một sự kiện hôm nay (23/12/2026).
 
 ---
 
@@ -306,7 +309,7 @@ Gõ tên môi trường thay cho một câu cố định: câu cố định dễ
 * Ghi một dòng log số dòng đã xóa của từng bảng, không ghi nội dung.
 * Phản hồi: số dòng đã xóa của từng bảng, và `recheckAfterSeconds` (D10).
 
-**D10. Tin đang gửi lúc xóa.** Bộ lập lịch gọi kênh gửi ngoài transaction (R12, mục Bộ lập lịch). Nhắc đã bắt đầu gửi đúng lúc xóa thì tin vẫn đến điện thoại, và dòng nhật ký của lần gửi đó được ghi **sau** khi xóa, thành một dòng `notification_log` không gắn nhắc; dòng này có thể chứa tên task. Không thêm khóa giữa bộ lập lịch và Xóa toàn bộ (tình huống rất hiếm, khóa làm mã phức tạp). Một lần gửi kết thúc chậm nhất bằng thời gian chờ kết nối cộng thời gian chờ phản hồi của kênh gửi (hiện 5 + 10 giây). Thời gian kiểm lại **gắn với hai số đó**: máy chủ tính bằng tổng của chúng cộng 5 giây dự phòng (hiện 20 giây) và trả trong phản hồi xóa (`recheckAfterSeconds`); giao diện không tự ghi cứng con số. Ai tăng thời gian chờ của kênh gửi thì lần kiểm lại tự lùi theo, không thành "báo sạch" giả. Sau khi xóa, trang lấy lại số dòng **ngay** và **thêm một lần** sau thời gian đó; còn dòng nào thì báo và cho xóa lần nữa.
+**D10. Tin đang gửi lúc xóa.** Bộ lập lịch gọi kênh gửi ngoài transaction (R12, mục Bộ lập lịch). Nhắc đã bắt đầu gửi đúng lúc xóa thì tin vẫn đến điện thoại, và dòng nhật ký của lần gửi đó được ghi **sau** khi xóa, thành một dòng `notification_log` không gắn nhắc; dòng này có thể chứa tên task. Tin buổi sáng (QG4) cũng vậy. Không thêm khóa giữa bộ lập lịch và Xóa toàn bộ (tình huống rất hiếm, khóa làm mã phức tạp). Một lần gửi kết thúc chậm nhất bằng thời gian chờ kết nối cộng thời gian chờ phản hồi của kênh gửi (hiện 5 + 10 giây). Thời gian kiểm lại **gắn với hai số đó**: máy chủ tính bằng tổng của chúng cộng 5 giây dự phòng (hiện 20 giây) và trả trong phản hồi xóa (`recheckAfterSeconds`); giao diện không tự ghi cứng con số. Ai tăng thời gian chờ của kênh gửi thì lần kiểm lại tự lùi theo, không thành "báo sạch" giả. Sau khi xóa, trang lấy lại số dòng **ngay** và **thêm một lần** sau thời gian đó; còn dòng nào thì báo và cho xóa lần nữa.
 
 **D11. Giao diện.** Trang **Dữ liệu** (`/data`, cuối menu):
 * Bảng số dòng từng loại dữ liệu (D6).
@@ -373,14 +376,14 @@ Ba lệnh chỉ đọc của FR-TG-02. Không cần AI, nên vẫn trả lời k
 | Lệnh | Trả về | Giống |
 |---|---|---|
 | `/homnay` | Sự kiện hôm nay kèm task gắn với nó, việc đến hạn hôm nay, việc đang làm; số việc quá hạn và số việc xong trong 7 ngày | Trang Hôm nay (T5 đến T7) |
-| `/tre` | Mọi việc quá hạn, không cắt bớt | Mục Quá hạn của trang Hôm nay (T5) |
+| `/tre` | Mọi việc quá hạn, không cắt bớt, kể cả việc gắn với một sự kiện hôm nay | Mục Quá hạn và các dòng sự kiện của trang Hôm nay (T5, T6) |
 | `/tuan` | Sự kiện và việc có hạn, từng ngày từ `today + 1` đến `today + 7` | Trang Lịch (E6, T11) |
 
 `/tuan` theo trang Lịch chứ không theo mục "7 ngày tới" của trang Hôm nay, vì mục đó không có sự kiện: buổi thi thứ Sáu sẽ không hiện, và việc gắn với một sự kiện hôm nay cũng không hiện (T6). Đây cũng là hàm `AGENDA` (H2) với khoảng "7 ngày tới" (H3), nên hỏi AI và gõ lệnh cho cùng một kết quả.
 
 **TG2. Ai được ra lệnh** (BR-15). Chỉ tin có `chat.id` bằng `app_user.telegram_chat_id`. Tin từ nơi khác: không trả lời, ghi log `chat_id`, không ghi nội dung tin. Câu trả lời đi qua kênh gửi của R12 nên luôn tới `chat_id` của chủ. Trong lúc trả lời, luồng nhận lệnh chạy với tư cách chủ đang đăng nhập, để dùng chung service với web.
 
-**TG3. Cú pháp.** Cả tin phải đúng là một lệnh, không phân biệt hoa thường; chấp nhận dạng `/homnay@TenBot`. Lệnh không nhận tham số: `/homnay mai` là sai cú pháp, để chủ không tưởng bot đã hiểu chữ "mai". Mọi tin khác của chủ (kể cả `/start` và ảnh) được trả hướng dẫn ba lệnh.
+**TG3. Cú pháp.** Cả tin phải đúng là một lệnh, không phân biệt hoa thường; chấp nhận dạng `/homnay@TenBot`. Lệnh không nhận tham số: `/homnay mai` là sai cú pháp, để chủ không tưởng bot đã hiểu chữ "mai". Mọi tin khác của chủ theo mục Quản gia (QG2, QG3).
 
 **TG4. Nhận tin.**
 * Long polling `getUpdates` trên một luồng riêng: Telegram giữ câu hỏi tối đa 30 giây, chỉ nhận loại `message`. Máy chủ chỉ gọi ra, không mở cổng nào.
@@ -399,11 +402,45 @@ Ba lệnh chỉ đọc của FR-TG-02. Không cần AI, nên vẫn trả lời k
 
 ---
 
+## A5 bổ sung: Quản gia (câu xã giao và tin buổi sáng) **[Mới 23/12/2026]**
+
+Bot nói như một quản gia thân quen. Java ghép mọi câu từ câu soạn sẵn và số liệu thật, không có AI. Vì vậy phần này vẫn chạy khi AI nghỉ và không ảnh hưởng thực nghiệm của khóa luận.
+
+**QG1. Giọng.** Bot xưng "tôi", gọi chủ là "cậu chủ" hoặc "cậu"; lễ phép, ngắn, thỉnh thoảng đùa nhẹ. Dùng cho câu xã giao, tin buổi sáng, tin nhắc việc (R12) và câu báo lỗi. Ba lệnh (TG1) giữ dạng danh sách để đọc nhanh. Mọi con số, tên và giờ lấy từ service của web, không viết sẵn trong câu.
+
+**QG2. Nhận câu xã giao.** Cả tin phải là câu xã giao. Không phân biệt dấu, hoa thường, dấu câu; bỏ qua chữ đệm như "nhé", "quá", "quản gia". Còn dư một chữ lạ thì **không** nhận: "chào, mai có gì không" là câu hỏi, không được trả lời bằng lời chào. Tin có nhiều ý thì chọn ý đứng sau trong thứ tự: ok, chào, khen, lời chúc, cảm ơn, hỏi thăm, than mệt, hỏi bot là ai, tạm biệt, ngủ ngon, xong việc. Có test giữ: không câu nào trong 30 câu hỏi của thực nghiệm bị nhận là câu xã giao.
+
+**QG3. Trả lời.**
+
+| Chủ nhắn | Bot trả lời |
+|---|---|
+| "chào" | Lời chào theo buổi (sáng từ 4 giờ, trưa từ 11, chiều từ 13, tối từ 18, khuya từ 23), số việc còn lại hôm nay kèm việc gần hạn nhất, sự kiện kế tiếp, số việc đang trễ |
+| "ngủ ngon" | Lời chúc kèm việc đầu tiên của sáng hôm sau: sự kiện có giờ; không có thì sự kiện cả ngày; không có nữa thì số việc đến hạn. Nhắn từ 0 đến 4 giờ thì "sáng hôm sau" là sáng hôm đó |
+| "khỏe không", "mệt quá" | Một câu, kèm số việc đang trễ hoặc việc còn lại hôm nay |
+| "cảm ơn", "ok", lời khen, lời chúc, "tạm biệt" | Một câu ngắn. "Cảm ơn", "ok" và lời khen có vài câu thay nhau |
+| "xong rồi" | Khen, và nói rõ bot **chưa** ghi sổ được từ Telegram, nhờ chủ đánh dấu xong trên web |
+| "bạn là ai", `/start`, `/help` | Giới thiệu và ba lệnh |
+| Tin khác, kể cả ảnh | Câu này chưa hiểu, kèm ba lệnh |
+
+Số việc tính cả việc gắn với một sự kiện hôm nay, vì trang Hôm nay hiện việc đó trong dòng sự kiện (T6).
+
+**QG4. Tin buổi sáng** (phần tóm tắt của FR-PRO-01).
+* Mỗi ngày một tin vào giờ `APP_DAILY_BRIEF_AT`, mặc định 07:00 theo múi giờ tài khoản. Nội dung: sự kiện hôm nay, việc đến hạn, việc đang làm (cùng cách ghi với `/homnay`, mục trống thì bỏ) và số việc đang trễ.
+* Máy bật muộn thì gửi bù tới trước 12:00, có lời xin lỗi khi muộn quá 15 phút. Từ 12:00 thì bỏ qua ngày đó.
+* Gửi lỗi thì 15 phút sau thử lại, tới trước 12:00. Mỗi lần thử ghi một dòng `notification_log` loại `DAILY_BRIEF`, không gắn nhắc nào; lỗi không hiện trên banner, vì banner dành cho nhắc việc (R12).
+* "Hôm nay gửi chưa" tra từ nhật ký, nên khởi động lại app không gửi lần hai. Riêng Xóa toàn bộ xóa cả nhật ký: khởi động lại app ngay trong buổi sáng đó thì có thêm một tin, với sổ trống.
+* Đúng BR-27: mỗi ngày một tin, sau giờ yên tĩnh, tắt riêng được bằng cách để trống `APP_DAILY_BRIEF_AT`. Giờ sai dạng `HH:mm` hoặc từ 12:00 trở đi thì app không khởi động.
+* Dùng chung bộ lập lịch một luồng với nhắc việc, nên tắt bộ lập lịch là tắt cả hai. Tin buổi sáng gửi qua kênh của R12, kể cả khi phần nhận lệnh (TG4) tắt.
+
+**QG5. Khi có AI** (bước 6, trang Trợ lý). Trang Trợ lý xét câu xã giao bằng QG2 **trước** khi hỏi 4B; đúng là câu xã giao thì trả lời theo QG3 và không gọi 4B. Giọng quản gia không đưa vào lời nhắc của 4B trước khi đo xong bước 8, vì đổi lời nhắc là đổi thứ đang đo.
+
+---
+
 ## A5 bổ sung: Hỏi đáp với AI trong nhà (PIS 2.0) **[Mới 23/12/2026, luật đã chốt, chưa làm]**
 
 Nguyên tắc: Java tính, AI diễn giải, không bịa. Mô hình 4B đọc câu hỏi và điền một **phiếu**; Java kiểm phiếu, chạy và in kết quả. Các số ghi "đề xuất" chốt lại sau Spike (bước 3 của tài liệu tổng quan phần AI).
 
-**H1. Phiếu.** 4B trả một phiếu JSON theo khuôn cố định, gồm một hoặc hai lời gọi (hai lời gọi dành cho câu cần cả dữ liệu công việc lẫn Memory). Mỗi lời gọi có: hàm (H2), Project và từ khóa (tùy chọn). Phiếu **không** có thời gian, Java tự đọc từ câu hỏi (H3). Trước khi hỏi 4B, Java viết đủ chữ viết tắt (`k` thành "không", `t2` thành "thứ Hai"). Tên Project chọn từ danh sách Java đưa vào khuôn, không gõ tự do. Java kiểm lại phiếu; sai khuôn thì xử lý như `NONE`. Ví dụ: `{"calls":[{"fn":"AGENDA","project":"Nhà trọ"},{"fn":"SEARCH","keyword":"bác Sơn thu tiền ngày nào"}]}`.
+**H1. Phiếu.** 4B trả một phiếu JSON theo khuôn cố định, gồm một hoặc hai lời gọi (hai lời gọi dành cho câu cần cả dữ liệu công việc lẫn Memory). Mỗi lời gọi có: hàm (H2), Project và từ khóa (tùy chọn). Phiếu **không** có thời gian, Java tự đọc từ câu hỏi (H3). Câu xã giao thì Java trả lời luôn, không hỏi 4B (QG5). Trước khi hỏi 4B, Java viết đủ chữ viết tắt (`k` thành "không", `t2` thành "thứ Hai"). Tên Project chọn từ danh sách Java đưa vào khuôn, không gõ tự do. Java kiểm lại phiếu; sai khuôn thì xử lý như `NONE`. Ví dụ: `{"calls":[{"fn":"AGENDA","project":"Nhà trọ"},{"fn":"SEARCH","keyword":"bác Sơn thu tiền ngày nào"}]}`.
 
 **H2. Hàm đọc.** Chỉ đọc, và gọi lại service có sẵn để web, Telegram và AI dùng chung một luật:
 

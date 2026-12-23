@@ -1,32 +1,31 @@
 package dh13c4.minhduc.backend.telegram;
 
+import static dh13c4.minhduc.backend.telegram.TodaySamples.TODAY;
+import static dh13c4.minhduc.backend.telegram.TodaySamples.agenda;
+import static dh13c4.minhduc.backend.telegram.TodaySamples.allDay;
+import static dh13c4.minhduc.backend.telegram.TodaySamples.due;
+import static dh13c4.minhduc.backend.telegram.TodaySamples.high;
+import static dh13c4.minhduc.backend.telegram.TodaySamples.late;
+import static dh13c4.minhduc.backend.telegram.TodaySamples.page;
+import static dh13c4.minhduc.backend.telegram.TodaySamples.task;
+import static dh13c4.minhduc.backend.telegram.TodaySamples.timed;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dh13c4.minhduc.backend.event.AgendaDayResponse;
-import dh13c4.minhduc.backend.event.AgendaItemResponse;
 import dh13c4.minhduc.backend.event.AgendaResponse;
 import dh13c4.minhduc.backend.event.AgendaTaskResponse;
-import dh13c4.minhduc.backend.event.EventResponse;
 import dh13c4.minhduc.backend.task.Priority;
 import dh13c4.minhduc.backend.task.TaskResponse;
 import dh13c4.minhduc.backend.task.TaskStatus;
 import dh13c4.minhduc.backend.today.TodayEventResponse;
 import dh13c4.minhduc.backend.today.TodayResponse;
-import dh13c4.minhduc.backend.today.TodayRules.DueSource;
 import dh13c4.minhduc.backend.today.TodayTaskResponse;
-import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.List;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 /** Chu cua cac tin tra loi (SRS TG5): so khop tung chu, vi day la thu chu doc tren dien thoai. */
 class TelegramMessagesTest {
-
-    /** Thu Tu. */
-    private static final LocalDate TODAY = LocalDate.of(2026, 12, 23);
 
     @Test
     void todayShowsEventsDueTasksAndWorkInProgress() {
@@ -68,7 +67,7 @@ class TelegramMessagesTest {
                 • Vẽ poster (đang làm 10%)
                 • Viết chương 2 (hạn 15/01/2027 23:59, đang làm 55%)
 
-                Quá hạn: 1, xem /tre
+                Quá hạn: 2, xem /tre
                 Xong trong 7 ngày: 12
                 7 ngày tới: xem /tuan""");
     }
@@ -158,83 +157,21 @@ class TelegramMessagesTest {
     }
 
     @Test
-    void helpNamesTheThreeCommands() {
-        assertThat(TelegramMessages.help()).isEqualTo("""
-                PIS trả lời ba lệnh:
-                /homnay: Sự kiện và việc của hôm nay
-                /tre: Việc quá hạn
-                /tuan: Sự kiện và việc có hạn trong 7 ngày tới""");
-    }
+    void aTaskHiddenInsideATodayEventStillCountsAsOverdue() {
+        TodayResponse page = page(
+                List.of(new TodayEventResponse(
+                        timed(1, "Họp nhóm", "09:00", "11:00", false, false),
+                        late(task("Chuẩn bị slide", TaskStatus.TODO, 0), TODAY.minusDays(3), "08:00"),
+                        null,
+                        null)),
+                List.of(late(task("Nộp CV", TaskStatus.TODO, 0), TODAY.minusDays(2), "07:00")),
+                List.of(),
+                List.of());
 
-    @Test
-    void aLongListIsCutBetweenLinesWithoutLosingAny() {
-        String text = IntStream.range(0, 100).mapToObj(i -> "• việc " + i + " " + "x".repeat(150))
-                .collect(Collectors.joining("\n"));
-
-        List<String> parts = TelegramMessages.split(text);
-
-        assertThat(parts).hasSize(4).allSatisfy(part -> assertThat(part).hasSizeBetween(1, 4096).startsWith("• việc "));
-        assertThat(String.join("\n", parts)).isEqualTo(text);
-        assertThat(TelegramMessages.split("một dòng")).containsExactly("một dòng");
-        assertThat(TelegramMessages.split("x".repeat(4096))).hasSize(1);
-    }
-
-    // ---- Du lieu mau ----
-
-    private static TodayResponse page(
-            List<TodayEventResponse> events,
-            List<TodayTaskResponse> overdue,
-            List<TodayTaskResponse> dueToday,
-            List<TodayTaskResponse> inProgress) {
-        return new TodayResponse("Asia/Ho_Chi_Minh", TODAY, LocalTime.of(19, 5), events, overdue, dueToday, List.of(),
-                inProgress, List.of(), 12L);
-    }
-
-    private static AgendaResponse agenda(AgendaDayResponse... days) {
-        return new AgendaResponse("Asia/Ho_Chi_Minh", TODAY, TODAY.plusDays(1), TODAY.plusDays(7), List.of(days));
-    }
-
-    private static AgendaItemResponse allDay(long id, String title) {
-        return new AgendaItemResponse(event(id, title, true), null, null, false, false);
-    }
-
-    private static AgendaItemResponse timed(
-            long id, String title, String start, String end, boolean fromPreviousDay, boolean toNextDay) {
-        return new AgendaItemResponse(
-                event(id, title, false),
-                start == null ? null : LocalTime.parse(start),
-                end == null ? null : LocalTime.parse(end),
-                fromPreviousDay,
-                toNextDay);
-    }
-
-    private static EventResponse event(long id, String title, boolean allDay) {
-        return new EventResponse(id, title, "MO TA RIENG", "DIA DIEM RIENG", null, null, allDay, TODAY, TODAY, null,
-                null, Instant.EPOCH, Instant.EPOCH);
-    }
-
-    private static TodayTaskResponse due(TaskResponse task, LocalDate date, String time, String parentTitle) {
-        return new TodayTaskResponse(task, Instant.EPOCH, date, LocalTime.parse(time),
-                parentTitle == null ? DueSource.OWN : DueSource.PARENT, parentTitle, false);
-    }
-
-    private static TodayTaskResponse late(TaskResponse task, LocalDate date, String time) {
-        return new TodayTaskResponse(
-                task, Instant.EPOCH, date, LocalTime.parse(time), DueSource.OWN, null, true);
-    }
-
-    private static TaskResponse high(String title) {
-        return task(title, TaskStatus.TODO, 0, Priority.HIGH, null);
-    }
-
-    private static TaskResponse task(String title, TaskStatus status, int progress) {
-        return task(title, status, progress, Priority.MEDIUM, null);
-    }
-
-    private static TaskResponse task(
-            String title, TaskStatus status, int progress, Priority priority, String blockedBy) {
-        return new TaskResponse(1L, null, null, blockedBy == null ? null : 9L, blockedBy, blockedBy != null, title,
-                "MO TA RIENG", status, priority, progress, null, null, null, null, null, null, List.of(), false,
-                Instant.EPOCH, Instant.EPOCH);
+        assertThat(TelegramMessages.overdue(page)).isEqualTo("""
+                Quá hạn: 2 việc, tính đến 19:05 Thứ Tư, 23/12/2026
+                • Chuẩn bị slide (hạn 20/12/2026 08:00)
+                • Nộp CV (hạn 21/12/2026 07:00)""");
+        assertThat(TelegramMessages.today(page)).contains("\nQuá hạn: 2, xem /tre\n");
     }
 }

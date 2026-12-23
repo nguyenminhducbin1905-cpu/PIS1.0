@@ -97,7 +97,7 @@ class ReminderDispatcherTest {
 
         dispatcher.dispatchDue(at("2031-03-20", "07:00"));
 
-        assertThat(sender.sent).containsExactly("Nhắc việc: zz-test-task\nHạn: 23:59 20/03/2031");
+        assertThat(sender.sent).containsExactly("Thưa cậu, đừng quên: zz-test-task\nHạn: 23:59 20/03/2031");
         Reminder sent = reminders.findById(id).orElseThrow();
         assertThat(sent.getStatus()).isEqualTo(ReminderStatus.SENT);
         assertThat(sent.getAttempts()).isEqualTo(1);
@@ -125,7 +125,7 @@ class ReminderDispatcherTest {
 
         dispatcher.dispatchDue(at("2031-03-20", "10:00"));
 
-        assertThat(sender.sent).containsExactly("Nhắc việc: zz-test-task\n(Trễ 3 giờ)");
+        assertThat(sender.sent).containsExactly("Thưa cậu, đừng quên: zz-test-task\n(Trễ 3 giờ)");
         assertThat(reminders.findById(id).orElseThrow().getStatus()).isEqualTo(ReminderStatus.SENT);
     }
 
@@ -255,7 +255,7 @@ class ReminderDispatcherTest {
 
         dispatcher.dispatchDue(at("2031-03-20", "20:00"));
 
-        assertThat(sender.sent).containsExactly("Nhắc việc: zz-test-task\n(Trễ 13 giờ)");
+        assertThat(sender.sent).containsExactly("Thưa cậu, đừng quên: zz-test-task\n(Trễ 13 giờ)");
         assertThat(reminders.findById(id).orElseThrow().getStatus()).isEqualTo(ReminderStatus.SENT);
     }
 
@@ -266,7 +266,7 @@ class ReminderDispatcherTest {
 
         dispatcher.dispatchDue(at("2031-03-25", "07:00"));
 
-        assertThat(sender.sent).containsExactly("Sự kiện: zz-test-event\nCả ngày 25/03/2031");
+        assertThat(sender.sent).containsExactly("Thưa cậu, có lịch: zz-test-event\nCả ngày 25/03/2031");
     }
 
     @Test
@@ -276,7 +276,7 @@ class ReminderDispatcherTest {
 
         dispatcher.dispatchDue(at("2031-03-20", "04:45"));
 
-        assertThat(sender.sent).containsExactly("Sự kiện: zz-test-event\nBắt đầu: 05:00 20/03/2031");
+        assertThat(sender.sent).containsExactly("Thưa cậu, có lịch: zz-test-event\nBắt đầu: 05:00 20/03/2031");
     }
 
     @Test
@@ -295,7 +295,7 @@ class ReminderDispatcherTest {
         assertThat(logs.findAll()).anySatisfy(log -> {
             assertThat(log.getReminderId()).isNull();
             assertThat(log.getStatus()).isEqualTo(NotificationStatus.SENT);
-            assertThat(log.getMessage()).isEqualTo("Nhắc việc: zz-test-task");
+            assertThat(log.getMessage()).isEqualTo("Thưa cậu, đừng quên: zz-test-task");
         });
     }
 

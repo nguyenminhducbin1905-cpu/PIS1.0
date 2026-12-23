@@ -40,11 +40,13 @@ class TelegramCommandsEndToEndTest {
 
     @Test
     void theRunningAppAnswersItsOwnerOnly() {
-        telegram.receive(1, "111222333", "/homnay", OWNER, "/tre");
+        telegram.receive(1, "111222333", "/homnay", OWNER, "/tre", "111222333", "chào", OWNER, "cảm ơn nhé");
 
         await().atMost(Duration.ofSeconds(20)).until(() -> telegram.calls("getUpdates").size() > 2);
 
-        assertThat(telegram.sent()).singleElement().asString().startsWith(OWNER + ": Quá hạn: ");
+        assertThat(telegram.sent()).hasSize(2).allSatisfy(message -> assertThat(message).startsWith(OWNER + ": "));
+        assertThat(telegram.sent().getFirst()).startsWith(OWNER + ": Quá hạn: ");
+        assertThat(telegram.sent().getLast()).containsPattern("thưa cậu|cậu chủ");
         assertThat(telegram.calls("setMyCommands")).hasSize(1);
     }
 }

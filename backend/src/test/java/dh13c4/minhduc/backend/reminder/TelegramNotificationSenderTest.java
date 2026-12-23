@@ -14,7 +14,10 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +33,7 @@ class TelegramNotificationSenderTest {
     private HttpServer server;
     private final AtomicReference<String> requestPath = new AtomicReference<>();
     private final AtomicReference<String> requestBody = new AtomicReference<>();
+    private final AtomicInteger requestCount = new AtomicInteger();
     private volatile int replyStatus = 200;
     private volatile String replyBody = "{\"ok\":true,\"result\":{}}";
     private volatile long replyDelayMillis;
@@ -38,6 +42,7 @@ class TelegramNotificationSenderTest {
     void startServer() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
+            requestCount.incrementAndGet();
             requestPath.set(exchange.getRequestURI().getPath());
             requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             try {
@@ -81,6 +86,29 @@ class TelegramNotificationSenderTest {
         assertThat(fields).containsExactlyInAnyOrder(
                 "chat_id=987654", "text=Nhắc việc: Đọc TOEIC & nghe\nHạn: 23:59 21/12/2026");
         assertThat(requestBody.get()).doesNotContain("parse_mode");
+    }
+
+    @Test
+    void aLongTextIsCutBetweenLinesWithoutLosingAny() {
+        String text = IntStream.range(0, 100).mapToObj(i -> "• việc " + i + " " + "x".repeat(150))
+                .collect(Collectors.joining("\n"));
+
+        List<String> parts = TelegramNotificationSender.parts(text);
+
+        assertThat(parts).hasSize(4).allSatisfy(part -> assertThat(part).hasSizeBetween(1, 4096).startsWith("• việc "));
+        assertThat(String.join("\n", parts)).isEqualTo(text);
+        assertThat(TelegramNotificationSender.parts("một dòng")).containsExactly("một dòng");
+        assertThat(TelegramNotificationSender.parts("x".repeat(4096))).hasSize(1);
+    }
+
+    @Test
+    void aLongTextStopsAtTheFirstPartThatFails() {
+        replyStatus = 403;
+
+        SendResult result = sender("987654").send(("x".repeat(3000) + "\n").repeat(3));
+
+        assertThat(result.result()).isEqualTo(AttemptResult.PERMANENT_ERROR);
+        assertThat(requestCount.get()).isEqualTo(1);
     }
 
     @Test

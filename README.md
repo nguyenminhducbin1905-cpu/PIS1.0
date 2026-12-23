@@ -42,7 +42,7 @@ Cấu trúc 10 bảng dữ liệu, đầy đủ khóa chính, khóa ngoại, quy
 | `task_reschedule_history` | Lịch sử mỗi lần đổi hạn (hạn cũ, hạn mới, lý do, nguồn USER hoặc AI) |
 | `calendar_event` | Sự kiện lịch đơn lẻ; `project_id`, `task_id` tùy chọn và độc lập; cả ngày neo nửa đêm theo múi giờ tài khoản (luật E1 đến E8) |
 | `reminder` | Nhắc việc (cho task hoặc sự kiện, đúng một trong hai); `remind_at` là giờ nhắc gốc; `minutes_before_due` có giá trị là nhắc tự động trước hạn của task; trạng thái gửi `PENDING`, `SENT`, `FAILED`, `SKIPPED` kèm `attempts`, `next_attempt_at`, `finished_at`, `skip_reason` (luật R12) |
-| `notification_log` | Nhật ký gửi: mỗi lần thử gửi hoặc bỏ qua một nhắc ghi một dòng (`SENT`, `FAILED`, `SKIPPED`) |
+| `notification_log` | Nhật ký gửi: mỗi lần thử gửi hoặc bỏ qua một nhắc, và mỗi lần thử gửi tin buổi sáng, ghi một dòng (`SENT`, `FAILED`, `SKIPPED`); `type` là `REMINDER` hoặc `DAILY_BRIEF` |
 
 Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`): xóa `goal` thì `project.goal_id` về `NULL`; xóa `project` thì `task.project_id` về `NULL` (task về Inbox) và `calendar_event.project_id` về `NULL`; xóa `task` thì `blocked_by_task_id` và `calendar_event.task_id` của các dòng khác về `NULL`, còn `task_reschedule_history`, `reminder`, `task_tag` và subtask bị xóa theo (`CASCADE`); xóa `tag` thì gỡ khỏi mọi task; xóa `calendar_event` thì xóa nhắc việc của nó; xóa `reminder` thì `notification_log.reminder_id` về `NULL` (nhật ký vẫn giữ). **Luật nghiệp vụ** (trạng thái, tiến độ, dời hạn, đóng và mở lại Project, Goal) nằm ở cùng file SRS, mục R1 đến R12; luật của lịch ở mục E1 đến E8.
 
@@ -52,7 +52,7 @@ Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestData
   * `user/`: entity `AppUser` (có `timezone`, chỉ đọc), `AppUserRepository`, `AccountTimeZone` (múi giờ tài khoản đang đăng nhập).
   * `event/`: Calendar Event (`CalendarEvent`, `EventService`, `EventController`, `EventRequest`, `EventResponse`, các `Agenda*Response`), `EventTimes` (nơi **duy nhất** quy đổi giờ địa phương và trải sự kiện ra từng ngày, lớp thuần).
   * `tag/`: CRUD Tag (`Tag`, `TagRepository`, `TagService`, `TagController`, `TagRequest`, `TagResponse`).
-  * `telegram/`: ba lệnh `/homnay`, `/tre`, `/tuan` nhắn cho bot (xem mục [Lệnh Telegram](#lệnh-telegram)).
+  * `telegram/`: bot Telegram: ba lệnh `/homnay`, `/tre`, `/tuan`, câu xã giao và tin buổi sáng (xem mục [Lệnh Telegram](#lệnh-telegram)).
   * `goal/`, `project/`: CRUD Goal và Project, có hành động trạng thái (`complete`, `archive`, `restore`, `reopen`) và tiến độ.
   * `task/`: CRUD Task (`Task`, `TaskService`, `TaskController`, các `Task*Request`/`TaskResponse`), `TaskStateRules` (luật status/progress của task lá và cách suy task cha, lớp thuần), `ProgressCalculator` (công thức tiến độ Goal/Project/task cha, lớp thuần), `ProgressService`.
   * `work/`: `WorkStatus` và `WorkStatusRules` (luật chuyển trạng thái Goal, Project, lớp thuần); `common/TimeConfig.java`: bean `Clock` dùng chung.
@@ -61,7 +61,7 @@ Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestData
   * `docs/OpenApiConfig.java`: thông tin tài liệu API và nút Authorize (bearer JWT) của Swagger UI.
   * `backend/src/main/resources/application-dev.properties`: chỉ nạp ở profile `dev`, bật tài liệu API.
   * `backend/src/main/resources/application.properties`: cấu hình datasource, Flyway, xác thực.
-  * `backend/src/main/resources/db/migration/`: **nguồn chuẩn** của cấu trúc CSDL. `V1__init.sql` (10 bảng, khóa ngoại, chỉ mục, `CHECK`), `V2__task_state_guards.sql` (`task.cancelled_at` và `CHECK` nối trạng thái với mốc thời gian), `V3__goal_project_completed_at.sql` (`completed_at` của Goal và Project), `V4__reschedule_history_changed.sql` (không ghi dòng dời hạn không đổi gì), `V5__calendar_event_all_day_check.sql` (sự kiện cả ngày dài ít nhất một ngày), `V6__reminder_delivery.sql` (trạng thái gửi của nhắc việc: `SKIPPED`, số lần thử, lúc thử tiếp, lúc xong, lý do bỏ qua), `V7__reminder_before_due.sql` (nhắc tự động trước hạn: `minutes_before_due`, mỗi task tối đa một; tạo sẵn cho task đang mở có hạn còn hơn 60 phút).
+  * `backend/src/main/resources/db/migration/`: **nguồn chuẩn** của cấu trúc CSDL. `V1__init.sql` (10 bảng, khóa ngoại, chỉ mục, `CHECK`), `V2__task_state_guards.sql` (`task.cancelled_at` và `CHECK` nối trạng thái với mốc thời gian), `V3__goal_project_completed_at.sql` (`completed_at` của Goal và Project), `V4__reschedule_history_changed.sql` (không ghi dòng dời hạn không đổi gì), `V5__calendar_event_all_day_check.sql` (sự kiện cả ngày dài ít nhất một ngày), `V6__reminder_delivery.sql` (trạng thái gửi của nhắc việc: `SKIPPED`, số lần thử, lúc thử tiếp, lúc xong, lý do bỏ qua), `V7__reminder_before_due.sql` (nhắc tự động trước hạn: `minutes_before_due`, mỗi task tối đa một; tạo sẵn cho task đang mở có hạn còn hơn 60 phút), `V8__notification_type.sql` (loại tin trong nhật ký gửi: nhắc việc hoặc tin buổi sáng).
 * `frontend/`: giao diện React (Vite, TypeScript, Tailwind, shadcn).
   * `vite.config.ts`: cấu hình Vite, gồm proxy `/api` sang backend khi chạy dev.
   * `src/lib/api/schema.d.ts`: kiểu dữ liệu API **do máy sinh** (`npm run gen:api`), không sửa tay.
@@ -75,7 +75,7 @@ Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestData
 * `.gitattributes`: file `.sh`, `.service`, `.timer` và mọi file trong `deploy/backup/` luôn xuống dòng LF (CRLF làm bash và systemd đọc sai).
 * `.env.example`: mẫu biến môi trường; sao chép thành `.env` (file `.env` không được commit).
 * `DocumentTestDatabase/`: tài liệu thiết kế.
-  * `PIS_Logical_ERD.dbml`: mã nguồn sơ đồ DBML dùng trên dbdiagram.io (khớp các migration V1 đến V7).
+  * `PIS_Logical_ERD.dbml`: mã nguồn sơ đồ DBML dùng trên dbdiagram.io (khớp các migration V1 đến V8).
   * `SRS_A3-A5_cap_nhat.md`: bản chữ cập nhật SRS (A2 đến A5): quy tắc xóa đủ 12 khóa ngoại, Inbox, luật trạng thái, tiến độ, dời hạn (R1 đến R12) để dán vào `PIS.docx` và file xlsx.
   * `Init.sql`: bản SQL xuất ban đầu từ dbdiagram.io (thiết kế cũ, 13 bảng, tên bảng viết hoa, chưa tách schema). Đã ghi chú lỗi thời ở đầu file; chỉ để tham khảo, **không chạy tay**.
 * `experiment/`: dữ liệu tự bịa, câu hỏi, cách chấm và script đo cho thực nghiệm PIS 2.0 (xem `experiment/README.md`). Không chứa dữ liệu thật, không nằm trong image.
@@ -94,7 +94,7 @@ Các lệnh dưới đây dùng PowerShell trên Windows. Cần cài sẵn Docke
    docker ps
    ```
    Đợi container `pis_postgres` hiện `(healthy)`. Lần đầu tiên, Docker tự tạo database `pis_db`, schema `core`, `ai` và extension `vector`.
-3. **Chạy backend** (Flyway tự chạy các migration `V1` đến `V7` khi khởi động; nếu CSDL đã có dữ liệu thì xem mục [Áp dụng migration có CHECK mới](#áp-dụng-migration-có-check-mới) trước):
+3. **Chạy backend** (Flyway tự chạy các migration `V1` đến `V8` khi khởi động; nếu CSDL đã có dữ liệu thì xem mục [Áp dụng migration có CHECK mới](#áp-dụng-migration-có-check-mới) trước):
    ```powershell
    cd backend
    .\mvnw.cmd spring-boot:run
@@ -255,7 +255,7 @@ Phản hồi của nhắc có giờ địa phương (`date`, `time`) và mốc t
 
 **Giao diện nhắc việc** (`frontend/src/features/reminder/`): form **tạo** task, subtask và sự kiện có khối "Nhắc việc" (nút chọn nhanh và giờ tự nhập); nhắc được gửi lên **sau khi** bản ghi lưu xong, nhắc nào lỗi thì đầu trang hiện thông báo có nút "Thử lại" (chỉ gửi phần còn lại; bản ghi giữ nguyên). Panel **Sửa** của task và sự kiện có danh sách nhắc (thêm, xóa, gửi lại có hiệu lực ngay, không cần bấm Lưu); nhắc tự động ghi "Tự động, trước hạn 1 giờ". Nút chọn nhanh ở `reminder-presets.ts` (hàm thuần, có test); nút nào đã qua giờ thì bị tắt theo giờ máy chủ (`GET /api/clock`), không theo đồng hồ trình duyệt. Hai banner ở `reminder-banner.tsx` (trong khung chung `app-layout.tsx`) tự làm mới mỗi phút và khi quay lại tab. Hộp xóa task đếm nhắc của task và subtask, hộp xóa sự kiện đếm nhắc của sự kiện (đọc thẳng từ API ngay trước khi hỏi).
 
-**Bộ lập lịch** (`reminder/ReminderScheduler.java`, `ReminderDispatcher.java`, `ReminderStore.java`): một luồng quét mỗi phút, lần sau bắt đầu khi lần trước xong. Mỗi vòng lấy tối đa 50 nhắc `PENDING` đã tới lúc xét (lần thử tiếp nếu có, không thì giờ nhắc), sớm nhất trước. Mỗi nhắc xử lý và bắt lỗi riêng, mỗi bước CSDL một transaction riêng, gọi kênh gửi **ngoài** transaction; lỗi bất ngờ ở một nhắc tính là một lần thử (theo lịch 1, 4, 10 phút) và không chặn nhắc sau. Mỗi lần thử hoặc bỏ qua ghi một dòng `notification_log`. Hết vòng ghi mốc "quét thành công" (`ReminderScanStatus`). **Giám sát:** `ReminderSchedulerHealthIndicator` đưa mốc này ra `/actuator/health` thành thành phần `reminderScheduler`: `DOWN` (cả health trả 503) khi mốc cũ hơn 5 phút; 5 phút đầu sau khi khởi động vẫn `UP`; bộ lập lịch tắt thì không có thành phần này. Health gồm thêm `db` và `diskSpace` (mặc định của Spring Boot). Một vòng gặp nhiều lỗi mạng có thể chạy vài phút (mỗi lần gửi chờ tối đa 15 giây), nên health có thể `DOWN` thoáng qua; heartbeat có 30 phút ân hạn nên không báo. Tin nhắn là chữ thường, giờ theo múi giờ tài khoản, ví dụ `Nhắc việc: Nộp CV` / `Hạn: 23:59 27/12/2026` / `(Trễ 3 giờ)`.
+**Bộ lập lịch** (`reminder/ReminderScheduler.java`, `ReminderDispatcher.java`, `ReminderStore.java`): một luồng quét mỗi phút, lần sau bắt đầu khi lần trước xong. Mỗi vòng lấy tối đa 50 nhắc `PENDING` đã tới lúc xét (lần thử tiếp nếu có, không thì giờ nhắc), sớm nhất trước. Mỗi nhắc xử lý và bắt lỗi riêng, mỗi bước CSDL một transaction riêng, gọi kênh gửi **ngoài** transaction; lỗi bất ngờ ở một nhắc tính là một lần thử (theo lịch 1, 4, 10 phút) và không chặn nhắc sau. Mỗi lần thử hoặc bỏ qua ghi một dòng `notification_log`. Hết vòng ghi mốc "quét thành công" (`ReminderScanStatus`). **Giám sát:** `ReminderSchedulerHealthIndicator` đưa mốc này ra `/actuator/health` thành thành phần `reminderScheduler`: `DOWN` (cả health trả 503) khi mốc cũ hơn 5 phút; 5 phút đầu sau khi khởi động vẫn `UP`; bộ lập lịch tắt thì không có thành phần này. Health gồm thêm `db` và `diskSpace` (mặc định của Spring Boot). Một vòng gặp nhiều lỗi mạng có thể chạy vài phút (mỗi lần gửi chờ tối đa 15 giây), nên health có thể `DOWN` thoáng qua; heartbeat có 30 phút ân hạn nên không báo. Tin nhắn là chữ thường, giờ theo múi giờ tài khoản, giọng quản gia (SRS QG1), ví dụ `Thưa cậu, đừng quên: Nộp CV` / `Hạn: 23:59 27/12/2026` / `(Trễ 3 giờ)`.
 
 | Thuộc tính | Mặc định | Ý nghĩa |
 |---|---|---|
@@ -268,6 +268,7 @@ Phản hồi của nhắc có giờ địa phương (`date`, `time`) và mốc t
 | `app.telegram.chat-id` | trống, lấy từ `APP_TELEGRAM_CHAT_ID` | Bắt buộc khi `telegram`; đồng bộ vào `app_user.telegram_chat_id` mỗi lần khởi động (như tên đăng nhập), để trống thì cột về rỗng |
 | `app.telegram.api-base-url` | `https://api.telegram.org` | Địa chỉ Bot API (test dùng máy chủ giả trên localhost) |
 | `app.telegram.commands.enabled` | `true`, lấy từ `APP_TELEGRAM_COMMANDS_ENABLED` | Nhận lệnh từ bot (mục [Lệnh Telegram](#lệnh-telegram)); chỉ có tác dụng khi `app.notify.sender` là `telegram` |
+| `app.telegram.daily-brief-at` | `07:00`, lấy từ `APP_DAILY_BRIEF_AT` | Giờ gửi tin buổi sáng, dạng `HH:mm`, trước 12:00. Để trống thì tắt; sai dạng thì backend không khởi động |
 
 **Telegram** (`reminder/TelegramNotificationSender.java`, `TelegramApi.java`, `TelegramReply.java`): gọi `sendMessage` của Bot API bằng `HttpClient` của JDK, gửi dạng form, tin là chữ thường (không `parse_mode`). Chờ kết nối 5 giây, chờ phản hồi 10 giây. Phân loại: 2xx kèm `ok=true` là gửi được; 429 là lỗi tạm thời, chờ ít nhất `retry_after`; 5xx, lỗi mạng, hết thời gian chờ là lỗi tạm thời; còn lại (400 sai `chat_id`, 401 sai token, 403 bot bị chặn, 404) là lỗi cố định, `FAILED` ngay.
 
@@ -312,17 +313,21 @@ Nút **Danh sách / Tháng** đổi sang **lịch tháng lớn** (`month-view.ts
 **Giao diện của trang Lịch** (21/12/2026; pha 3 của đợt làm lại giao diện): cả hai lịch đều **tiếng Việt, giờ 24h, tuần bắt đầu thứ Hai** (thay cho bản tiếng Anh, AM/PM, tuần từ Chủ nhật của lịch tháng lớn làm sáng cùng ngày), nên chỉ còn một lưới `monthGrid(month)` dùng chung để vẽ và tải dữ liệu; nhãn thứ và số ngày ở `month-labels.ts` (có test), ngày 1 ghi kèm tháng ("1/9"). Màu sự kiện (xanh lá) và hạn task (cam) là biến `--event`, `--task-due` trong `index.css`, dùng chung cho lịch nhỏ, lịch tháng và chú thích (`calendar-legend.tsx`); cả hai đạt tỷ lệ 3:1 của thành phần đồ họa trên nền trắng. Đầu trang có nút chuyển **Danh sách / Tháng** dạng viên thuốc; "Thêm sự kiện" dùng khung gập chung `CreatePanel` (chế độ điều khiển, vì mỗi lúc chỉ mở một khung thêm hoặc sửa). Chế độ Danh sách chia hai cột trên màn hình rộng: lịch nhỏ và chú thích bên trái, mỗi ngày một thẻ bên phải (hôm nay có viền xanh); điện thoại xếp một cột, giờ của sự kiện nằm trên tên. Lịch tháng có sự kiện có giờ và hạn task là vạch màu bên trái kèm giờ và tên, sự kiện cả ngày là viên màu, cột cuối tuần nền nhạt, hôm nay khoanh tròn. Bấm ô, "+N nữa", chấm trên điện thoại giữ như cũ.
 
 ### Lệnh Telegram
-Nhắn cho bot một trong ba lệnh, hoặc bấm nút **Menu** cạnh ô gõ tin. Chỉ đọc, không cần AI. Luật ở mục **TG1 đến TG6** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`.
+Nhắn cho bot một trong ba lệnh, hoặc bấm nút **Menu** cạnh ô gõ tin. Chỉ đọc, không cần AI. Luật ở mục **TG1 đến TG6** (lệnh) và **QG1 đến QG5** (quản gia) của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`.
 
 | Lệnh | Trả về | Nguồn |
 |---|---|---|
 | `/homnay` | Sự kiện hôm nay, việc đến hạn hôm nay, việc đang làm, số việc quá hạn, số việc xong trong 7 ngày | `TodayService`, như trang Hôm nay |
-| `/tre` | Mọi việc quá hạn | `TodayService`, như mục Quá hạn |
+| `/tre` | Mọi việc quá hạn, kể cả việc gắn với một sự kiện hôm nay | `TodayService`, như trang Hôm nay |
 | `/tuan` | Sự kiện và việc có hạn, từ mai đến 7 ngày sau | Agenda, như trang Lịch |
 
-Tin khác của chủ được trả hướng dẫn. Tin từ `chat_id` lạ không có trả lời; log ghi `Bo qua tin Telegram tu chat_id la`.
+Tin từ `chat_id` lạ không có trả lời; log ghi `Bo qua tin Telegram tu chat_id la`.
 
-**Cách chạy** (gói `telegram/`): `TelegramCommandListener` bật một luồng khi app sẵn sàng; `TelegramCommandReader` hỏi `getUpdates` kiểu long polling (máy chủ chỉ gọi ra, không mở cổng); `TelegramAnswers` gọi service của web; `TelegramMessages` ghép chữ. Chạy khi `app.notify.sender` là `telegram`, log khởi động phải có `Nhan lenh Telegram: bat`. **Bản thật không phải sửa `app.env`.** Muốn tắt riêng phần nhận lệnh thì thêm `APP_TELEGRAM_COMMANDS_ENABLED=false` rồi khởi động lại app; nhắc việc vẫn gửi. Máy chủ tắt thì Telegram giữ tin tối đa 24 giờ, bật lại bot trả lời bằng số liệu lúc đó.
+**Câu xã giao.** Bot nói giọng quản gia, xưng "tôi" và gọi "cậu chủ". Nhắn "chào", "cảm ơn", "ngủ ngon", "khỏe không", "mệt quá", "xong rồi"... thì Java trả lời bằng câu soạn sẵn kèm số liệu thật, không có AI. Cả tin phải là câu xã giao: "chào, mai có gì không" là câu hỏi, bot nói chưa hiểu và đưa ba lệnh. Thêm câu để nhận ở `SmallTalk`, sửa câu trả lời ở `ButlerMessages`, rồi thêm ví dụ vào hai test cùng tên.
+
+**Tin buổi sáng.** Mỗi ngày lúc 07:00 bot tự gửi sự kiện, việc đến hạn, việc đang làm và số việc trễ. Máy bật muộn thì gửi bù tới trước 12:00; gửi lỗi thì 15 phút sau thử lại. Đổi giờ: thêm `APP_DAILY_BRIEF_AT=06:30` vào `app.env` rồi khởi động lại app. Tắt: `APP_DAILY_BRIEF_AT=` (để trống). `DailyBriefScheduler` chạy cùng bộ lập lịch nhắc việc và gọi `DailyBrief` mỗi phút; mỗi lần thử ghi một dòng `notification_log` loại `DAILY_BRIEF`.
+
+**Cách chạy** (gói `telegram/`): `TelegramCommandListener` bật một luồng khi app sẵn sàng; `TelegramCommandReader` hỏi `getUpdates` kiểu long polling (máy chủ chỉ gọi ra, không mở cổng); `TelegramAnswers` gọi service của web; `TelegramMessages` ghép chữ cho ba lệnh, `ButlerMessages` cho câu xã giao và tin buổi sáng. Chạy khi `app.notify.sender` là `telegram`, log khởi động phải có `Nhan lenh Telegram: bat`. **Bản thật không phải sửa `app.env`.** Muốn tắt riêng phần nhận lệnh thì thêm `APP_TELEGRAM_COMMANDS_ENABLED=false` rồi khởi động lại app; nhắc việc vẫn gửi. Máy chủ tắt thì Telegram giữ tin tối đa 24 giờ, bật lại bot trả lời bằng số liệu lúc đó.
 
 **Dev dùng bot riêng.** Một bot chỉ được có một nơi đọc lệnh. Dev dùng chung token với máy chủ thì Telegram báo 409, và lệnh bạn nhắn có thể được máy dev trả lời bằng dữ liệu dev.
 1. Trong Telegram, nhắn `/newbot` cho BotFather, đặt tên như `PIS dev`, lấy token. Mở bot vừa tạo và bấm **Start**.
@@ -413,7 +418,7 @@ Test dùng **database riêng `pis_test`** trong cùng container, không bao gi�
   docker exec -it pis_postgres psql -U pis_user -d pis_db -c "CREATE DATABASE pis_test;"
   docker exec -it pis_postgres psql -U pis_user -d pis_test -c "CREATE SCHEMA IF NOT EXISTS core; CREATE SCHEMA IF NOT EXISTS ai; CREATE EXTENSION IF NOT EXISTS vector;"
   ```
-  Lần test đầu tiên, Flyway tự chạy `V1` đến `V7` trên `pis_test` và `AdminSeeder` tạo tài khoản chủ trong đó. Muốn làm sạch thì `DROP DATABASE pis_test;` rồi tạo lại; việc này không đụng `pis_db`.
+  Lần test đầu tiên, Flyway tự chạy `V1` đến `V8` trên `pis_test` và `AdminSeeder` tạo tài khoản chủ trong đó. Muốn làm sạch thì `DROP DATABASE pis_test;` rồi tạo lại; việc này không đụng `pis_db`.
 * Docker Postgres phải chạy trước khi test (container `pis_postgres` ở trạng thái `healthy`).
 * `.env` phải có đủ ba biến xác thực (tên và mật khẩu không được trống). Test đăng nhập dùng chính tên và mật khẩu đó trên `pis_test`.
 * `TagControllerTest` chạy trong một transaction của test và tự rollback sau mỗi ca. Test dùng chung hàm đăng nhập ở `src/test/.../support/TestAuth.java`; test controller mới sau này dùng lại nó. `GoalControllerTest` và `ProjectControllerTest` cũng chạy trong transaction và rollback; `ProgressCalculatorTest`, `WorkStatusRulesTest`, `TaskStateRulesTest`, `BlockingRulesTest` và `EventTimesTest` (bộ test biên múi giờ của lịch) là test thuần, không dùng Spring hay CSDL; `TaskControllerTest`, `TaskBlockingControllerTest` và `EventControllerTest` chạy trong transaction và rollback như các test controller khác (hàm gọi API dùng chung ở `support/ApiCalls.java`).
@@ -708,7 +713,7 @@ docker compose up -d
 Lệnh `down -v` **xóa toàn bộ dữ liệu** trong volume `pis_pgdata`, gồm cả `pis_db` và `pis_test`. Chỉ dùng khi không cần giữ dữ liệu. Sau khi dựng lại, Docker tạo lại cả hai database; bảng `app_user` trống và lần khởi động backend kế tiếp tự tạo lại tài khoản chủ từ `.env`.
 
 ### Áp dụng migration có CHECK mới
-V2 đến V7 thêm ràng buộc `CHECK`. `ADD CONSTRAINT` sẽ báo lỗi (và backend không khởi động) nếu dữ liệu cũ vi phạm. Migration **không điền tạm** mốc thời gian cho dòng cũ, vì điền theo đoán là bịa ra dữ liệu hành vi. Trước lần chạy backend đầu tiên có các file này, kiểm tra bốn con số:
+V2 đến V8 thêm ràng buộc `CHECK`. `ADD CONSTRAINT` sẽ báo lỗi (và backend không khởi động) nếu dữ liệu cũ vi phạm. Migration **không điền tạm** mốc thời gian cho dòng cũ, vì điền theo đoán là bịa ra dữ liệu hành vi. Trước lần chạy backend đầu tiên có các file này, kiểm tra bốn con số:
 ```powershell
 docker exec -it pis_postgres psql -U pis_user -d pis_db -c "select (select count(*) from core.task) as task, (select count(*) from core.goal where status = 'COMPLETED') as goal_completed, (select count(*) from core.project where status = 'COMPLETED') as project_completed, (select count(*) from core.task_reschedule_history) as reschedule;"
 ```
@@ -727,11 +732,13 @@ Bản thật trên máy chủ kiểm cùng câu đó trước lần phát hành 
 docker exec -it pis_postgres psql -U pis_user -d pis_db -c "select count(*) as auto_reminder from core.reminder where minutes_before_due is not null;"
 ```
 
+`V8` (loại tin trong nhật ký gửi) chỉ thêm một cột có giá trị mặc định nên không cần kiểm trước.
+
 Sau khi backend chạy, xác nhận:
 ```powershell
 docker exec -it pis_postgres psql -U pis_user -d pis_db -c "select version, description, success from core.flyway_schema_history order by installed_rank;"
 ```
-Phải thấy bảy dòng (1 đến 7), cột `success` đều là `t`.
+Phải thấy tám dòng (1 đến 8), cột `success` đều là `t`.
 
 ### Quy tắc khi thay đổi CSDL
 * `V1__init.sql` đã được làm lại một lần (từ 13 bảng xuống 10 bảng) khi chưa có dữ liệu thật. Từ khi có dữ liệu cần giữ thì **không sửa V1 nữa**, vì Flyway lưu checksum và sẽ báo lỗi `Migration checksum mismatch`.
@@ -749,6 +756,6 @@ Các việc đã nhận ra nhưng chủ ý chưa làm, ghi lại để không b�
 * **So phút ước tính và thực tế của task** (SRS S11): chỉ làm khi đã nhập hai ô phút đều đặn; dữ liệu vẫn có trong file xuất.
 * **"Tuần này" trên trang Hôm nay** (số buổi xong trên tổng của một task cha trong tuần): quyết ở buổi xem lại 27/12/2026 (SRS mục T10).
 * **Lịch:** lịch tuần có trục giờ, phát hiện trùng giờ; chuyển sang cột `DATE` cho sự kiện cả ngày khi gặp điều kiện ở luật E7.
-* **Tài liệu tự cập nhật tay:** dán `SRS_A3-A5_cap_nhat.md` (kể cả mục E1 đến E8, T1 đến T11, TG1 đến TG6, D1 đến D14, S1 đến S11, H1 đến H9) vào `PIS.docx` và file xlsx; cập nhật `PIS_Entities_Attributes.xlsx`; xuất lại ảnh ERD từ DBML.
+* **Tài liệu tự cập nhật tay:** dán `SRS_A3-A5_cap_nhat.md` (kể cả mục E1 đến E8, T1 đến T11, TG1 đến TG6, QG1 đến QG5, D1 đến D14, S1 đến S11, H1 đến H9) vào `PIS.docx` và file xlsx; cập nhật `PIS_Entities_Attributes.xlsx`; xuất lại ảnh ERD từ DBML.
 * **Object Lock cho bucket B2.** Khóa `pis-vm` không xóa hẳn được, nhưng có `writeFiles` nên ẩn được file, và file ẩn bị lifecycle xóa sau 90 ngày. Object Lock (giữ mỗi bản tối thiểu N ngày) chặn cả việc này. Cần xem chi phí lưu trữ tăng thêm và cách nó đi cùng luật lifecycle.
 * **PIS chạy 24/7.** PIS nằm trên máy bàn nên tắt máy là tắt PIS: không vào được app; nhắc việc đến hạn lúc máy tắt chỉ gửi bù nếu trễ không quá 12 giờ (R12); backup 03:15 chạy bù khi bật lại. Muốn liên tục thì cần một máy luôn bật (mini PC, VPS).

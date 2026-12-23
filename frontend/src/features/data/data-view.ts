@@ -13,7 +13,7 @@ const TABLE_LABELS: Record<string, string> = {
   task_tag: "Gắn tag cho task",
   calendar_event: "Sự kiện",
   reminder: "Nhắc việc",
-  notification_log: "Nhật ký gửi nhắc",
+  notification_log: "Nhật ký gửi tin",
   task_reschedule_history: "Lịch sử dời hạn",
 }
 

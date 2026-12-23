@@ -20,7 +20,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Dac ta chay duoc cua cac rang buoc CHECK va UNIQUE trong DB (V1 den V7). Ghi thang bang SQL, KHONG qua service:
+ * Dac ta chay duoc cua cac rang buoc CHECK va UNIQUE trong DB (V1 den V8). Ghi thang bang SQL, KHONG qua service:
  * day la luoi an toan cuoi cung, phai dung duoc ca khi Java co loi. Moi ca sai kiem ma loi PostgreSQL (23514 CHECK,
  * 23505 UNIQUE) VA ten rang buoc, de chac dung rang buoc do da chan. Chay tren pis_test, rollback sau moi ca.
  *
@@ -44,7 +44,7 @@ class SchemaCheckConstraintsTest {
             "ck_reminder_target", "ck_reminder_status",
             "ck_reminder_attempts", "ck_reminder_finished_at", "ck_reminder_skip_reason", "ck_reminder_skipped",
             "ck_reminder_minutes_before_due",
-            "ck_notification_status",
+            "ck_notification_status", "ck_notification_type",
             "ck_reschedule_source", "ck_reschedule_changed");
 
     private static final Set<String> SPECIFIED_UNIQUES = Set.of(
@@ -129,7 +129,9 @@ class SchemaCheckConstraintsTest {
                 Arguments.of("nhac viec: khong gan task cung khong gan su kien", "ck_reminder_target",
                         "insert into core.reminder (remind_at) values (" + T1 + ")"),
                 Arguments.of("nhat ky gui: trang thai la", "ck_notification_status",
-                        "insert into core.notification_log (message, status) values ('zz-test', 'PENDING')"));
+                        "insert into core.notification_log (message, status) values ('zz-test', 'PENDING')"),
+                Arguments.of("nhat ky gui: loai tin la", "ck_notification_type",
+                        "insert into core.notification_log (message, status, \"type\") values ('zz-test', 'SENT', 'WEEKLY')"));
     }
 
     /** constraints: mot ten, hoac nhieu ten cach nhau boi | khi dong sai vi pham nhieu CHECK cung luc. */
@@ -373,6 +375,7 @@ class SchemaCheckConstraintsTest {
             jdbc.update("insert into core.notification_log (message, status) values ('zz-test', 'SENT')");
             jdbc.update("insert into core.notification_log (message, status) values ('zz-test', 'FAILED')");
             jdbc.update("insert into core.notification_log (message, status) values ('zz-test', 'SKIPPED')");
+            jdbc.update("insert into core.notification_log (message, status, \"type\") values ('zz-test', 'SENT', 'DAILY_BRIEF')");
             // Lich su doi han: dat han lan dau (USER), bo han (AI).
             jdbc.update("insert into core.task_reschedule_history (task_id, new_due_at, source) values (?, " + T1 + ", 'USER')", task);
             jdbc.update("insert into core.task_reschedule_history (task_id, old_due_at, source) values (?, " + T1 + ", 'AI')", task);

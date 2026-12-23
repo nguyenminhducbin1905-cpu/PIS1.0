@@ -13,7 +13,8 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * Mot dong nhat ky gui (bang core.notification_log): moi lan thu gui hoac bo qua mot nhac ghi mot dong, SRS R12.
+ * Mot dong nhat ky gui (bang core.notification_log): moi lan thu gui hoac bo qua mot nhac (SRS R12), va moi lan thu
+ * gui tin buoi sang (SRS QG4, khong gan nhac nao), ghi mot dong.
  * Chi them, khong sua. Xoa nhac thi reminderId ve NULL, dong nhat ky van giu (A3). sentAt la thoi diem GHI dong
  * (ca dong FAILED, SKIPPED); ma gan tu Clock dung chung de test dung duoc dong ho co dinh, khong dua vao now() cua DB.
  */
@@ -31,6 +32,9 @@ public class NotificationLog {
     private Long reminderId;
 
     private String channel = "TELEGRAM";
+
+    @Enumerated(EnumType.STRING)
+    private NotificationType type = NotificationType.REMINDER;
 
     private String message;
 

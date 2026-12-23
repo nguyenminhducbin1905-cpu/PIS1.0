@@ -13,19 +13,18 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 /**
  * Chu cua cac tin tra loi lenh (SRS TG5), lop thuan. Chi ghep chu tu du lieu service da tinh, theo dung thu tu service
  * tra ve; khong tu phan loai, khong tinh lai. Chu thuong nhu tin nhac (R12). Chi co ten, gio va trang thai: mo ta va
- * dia diem khong di qua Telegram.
+ * dia diem khong di qua Telegram. Cac muc cua trang Hom nay dung chung voi tin buoi sang ({@link ButlerMessages}).
  */
 final class TelegramMessages {
-
-    /** Gioi han cua mot tin Telegram (sendMessage: 1 den 4096 ky tu). */
-    static final int MAX_LENGTH = 4096;
-
-    static final String FAILED = "PIS gặp lỗi khi đọc dữ liệu. Gửi lại lệnh sau, hoặc xem log máy chủ.";
 
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
@@ -37,20 +36,22 @@ final class TelegramMessages {
     private TelegramMessages() {
     }
 
-    /** Tra loi moi tin cua chu khong phai mot trong ba lenh (TG3). */
-    static String help() {
-        List<String> lines = new ArrayList<>(List.of("PIS trả lời ba lệnh:"));
-        for (TelegramCommand command : TelegramCommand.values()) {
-            lines.add("/" + command.keyword() + ": " + command.description());
-        }
-        return String.join("\n", lines);
-    }
-
     /** /homnay: su kien, viec den han hom nay, viec dang lam, giong trang Hom nay (T5, T6); viec qua han chi ghi so. */
     static String today(TodayResponse page) {
         List<String> lines = new ArrayList<>();
-        lines.add("Hôm nay: " + day(page.today()) + ", " + page.now().format(TIME));
+        lines.add("Hôm nay: " + day(page.today()) + ", " + time(page.now()));
+        addEvents(lines, page);
+        addDueToday(lines, page);
+        addInProgress(lines, page);
+        lines.add("");
+        lines.add("Quá hạn: " + allOverdue(page).size() + ", xem /" + TelegramCommand.OVERDUE.keyword());
+        lines.add("Xong trong 7 ngày: " + page.doneLast7Days());
+        lines.add("7 ngày tới: xem /" + TelegramCommand.NEXT_DAYS.keyword());
+        return String.join("\n", lines);
+    }
 
+    /** Muc "Sự kiện hôm nay": tung su kien kem task gan voi no (T6). */
+    static void addEvents(List<String> lines, TodayResponse page) {
         addSection(lines, "Sự kiện hôm nay", page.events().size());
         for (TodayEventResponse row : page.events()) {
             lines.add(BULLET + event(row.item()));
@@ -60,25 +61,48 @@ final class TelegramMessages {
                 lines.add(INDENT + "Task: " + row.linkedTaskTitle() + " (" + status(row.linkedTaskStatus()) + ")");
             }
         }
+    }
+
+    static void addDueToday(List<String> lines, TodayResponse page) {
         addSection(lines, "Đến hạn hôm nay", page.dueToday().size());
         page.dueToday().forEach(item -> lines.add(BULLET + task(item, false)));
+    }
+
+    static void addInProgress(List<String> lines, TodayResponse page) {
         addSection(lines, "Đang làm", page.inProgress().size());
         page.inProgress().forEach(item -> lines.add(BULLET + task(item, true)));
+    }
 
-        lines.add("");
-        lines.add("Quá hạn: " + page.overdue().size() + ", xem /" + TelegramCommand.OVERDUE.keyword());
-        lines.add("Xong trong 7 ngày: " + page.doneLast7Days());
-        lines.add("7 ngày tới: xem /" + TelegramCommand.NEXT_DAYS.keyword());
+    /** /tre: moi viec qua han, han cu nhat truoc (T5). */
+    static String overdue(TodayResponse page) {
+        List<TodayTaskResponse> overdue = allOverdue(page);
+        List<String> lines = new ArrayList<>();
+        lines.add("Quá hạn: " + overdue.size() + " việc, tính đến " + time(page.now()) + " " + day(page.today()));
+        overdue.forEach(item -> lines.add(BULLET + task(item, true)));
         return String.join("\n", lines);
     }
 
-    /** /tre: moi viec qua han, du va dung thu tu cua muc Qua han (T5). */
-    static String overdue(TodayResponse page) {
-        List<String> lines = new ArrayList<>();
-        lines.add("Quá hạn: " + page.overdue().size() + " việc, tính đến " + page.now().format(TIME) + " "
-                + day(page.today()));
-        page.overdue().forEach(item -> lines.add(BULLET + task(item, true)));
-        return String.join("\n", lines);
+    /**
+     * Moi viec qua han, ke ca viec gan mot su kien hom nay: trang Hom nay hien viec do trong dong su kien nen khong lap
+     * lai o muc Qua han (T6), con mot tin rieng thi phai ke du.
+     */
+    static List<TodayTaskResponse> allOverdue(TodayResponse page) {
+        return withEventTasks(page.overdue(), page, TodayTaskResponse::overdue);
+    }
+
+    /** Moi viec con den han hom nay, ke ca viec gan mot su kien hom nay. */
+    static List<TodayTaskResponse> allDueToday(TodayResponse page) {
+        return withEventTasks(
+                page.dueToday(), page, item -> !item.overdue() && page.today().equals(item.effectiveDueDate()));
+    }
+
+    private static List<TodayTaskResponse> withEventTasks(
+            List<TodayTaskResponse> section, TodayResponse page, Predicate<TodayTaskResponse> wanted) {
+        Stream<TodayTaskResponse> eventTasks =
+                page.events().stream().map(TodayEventResponse::task).filter(Objects::nonNull).filter(wanted);
+        return Stream.concat(section.stream(), eventTasks)
+                .sorted(Comparator.comparing(TodayTaskResponse::effectiveDueAt))
+                .toList();
     }
 
     /** /tuan: tung ngay co su kien hoac viec co han, giong trang Lich (E6, T11); ngay trong thi bo qua. */
@@ -107,24 +131,6 @@ final class TelegramMessages {
         return String.join("\n", lines);
     }
 
-    /** Cat theo dong thanh cac tin khong qua gioi han cua Telegram, khong bo dong nao. */
-    static List<String> split(String text) {
-        List<String> parts = new ArrayList<>();
-        StringBuilder part = new StringBuilder();
-        for (String line : text.split("\n")) {
-            if (!part.isEmpty() && part.length() + 1 + line.length() > MAX_LENGTH) {
-                parts.add(part.toString());
-                part.setLength(0);
-            }
-            if (!part.isEmpty()) {
-                part.append('\n');
-            }
-            part.append(line);
-        }
-        parts.add(part.toString());
-        return parts;
-    }
-
     private static void addSection(List<String> lines, String title, int count) {
         lines.add("");
         lines.add(title + ": " + count);
@@ -142,10 +148,10 @@ final class TelegramMessages {
         LocalTime start = item.startTime();
         LocalTime end = item.endTime();
         if (start != null && end != null) {
-            return start.equals(end) ? start.format(TIME) : start.format(TIME) + "–" + end.format(TIME);
+            return start.equals(end) ? time(start) : time(start) + "–" + time(end);
         }
-        String from = start != null ? start.format(TIME) : "hôm trước";
-        String to = end != null ? end.format(TIME) : item.continuesToNextDay() ? "hôm sau" : "hết ngày";
+        String from = start != null ? time(start) : "hôm trước";
+        String to = end != null ? time(end) : item.continuesToNextDay() ? "hôm sau" : "hết ngày";
         return from + " → " + to;
     }
 
@@ -155,7 +161,7 @@ final class TelegramMessages {
         List<String> details = new ArrayList<>();
         if (item.effectiveDueDate() != null) {
             details.add("hạn " + (withDate ? item.effectiveDueDate().format(DATE) + " " : "")
-                    + item.effectiveDueTime().format(TIME));
+                    + time(item.effectiveDueTime()));
         }
         if (item.parentTitle() != null) {
             details.add("thuộc \"" + item.parentTitle() + "\"");
@@ -183,7 +189,11 @@ final class TelegramMessages {
     }
 
     /** "Thứ Tư, 23/12/2026", giong tieu de ngay tren web. */
-    private static String day(LocalDate date) {
+    static String day(LocalDate date) {
         return WEEKDAYS.get(date.getDayOfWeek().getValue() - 1) + ", " + date.format(DATE);
+    }
+
+    static String time(LocalTime time) {
+        return time.format(TIME);
     }
 }

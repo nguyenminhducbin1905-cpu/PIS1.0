@@ -25,7 +25,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,9 +40,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Ba lenh Telegram tra dung nhu web (SRS TG1), qua DB that pis_test: cung mot du lieu, so tung dong cua tin voi API cua
- * trang Hom nay va trang Lich, dung ca thu tu lan so dem. Dong ho co dinh o nam 2032 va chay trong transaction cua test
- * (tu rollback), nhu TodayControllerTest; du lieu con sot cua test khac cung hien o ca hai ben nen khong lam lech.
+ * Ba lenh, cau xa giao va tin buoi sang tra dung nhu web (SRS TG1, QG3, QG4), qua DB that pis_test: cung mot du lieu,
+ * so tung dong cua tin voi API cua trang Hom nay va trang Lich, dung ca thu tu lan so dem. Dong ho co dinh o nam 2032
+ * va chay trong transaction cua test (tu rollback), nhu TodayControllerTest; du lieu con sot cua test khac cung hien o
+ * ca hai ben nen khong lam lech.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -103,6 +104,7 @@ class TelegramAnswersTest {
         save(hidden);
         long slide = save(task("zz-slide", null, TaskStatus.TODO, today.plusDays(2), "08:00"));
         saveEvent("zz-hop-nhom", today, "14:00", "15:00", slide);
+        saveEvent("zz-chay-bo", today.plusDays(1), "05:30", "06:30", null);
         saveEvent("zz-thi", today.plusDays(2), "08:00", "10:00", null);
         saveEvent("zz-lich-xa", today.plusDays(8), "08:00", "10:00", null);
     }
@@ -111,7 +113,7 @@ class TelegramAnswersTest {
     void homnayMatchesTheTodayPage() throws Exception {
         String page = get("/api/today");
 
-        String message = answers.answer(TelegramCommand.TODAY);
+        String message = answer("/homnay");
 
         assertThat(message).startsWith("Hôm nay: Thứ Tư, 14/07/2032, 10:00\n");
         assertThat(section(message, "Sự kiện hôm nay")).isEqualTo(titles(page, "$.events[*].item.event.title"))
@@ -121,20 +123,22 @@ class TelegramAnswersTest {
         assertThat(section(message, "Đang làm")).isEqualTo(titles(page, "$.inProgress[*].task.title"))
                 .contains("zz-dang-lam");
         assertThat(message)
-                .contains("\nQuá hạn: " + titles(page, "$.overdue[*].task.title").size() + ", xem /tre\n")
+                .contains("\nQuá hạn: " + overdueTitles(page).size() + ", xem /tre\n")
                 .contains("\nXong trong 7 ngày: " + JsonPath.<Number>read(page, "$.doneLast7Days") + "\n")
                 .contains("• 14:00–15:00: zz-hop-nhom\n   Task: zz-slide (hạn 16/07/2032 08:00)");
     }
 
     @Test
-    void treMatchesTheOverdueSectionOfTheTodayPage() throws Exception {
-        List<String> expected = titles(get("/api/today"), "$.overdue[*].task.title");
+    void treListsEveryOverdueTaskOfTheTodayPage() throws Exception {
+        long linked = save(task("zz-qua-han-0", null, TaskStatus.TODO, today.minusDays(9), "08:00"));
+        saveEvent("zz-xem-lai", today, "16:00", "17:00", linked);
+        List<String> expected = overdueTitles(get("/api/today"));
 
-        String message = answers.answer(TelegramCommand.OVERDUE);
+        String message = answer("/tre");
 
         assertThat(message).startsWith("Quá hạn: " + expected.size() + " việc, tính đến 10:00 Thứ Tư, 14/07/2032");
-        assertThat(bullets(message.lines().toList())).isEqualTo(expected)
-                .containsSubsequence("zz-qua-han-1", "zz-qua-han-2");
+        assertThat(bullets(message.lines().toList())).containsExactlyInAnyOrderElementsOf(expected)
+                .containsSubsequence("zz-qua-han-0", "zz-qua-han-1", "zz-qua-han-2");
         assertThat(message).contains("zz-qua-han-1 (hạn 10/07/2032 23:59)");
     }
 
@@ -142,7 +146,7 @@ class TelegramAnswersTest {
     void tuanMatchesTheCalendarPageForTheNextSevenDays() throws Exception {
         String agenda = get("/api/events/agenda?from=" + today.plusDays(1) + "&to=" + today.plusDays(7));
 
-        String message = answers.answer(TelegramCommand.NEXT_DAYS);
+        String message = answer("/tuan");
 
         assertThat(message).startsWith("7 ngày tới: 15/07/2032 đến 21/07/2032\n");
         for (int offset = 1; offset <= 7; offset++) {
@@ -159,15 +163,52 @@ class TelegramAnswersTest {
     }
 
     @Test
+    void smallTalkUsesTheSameNumbersAsTheWeb() throws Exception {
+        String page = get("/api/today");
+        int due = titles(page, "$.dueToday[*].task.title").size();
+        int late = overdueTitles(page).size();
+
+        assertThat(answer("chào")).startsWith("Chào buổi sáng, cậu chủ. Hôm nay cậu còn " + due + " việc, gần nhất là ")
+                .contains("\nTiếp theo cậu có zz-hop-nhom lúc 14:00.\n")
+                .endsWith("\nCó " + late + " việc đang trễ, khi nào rảnh cậu xem /tre.");
+        assertThat(answer("ngủ ngon")).isEqualTo("Chúc cậu ngủ ngon. Sáng mai cậu có zz-chay-bo lúc 05:30.");
+        assertThat(answer("thời tiết sao")).startsWith("Thưa cậu, câu này tôi chưa hiểu.");
+    }
+
+    @Test
+    void theMorningMessageShowsTheSameSectionsAsHomnay() {
+        String morning = answers.morning(false);
+        String homnay = answer("/homnay");
+
+        for (String heading : List.of("Sự kiện hôm nay", "Đến hạn hôm nay", "Đang làm")) {
+            assertThat(section(morning, heading)).as(heading).isNotEmpty().isEqualTo(section(homnay, heading));
+        }
+        assertThat(morning).startsWith("Chào buổi sáng, cậu chủ. Hôm nay là Thứ Tư, 14/07/2032.\n");
+    }
+
+    @Test
     void theOwnerIsLoggedInOnlyWhileAnswering() {
         SecurityContextHolder.clearContext();
 
-        answers.answer(TelegramCommand.TODAY);
+        answer("/homnay");
+        answer("chào");
+        answers.morning(false);
 
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
     }
 
     // ---- Doc tin ----
+
+    private String answer(String text) {
+        return answers.answer(TelegramAsk.of(text));
+    }
+
+    /** Viec qua han cua ca trang Hom nay: muc Qua han va viec qua han nam trong dong su kien (T6). */
+    private static List<String> overdueTitles(String page) {
+        return Stream.of("$.overdue[*].task.title", "$.events[?(@.task.overdue == true)].task.task.title")
+                .flatMap(path -> titles(page, path).stream())
+                .toList();
+    }
 
     /** Ten o cac dong dau cham cua muc co tieu de chua heading, toi dong trong ke tiep. */
     private static List<String> section(String message, String heading) {

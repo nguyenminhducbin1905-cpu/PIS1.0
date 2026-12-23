@@ -33,26 +33,26 @@ class ReminderMessagesTest {
     @Test
     void aTaskMessageShowsTheDueTime() {
         assertThat(ReminderMessages.forTask("Nộp CV", LocalDateTime.parse("2026-12-27T23:59"), Optional.empty()))
-                .isEqualTo("Nhắc việc: Nộp CV\nHạn: 23:59 27/12/2026");
+                .isEqualTo("Thưa cậu, đừng quên: Nộp CV\nHạn: 23:59 27/12/2026");
     }
 
     @Test
     void aTaskWithoutDueDateShowsOnlyTheTitle() {
-        assertThat(ReminderMessages.forTask("Đọc TOEIC", null, Optional.empty())).isEqualTo("Nhắc việc: Đọc TOEIC");
+        assertThat(ReminderMessages.forTask("Đọc TOEIC", null, Optional.empty())).isEqualTo("Thưa cậu, đừng quên: Đọc TOEIC");
     }
 
     @Test
     void aLateMessageCarriesTheDelay() {
         assertThat(ReminderMessages.forTask("Đọc TOEIC", null, Optional.of(Duration.ofHours(13))))
-                .isEqualTo("Nhắc việc: Đọc TOEIC\n(Trễ 13 giờ)");
+                .isEqualTo("Thưa cậu, đừng quên: Đọc TOEIC\n(Trễ 13 giờ)");
     }
 
     @Test
     void eventMessagesShowTheStartOrTheDay() {
         assertThat(ReminderMessages.forEvent("Thể dục sáng", LocalDateTime.parse("2026-12-21T05:00"), false,
-                Optional.empty())).isEqualTo("Sự kiện: Thể dục sáng\nBắt đầu: 05:00 21/12/2026");
+                Optional.empty())).isEqualTo("Thưa cậu, có lịch: Thể dục sáng\nBắt đầu: 05:00 21/12/2026");
         assertThat(ReminderMessages.forEvent("Báo cáo tiến độ KLTN", LocalDateTime.parse("2027-01-08T00:00"), true,
-                Optional.empty())).isEqualTo("Sự kiện: Báo cáo tiến độ KLTN\nCả ngày 08/01/2027");
+                Optional.empty())).isEqualTo("Thưa cậu, có lịch: Báo cáo tiến độ KLTN\nCả ngày 08/01/2027");
     }
 
     @Test

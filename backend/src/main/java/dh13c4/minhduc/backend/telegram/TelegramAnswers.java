@@ -1,7 +1,9 @@
 package dh13c4.minhduc.backend.telegram;
 
+import dh13c4.minhduc.backend.event.AgendaResponse;
 import dh13c4.minhduc.backend.event.EventService;
 import dh13c4.minhduc.backend.today.AgendaTasks;
+import dh13c4.minhduc.backend.today.TodayResponse;
 import dh13c4.minhduc.backend.today.TodayRules;
 import dh13c4.minhduc.backend.today.TodayService;
 import dh13c4.minhduc.backend.user.OwnerAccount;
@@ -15,9 +17,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 /**
- * Doc du lieu cho tung lenh Telegram (SRS TG1) bang dung cac service cua web, nen hai noi khong the lech luat: /homnay,
- * /tre lay tu trang Hom nay ({@link TodayService}); /tuan lay tu agenda cua trang Lich ({@link EventService},
- * {@link AgendaTasks}).
+ * Doc du lieu cho tung lenh Telegram (SRS TG1), cau xa giao (QG3) va tin buoi sang (QG4) bang dung cac service cua web,
+ * nen hai noi khong the lech luat: hom nay va viec tre lay tu trang Hom nay ({@link TodayService}); cac ngay toi lay tu
+ * agenda cua trang Lich ({@link EventService}, {@link AgendaTasks}).
  */
 @Service
 class TelegramAnswers {
@@ -41,19 +43,43 @@ class TelegramAnswers {
         this.clock = clock;
     }
 
-    String answer(TelegramCommand command) {
-        return asOwner(() -> switch (command) {
+    String answer(TelegramAsk ask) {
+        if (ask.command() != null) {
+            return asOwner(() -> report(ask.command()));
+        }
+        if (ask.talk() != null) {
+            return asOwner(() -> smallTalk(ask.talk()));
+        }
+        return ButlerMessages.notUnderstood();
+    }
+
+    /** Tin buoi sang (QG4). */
+    String morning(boolean late) {
+        return asOwner(() -> ButlerMessages.morning(todayService.today(), late));
+    }
+
+    private String report(TelegramCommand command) {
+        return switch (command) {
             case TODAY -> TelegramMessages.today(todayService.today());
             case OVERDUE -> TelegramMessages.overdue(todayService.today());
             case NEXT_DAYS -> nextDays();
-        });
+        };
     }
 
     /** 7 ngay toi cua T5 (today + 1 den today + 7), doc theo ngay nhu trang Lich de co ca su kien. */
     private String nextDays() {
         LocalDate today = LocalDate.now(clock.withZone(owner.zone()));
-        return TelegramMessages.nextDays(agendaTasks.withDueTasks(
-                eventService.agenda(today.plusDays(1), today.plusDays(TodayRules.NEXT_DAYS))));
+        return TelegramMessages.nextDays(agenda(today.plusDays(1), today.plusDays(TodayRules.NEXT_DAYS)));
+    }
+
+    private String smallTalk(SmallTalk talk) {
+        TodayResponse page = todayService.today();
+        LocalDate nextDay = ButlerMessages.nextMorning(page);
+        return ButlerMessages.reply(talk, page, agenda(nextDay, nextDay).days().getFirst());
+    }
+
+    private AgendaResponse agenda(LocalDate from, LocalDate to) {
+        return agendaTasks.withDueTasks(eventService.agenda(from, to));
     }
 
     /**

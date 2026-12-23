@@ -6,8 +6,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.Optional;
 
 /**
- * Noi dung tin nhac va dong nhat ky (SRS R12), lop thuan. Tin la chu thuong, khong Markdown (khoi lo ky tu dac biet);
- * moi gio da quy doi sang mui gio tai khoan truoc khi vao day.
+ * Noi dung tin nhac va dong nhat ky (SRS R12), lop thuan, giong quan gia nhu moi tin cua bot (QG1). Tin la chu thuong,
+ * khong Markdown (khoi lo ky tu dac biet); moi gio da quy doi sang mui gio tai khoan truoc khi vao day.
  */
 final class ReminderMessages {
 
@@ -19,7 +19,7 @@ final class ReminderMessages {
 
     /** @param dueLocal han cua task theo mui gio tai khoan, hoac null neu task khong co han */
     static String forTask(String title, LocalDateTime dueLocal, Optional<Duration> late) {
-        StringBuilder text = new StringBuilder("Nhắc việc: ").append(title);
+        StringBuilder text = new StringBuilder("Thưa cậu, đừng quên: ").append(title);
         if (dueLocal != null) {
             text.append("\nHạn: ").append(dueLocal.format(DATE_TIME));
         }
@@ -28,7 +28,7 @@ final class ReminderMessages {
 
     /** @param startLocal gio bat dau theo mui gio tai khoan (ca ngay thi la 00:00 cua ngay bat dau) */
     static String forEvent(String title, LocalDateTime startLocal, boolean allDay, Optional<Duration> late) {
-        StringBuilder text = new StringBuilder("Sự kiện: ").append(title).append('\n');
+        StringBuilder text = new StringBuilder("Thưa cậu, có lịch: ").append(title).append('\n');
         if (allDay) {
             text.append("Cả ngày ").append(startLocal.toLocalDate().format(DATE));
         } else {
