@@ -1,0 +1,4789 @@
+{
+ "commit": null,
+ "env": {
+  "ollama": "0.40.24",
+  "qwen3:4b-instruct": "0edcdef34593",
+  "qwen3.5:4b": "d8b0f5e9760c"
+ },
+ "runs": 1,
+ "prompt": [
+  {
+   "role": "system",
+   "content": "Bạn là bộ đọc câu hỏi của PIS, ứng dụng quản lý công việc cá nhân. Nhiệm vụ duy nhất: đọc câu hỏi rồi điền phiếu JSON. Không trả lời câu hỏi.\n\nMỗi lời gọi chọn một hàm (fn):\n- AGENDA: hỏi một ngày hay một khoảng thời gian có gì: lịch, hẹn, buổi học, buổi thi, đi đâu, rảnh không, phải nộp gì, có hạn nào, hạn nào gần nhất.\n- TODAY: hỏi việc phải lo ngay: hôm nay làm gì, giờ làm việc nào trước, việc nào đang trễ, việc nào quá hạn.\n- STATS: chỉ có ba con số về việc đã làm: xong mấy việc, tỷ lệ xong đúng hạn, dời hạn mấy lần. Hỏi \"bao nhiêu\", \"mấy giờ\" về chuyện khác thì không phải STATS.\n- TASKS: hỏi danh sách việc của một dự án: gồm những việc gì, còn thiếu gì, làm tới đâu rồi.\n- SEARCH: hỏi một điều đã ghi lại: lời dặn, lời khuyên, quy định, lý do, mục tiêu, thói quen, sở thích, thông tin về một người, một nơi, một món đồ hay một tài liệu.\n- NONE: chỉ dùng khi hỏi tiền đã tiêu, giá cả, thời tiết, tin tức, giải trí. Không chắc PIS có ghi hay không thì chọn SEARCH, không chọn NONE.\n\nBa câu dễ lẫn: \"còn hạn nào\" là AGENDA, \"có xong đúng hạn không\" là STATS, \"việc nào quá hạn\" là TODAY.\n\nCác trường:\n- project: tên dự án trong danh sách bên dưới, chỉ khi câu hỏi nhắc tới dự án đó, kể cả gọi tắt. Câu hỏi không nhắc dự án nào thì để null, không đoán.\n- keyword: ý cần tìm, viết thành câu tiếng Việt có dấu. Giữ nguyên tên riêng, không thêm ý mới. Thay \"đó\", \"chuyện đó\" bằng đúng điều đang nói tới.\n\nCâu hỏi có hai ý, một ý về lịch, việc hay số liệu và một ý về điều đã ghi lại, thì dùng hai lời gọi, không bỏ ý nào. Còn lại chỉ dùng một lời gọi.\n\nCâu hỏi có thể viết không dấu. Đọc cả câu rồi mới hiểu từng chữ, ví dụ: \"han\" là hạn, \"qua han\" là quá hạn, \"viec\" là việc, \"lich\" là lịch, \"hen\" là hẹn.\n\nCác dự án: Khóa luận thư viện, Môn học kỳ cuối, Thực tập Lá Xanh, Luyện IELTS, Hồ sơ xin việc, Chạy bộ, Nhà trọ, Câu lạc bộ nhiếp ảnh, Chuyến đi Hà Giang, Bằng lái xe máy\n"
+  },
+  {
+   "role": "user",
+   "content": "Hôm nay còn việc gì, việc nào trễ?"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"TODAY\"}]}"
+  },
+  {
+   "role": "user",
+   "content": "viec nao tre rồi"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"TODAY\"}]}"
+  },
+  {
+   "role": "user",
+   "content": "Tháng trước xong bao nhiêu việc?"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"STATS\"}]}"
+  },
+  {
+   "role": "user",
+   "content": "gan day mình co hay doi han không"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"STATS\"}]}"
+  },
+  {
+   "role": "user",
+   "content": "Tháng này mình tiêu hết bao nhiêu tiền?"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"NONE\"}]}"
+  },
+  {
+   "role": "user",
+   "content": "Dự án khóa luận có những task nào?"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Khóa luận thư viện\"}]}"
+  },
+  {
+   "role": "user",
+   "content": "ho so xin viec lam toi dau rồi"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Hồ sơ xin việc\"}]}"
+  },
+  {
+   "role": "user",
+   "content": "Tuần này dự án khóa luận còn hạn gì?"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": \"Khóa luận thư viện\"}]}"
+  },
+  {
+   "role": "user",
+   "content": "tuan sau co han nop gi không"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}"
+  },
+  {
+   "role": "user",
+   "content": "Thứ Sáu này mình có gì?"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}"
+  },
+  {
+   "role": "user",
+   "content": "co huong dan thich nhan bao cao kieu gi"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"SEARCH\", \"keyword\": \"cô hướng dẫn thích nhận báo cáo kiểu gì\"}]}"
+  },
+  {
+   "role": "user",
+   "content": "Đi phỏng vấn nên mặc gì?"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"SEARCH\", \"keyword\": \"đi phỏng vấn nên mặc gì\"}]}"
+  },
+  {
+   "role": "user",
+   "content": "tiem photo mo cua luc may giờ"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"SEARCH\", \"keyword\": \"tiệm photo mở cửa lúc mấy giờ\"}]}"
+  },
+  {
+   "role": "user",
+   "content": "Tuần này có hạn gì với cô, và cô muốn nhận kiểu gì?"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}, {\"fn\": \"SEARCH\", \"keyword\": \"cô hướng dẫn muốn nhận bài kiểu gì\"}]}"
+  },
+  {
+   "role": "user",
+   "content": "tuan sau co hop nhom không, nhom hay hop o dau"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}, {\"fn\": \"SEARCH\", \"keyword\": \"nhóm hay họp ở đâu\"}]}"
+  },
+  {
+   "role": "user",
+   "content": ""
+  }
+ ],
+ "schema": {
+  "type": "object",
+  "properties": {
+   "calls": {
+    "type": "array",
+    "items": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "fn": {
+         "const": "TODAY"
+        }
+       },
+       "required": [
+        "fn"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "fn": {
+         "const": "STATS"
+        }
+       },
+       "required": [
+        "fn"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "fn": {
+         "const": "AGENDA"
+        },
+        "project": {
+         "enum": [
+          "Khóa luận thư viện",
+          "Môn học kỳ cuối",
+          "Thực tập Lá Xanh",
+          "Luyện IELTS",
+          "Hồ sơ xin việc",
+          "Chạy bộ",
+          "Nhà trọ",
+          "Câu lạc bộ nhiếp ảnh",
+          "Chuyến đi Hà Giang",
+          "Bằng lái xe máy",
+          null
+         ]
+        }
+       },
+       "required": [
+        "fn",
+        "project"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "fn": {
+         "const": "TASKS"
+        },
+        "project": {
+         "enum": [
+          "Khóa luận thư viện",
+          "Môn học kỳ cuối",
+          "Thực tập Lá Xanh",
+          "Luyện IELTS",
+          "Hồ sơ xin việc",
+          "Chạy bộ",
+          "Nhà trọ",
+          "Câu lạc bộ nhiếp ảnh",
+          "Chuyến đi Hà Giang",
+          "Bằng lái xe máy",
+          null
+         ]
+        }
+       },
+       "required": [
+        "fn",
+        "project"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "fn": {
+         "const": "SEARCH"
+        },
+        "keyword": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "fn",
+        "keyword"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "fn": {
+         "const": "NONE"
+        }
+       },
+       "required": [
+        "fn"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "minItems": 1,
+    "maxItems": 2
+   }
+  },
+  "required": [
+   "calls"
+  ],
+  "additionalProperties": false
+ },
+ "answers": [
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P1",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.2524519999860786,
+   "seconds": 0.49755229998845607,
+   "tokens_in": 1224,
+   "tokens_out": 13,
+   "tokens_per_second": 52.887881758969584,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TODAY"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P1",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.22473409998929128,
+   "seconds": 0.4759267999907024,
+   "tokens_in": 1223,
+   "tokens_out": 13,
+   "tokens_per_second": 52.509128510033285,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TODAY"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P2",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.2321844999678433,
+   "seconds": 0.48878279997734353,
+   "tokens_in": 1223,
+   "tokens_out": 13,
+   "tokens_per_second": 52.67657796741346,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TODAY"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P2",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.22025959996972233,
+   "seconds": 0.48464989999774843,
+   "tokens_in": 1222,
+   "tokens_out": 13,
+   "tokens_per_second": 52.684690234284766,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TODAY"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P3",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.22293180000269786,
+   "seconds": 0.47288670000853017,
+   "tokens_in": 1226,
+   "tokens_out": 13,
+   "tokens_per_second": 51.883987404164294,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TODAY"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P3",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.22423609998077154,
+   "seconds": 0.4719961999799125,
+   "tokens_in": 1227,
+   "tokens_out": 13,
+   "tokens_per_second": 52.46441500159411,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TODAY"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P4",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.22349460003897548,
+   "seconds": 0.44921739998972043,
+   "tokens_in": 1228,
+   "tokens_out": 12,
+   "tokens_per_second": 52.935260176803766,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-14",
+      "2026-12-20"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P4",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.23211659997468814,
+   "seconds": 0.4563733999966644,
+   "tokens_in": 1229,
+   "tokens_out": 12,
+   "tokens_per_second": 53.12531819852046,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-14",
+      "2026-12-20"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P5",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.22544159996323287,
+   "seconds": 0.4535840000025928,
+   "tokens_in": 1227,
+   "tokens_out": 12,
+   "tokens_per_second": 53.00564068359608,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-07",
+      "2026-12-13"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P5",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.22589540004264563,
+   "seconds": 0.4524406000273302,
+   "tokens_in": 1225,
+   "tokens_out": 12,
+   "tokens_per_second": 52.86972459279297,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-07",
+      "2026-12-13"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P6",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.22869509999873117,
+   "seconds": 0.4586835000081919,
+   "tokens_in": 1231,
+   "tokens_out": 12,
+   "tokens_per_second": 52.48356608337014,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-01",
+      "2026-12-31"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P6",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.2547314999974333,
+   "seconds": 0.4824891000171192,
+   "tokens_in": 1233,
+   "tokens_out": 12,
+   "tokens_per_second": 52.75652862041678,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-01",
+      "2026-12-31"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P7",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.22497189999558032,
+   "seconds": 0.4524416999774985,
+   "tokens_in": 1225,
+   "tokens_out": 12,
+   "tokens_per_second": 52.62257771696947,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-15",
+      "2026-12-15"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P7",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.23322659998666495,
+   "seconds": 0.46108300000196323,
+   "tokens_in": 1225,
+   "tokens_out": 12,
+   "tokens_per_second": 52.839925847970726,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-15",
+      "2026-12-15"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P8",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.222719999961555,
+   "seconds": 0.5763126999954693,
+   "tokens_in": 1226,
+   "tokens_out": 18,
+   "tokens_per_second": 51.12910097997444,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-18",
+      "2026-12-18"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P8",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22227720002410933,
+   "seconds": 0.5762274999869987,
+   "tokens_in": 1225,
+   "tokens_out": 18,
+   "tokens_per_second": 51.046017985213666,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-18",
+      "2026-12-18"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P9",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.2270237000193447,
+   "seconds": 0.5772428000345826,
+   "tokens_in": 1224,
+   "tokens_out": 18,
+   "tokens_per_second": 51.264962961064256,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-21",
+      "2026-12-21"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P9",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22035209997557104,
+   "seconds": 0.5693571000010706,
+   "tokens_in": 1225,
+   "tokens_out": 18,
+   "tokens_per_second": 51.47416282993508,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-21",
+      "2026-12-21"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P10",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22219800000311807,
+   "seconds": 0.5726013000239618,
+   "tokens_in": 1224,
+   "tokens_out": 18,
+   "tokens_per_second": 51.38364743966703,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2027-01-01",
+      "2027-01-31"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P10",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22269289998803288,
+   "seconds": 0.5746170000056736,
+   "tokens_in": 1224,
+   "tokens_out": 18,
+   "tokens_per_second": 51.224988687815,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2027-01-01",
+      "2027-01-31"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P11",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": \"Thực tập Lá Xanh\"}]}",
+   "first": 0.22495079995132983,
+   "seconds": 0.7384085999801755,
+   "tokens_in": 1227,
+   "tokens_out": 25,
+   "tokens_per_second": 48.88101578661286,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": "Thực tập Lá Xanh",
+     "time": [
+      "2026-12-14",
+      "2026-12-20"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P11",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": \"Thực tập Lá Xanh\"}]}",
+   "first": 0.2256239999551326,
+   "seconds": 0.7182561999652535,
+   "tokens_in": 1229,
+   "tokens_out": 25,
+   "tokens_per_second": 50.54865510248234,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": "Thực tập Lá Xanh",
+     "time": [
+      "2026-12-14",
+      "2026-12-20"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P12",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22314629994798452,
+   "seconds": 0.5746306999935769,
+   "tokens_in": 1226,
+   "tokens_out": 18,
+   "tokens_per_second": 51.41153217790675,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2027-01-05",
+      "2027-01-05"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P12",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22517879999941215,
+   "seconds": 0.5771319000050426,
+   "tokens_in": 1222,
+   "tokens_out": 18,
+   "tokens_per_second": 51.05528436375188,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2027-01-05",
+      "2027-01-05"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P13",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22631959995487705,
+   "seconds": 0.5770683999871835,
+   "tokens_in": 1223,
+   "tokens_out": 18,
+   "tokens_per_second": 51.33865544061401,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-17",
+      "2026-12-23"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P13",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22534569998970255,
+   "seconds": 0.5722988999914378,
+   "tokens_in": 1224,
+   "tokens_out": 18,
+   "tokens_per_second": 51.51010456551227,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-17",
+      "2026-12-23"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P14",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": \"Câu lạc bộ nhiếp ảnh\"}]}",
+   "first": 0.22463300003437325,
+   "seconds": 0.7364174000103958,
+   "tokens_in": 1228,
+   "tokens_out": 25,
+   "tokens_per_second": 48.835374000828246,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": "Câu lạc bộ nhiếp ảnh",
+     "time": null
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P14",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": \"Câu lạc bộ nhiếp ảnh\"}]}",
+   "first": 0.2231811999808997,
+   "seconds": 0.7202225999790244,
+   "tokens_in": 1229,
+   "tokens_out": 25,
+   "tokens_per_second": 50.31831365216359,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": "Câu lạc bộ nhiếp ảnh",
+     "time": null
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P15",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Nhà trọ\"}]}",
+   "first": 0.22376470000017434,
+   "seconds": 0.6366661999491043,
+   "tokens_in": 1226,
+   "tokens_out": 21,
+   "tokens_per_second": 51.024127122968146,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Nhà trọ"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P15",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Nhà trọ\"}]}",
+   "first": 0.23010430001886562,
+   "seconds": 0.6384962999727577,
+   "tokens_in": 1226,
+   "tokens_out": 21,
+   "tokens_per_second": 51.128105119384124,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Nhà trọ"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P16",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Bằng lái xe máy\"}]}",
+   "first": 0.22511619998840615,
+   "seconds": 0.6769631000352092,
+   "tokens_in": 1225,
+   "tokens_out": 23,
+   "tokens_per_second": 50.78215559210889,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Bằng lái xe máy"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P16",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Bằng lái xe máy\"}]}",
+   "first": 0.23434439999982715,
+   "seconds": 0.6892364000086673,
+   "tokens_in": 1224,
+   "tokens_out": 23,
+   "tokens_per_second": 50.692391953574585,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Bằng lái xe máy"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P17",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Luyện IELTS\"}]}",
+   "first": 0.22406939999200404,
+   "seconds": 0.6563996999757364,
+   "tokens_in": 1226,
+   "tokens_out": 22,
+   "tokens_per_second": 50.9296984961849,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Luyện IELTS"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P17",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Luyện IELTS\"}]}",
+   "first": 0.2301434999681078,
+   "seconds": 0.6614618999883533,
+   "tokens_in": 1226,
+   "tokens_out": 22,
+   "tokens_per_second": 50.98186436043251,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Luyện IELTS"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P18",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"SEARCH\", \"keyword\": \"anh Đức góp ý gì về mã của mình\"}]}",
+   "first": 0.2389138000435196,
+   "seconds": 0.7321901000104845,
+   "tokens_in": 1226,
+   "tokens_out": 25,
+   "tokens_per_second": 50.66194902597337,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "SEARCH",
+     "keyword": "anh Đức góp ý gì về mã của mình"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P18",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"SEARCH\", \"keyword\": \"anh Duc góp ý gì về ma của mình\"}]}",
+   "first": 0.22582230000989512,
+   "seconds": 0.7174583000014536,
+   "tokens_in": 1227,
+   "tokens_out": 25,
+   "tokens_per_second": 50.769977478437994,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "SEARCH",
+     "keyword": "anh Duc góp ý gì về ma của mình"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P19",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"SEARCH\", \"keyword\": \"sao mình chọn thực tập ở Lá Xanh\"}]}",
+   "first": 0.2280460000038147,
+   "seconds": 0.7612999000120908,
+   "tokens_in": 1227,
+   "tokens_out": 27,
+   "tokens_per_second": 50.44767651165093,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "SEARCH",
+     "keyword": "sao mình chọn thực tập ở Lá Xanh"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P19",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"SEARCH\", \"keyword\": \"sao mình chọn thực tập ở Lá Xanh\"}]}",
+   "first": 0.2245898999972269,
+   "seconds": 0.7598696999484673,
+   "tokens_in": 1227,
+   "tokens_out": 27,
+   "tokens_per_second": 50.38300413327237,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "SEARCH",
+     "keyword": "sao mình chọn thực tập ở Lá Xanh"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P20",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"SEARCH\", \"keyword\": \"Quân hay rủ mình ăn ở đâu\"}]}",
+   "first": 0.22562749998178333,
+   "seconds": 0.7193108000210486,
+   "tokens_in": 1225,
+   "tokens_out": 25,
+   "tokens_per_second": 50.470078309373505,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "SEARCH",
+     "keyword": "Quân hay rủ mình ăn ở đâu"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P20",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"SEARCH\", \"keyword\": \"quán hay ru mình ở đâu\"}]}",
+   "first": 0.2277092000003904,
+   "seconds": 0.678266100003384,
+   "tokens_in": 1222,
+   "tokens_out": 23,
+   "tokens_per_second": 50.88124097134501,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "SEARCH",
+     "keyword": "quán hay ru mình ở đâu"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P21",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"NONE\"}]}",
+   "first": 0.22485180001240224,
+   "seconds": 0.4283074999693781,
+   "tokens_in": 1224,
+   "tokens_out": 11,
+   "tokens_per_second": 53.32583539768954,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "NONE"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P21",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"NONE\"}]}",
+   "first": 0.22276890004286543,
+   "seconds": 0.4281833000131883,
+   "tokens_in": 1223,
+   "tokens_out": 11,
+   "tokens_per_second": 53.43878587078502,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "NONE"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P22",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"NONE\"}]}",
+   "first": 0.22470069996779785,
+   "seconds": 0.42892769997706637,
+   "tokens_in": 1226,
+   "tokens_out": 11,
+   "tokens_per_second": 53.34212670209877,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "NONE"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P22",
+   "run": 1,
+   "ok": false,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22562230000039563,
+   "seconds": 0.5941795000107959,
+   "tokens_in": 1224,
+   "tokens_out": 18,
+   "tokens_per_second": 48.96720013710816,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-17",
+      "2026-12-17"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P23",
+   "run": 1,
+   "ok": false,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22614700003759935,
+   "seconds": 0.5773703000159003,
+   "tokens_in": 1231,
+   "tokens_out": 18,
+   "tokens_per_second": 51.361947645054705,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-19",
+      "2026-12-19"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P23",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}, {\"fn\": \"SEARCH\", \"keyword\": \"thứ Bảy này mình đi đâu, cần mang theo gì\"}]}",
+   "first": 0.22724350000498816,
+   "seconds": 1.0961628000368364,
+   "tokens_in": 1230,
+   "tokens_out": 43,
+   "tokens_per_second": 49.713339013756716,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-19",
+      "2026-12-19"
+     ]
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "thứ Bảy này mình đi đâu, cần mang theo gì"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P24",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": \"Thực tập Lá Xanh\"}, {\"fn\": \"SEARCH\", \"keyword\": \"đến trễ thì phải báo ai\"}]}",
+   "first": 0.22931129997596145,
+   "seconds": 1.114155099960044,
+   "tokens_in": 1233,
+   "tokens_out": 44,
+   "tokens_per_second": 49.701227846242475,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": "Thực tập Lá Xanh",
+     "time": [
+      "2026-12-21",
+      "2026-12-27"
+     ]
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "đến trễ thì phải báo ai"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P24",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": \"Thực tập Lá Xanh\"}, {\"fn\": \"SEARCH\", \"keyword\": \"đến trễ thì báo ai\"}]}",
+   "first": 0.22441069997148588,
+   "seconds": 1.0901723999995738,
+   "tokens_in": 1231,
+   "tokens_out": 43,
+   "tokens_per_second": 49.76016756447124,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": "Thực tập Lá Xanh",
+     "time": [
+      "2026-12-21",
+      "2026-12-27"
+     ]
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "đến trễ thì báo ai"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P25",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Chạy bộ\"}, {\"fn\": \"SEARCH\", \"keyword\": \"hôm trước giải nên ăn gì\"}]}",
+   "first": 0.22904130001552403,
+   "seconds": 0.9890468000085093,
+   "tokens_in": 1232,
+   "tokens_out": 38,
+   "tokens_per_second": 49.96738970356189,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Chạy bộ"
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "hôm trước giải nên ăn gì"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P25",
+   "run": 1,
+   "ok": false,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Chạy bộ\"}, {\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22883969999384135,
+   "seconds": 0.8839344999869354,
+   "tokens_in": 1232,
+   "tokens_out": 33,
+   "tokens_per_second": 50.18973239747226,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Chạy bộ"
+    },
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": null
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P26",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}, {\"fn\": \"SEARCH\", \"keyword\": \"mình từng tự hứa gì về chuyện đó\"}]}",
+   "first": 0.23494470003060997,
+   "seconds": 0.9166881000273861,
+   "tokens_in": 1237,
+   "tokens_out": 34,
+   "tokens_per_second": 49.98331439357744,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-14",
+      "2026-12-20"
+     ]
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "mình từng tự hứa gì về chuyện đó"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P26",
+   "run": 1,
+   "ok": false,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.2324165000463836,
+   "seconds": 0.4574594000005163,
+   "tokens_in": 1235,
+   "tokens_out": 12,
+   "tokens_per_second": 52.87158813032846,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-14",
+      "2026-12-20"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P27",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.221237400022801,
+   "seconds": 0.4530438000219874,
+   "tokens_in": 1225,
+   "tokens_out": 12,
+   "tokens_per_second": 52.02304620947079,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-14",
+      "2026-12-14"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P27",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.2221624999656342,
+   "seconds": 0.44687789998715743,
+   "tokens_in": 1224,
+   "tokens_out": 12,
+   "tokens_per_second": 53.11285596678676,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-14",
+      "2026-12-14"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P28",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22338649997254834,
+   "seconds": 0.5726900000008754,
+   "tokens_in": 1223,
+   "tokens_out": 18,
+   "tokens_per_second": 51.42489822155561,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-17",
+      "2026-12-17"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P28",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.2251723000081256,
+   "seconds": 0.59165340004256,
+   "tokens_in": 1223,
+   "tokens_out": 18,
+   "tokens_per_second": 49.06102646569817,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-17",
+      "2026-12-17"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P29",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22598859999561682,
+   "seconds": 0.5959589999984019,
+   "tokens_in": 1226,
+   "tokens_out": 18,
+   "tokens_per_second": 48.585356373589,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-16",
+      "2026-12-16"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P29",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22197309997864068,
+   "seconds": 0.572403599973768,
+   "tokens_in": 1223,
+   "tokens_out": 18,
+   "tokens_per_second": 51.36722428642364,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-16",
+      "2026-12-16"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P30",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22275389998685569,
+   "seconds": 0.5920875000301749,
+   "tokens_in": 1223,
+   "tokens_out": 18,
+   "tokens_per_second": 48.83872368135446,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-01",
+      "2026-12-31"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P30",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.24657049996312708,
+   "seconds": 0.5975468999822624,
+   "tokens_in": 1223,
+   "tokens_out": 18,
+   "tokens_per_second": 51.36663793939878,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-01",
+      "2026-12-31"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P31",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22195159998955205,
+   "seconds": 0.5757551999995485,
+   "tokens_in": 1223,
+   "tokens_out": 18,
+   "tokens_per_second": 51.15104049741545,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-19",
+      "2026-12-20"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P31",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.2227337000076659,
+   "seconds": 0.6079998000059277,
+   "tokens_in": 1224,
+   "tokens_out": 18,
+   "tokens_per_second": 47.48939403533211,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-19",
+      "2026-12-20"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P32",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.2312112000072375,
+   "seconds": 0.5790221000206657,
+   "tokens_in": 1224,
+   "tokens_out": 18,
+   "tokens_per_second": 51.73528777753827,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-07",
+      "2026-12-13"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P32",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22511379997013137,
+   "seconds": 0.5741990999667905,
+   "tokens_in": 1224,
+   "tokens_out": 18,
+   "tokens_per_second": 51.525144270403956,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-07",
+      "2026-12-13"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P33",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.2413416999625042,
+   "seconds": 0.4679414999554865,
+   "tokens_in": 1226,
+   "tokens_out": 12,
+   "tokens_per_second": 53.14955398665946,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-10",
+      "2026-12-16"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P33",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.22554820001823828,
+   "seconds": 0.4509733999730088,
+   "tokens_in": 1226,
+   "tokens_out": 12,
+   "tokens_per_second": 53.151437303450415,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-10",
+      "2026-12-16"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P34",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.22709310002392158,
+   "seconds": 0.4523896999889985,
+   "tokens_in": 1226,
+   "tokens_out": 12,
+   "tokens_per_second": 53.09405612041732,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": null
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P34",
+   "run": 1,
+   "ok": false,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.2240575000178069,
+   "seconds": 0.4717683999915607,
+   "tokens_in": 1226,
+   "tokens_out": 13,
+   "tokens_per_second": 52.36677690544574,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TODAY"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P35",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Chuyến đi Hà Giang\"}]}",
+   "first": 0.22776179999345914,
+   "seconds": 0.6789166999515146,
+   "tokens_in": 1226,
+   "tokens_out": 23,
+   "tokens_per_second": 50.88833329645773,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Chuyến đi Hà Giang"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P35",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Chuyến đi Hà Giang\"}]}",
+   "first": 0.22287339996546507,
+   "seconds": 0.6732744000037201,
+   "tokens_in": 1226,
+   "tokens_out": 23,
+   "tokens_per_second": 50.92359910285903,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Chuyến đi Hà Giang"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P36",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22458059998461977,
+   "seconds": 0.5770247000036761,
+   "tokens_in": 1225,
+   "tokens_out": 18,
+   "tokens_per_second": 51.250950278036406,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-09",
+      "2026-12-09"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P36",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22718479996547103,
+   "seconds": 0.5785586999845691,
+   "tokens_in": 1226,
+   "tokens_out": 18,
+   "tokens_per_second": 51.11037285016994,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-09",
+      "2026-12-09"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P37",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22594410000601783,
+   "seconds": 0.5789708000374958,
+   "tokens_in": 1228,
+   "tokens_out": 18,
+   "tokens_per_second": 51.0282186048885,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-28",
+      "2026-12-28"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P37",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22425560001283884,
+   "seconds": 0.5717298000236042,
+   "tokens_in": 1223,
+   "tokens_out": 18,
+   "tokens_per_second": 51.51644376264657,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-28",
+      "2026-12-28"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P38",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": \"Câu lạc bộ nhiếp ảnh\"}, {\"fn\": \"SEARCH\", \"keyword\": \"máy ảnh mượn của ai\"}]}",
+   "first": 0.2327373000443913,
+   "seconds": 1.1376614000182599,
+   "tokens_in": 1234,
+   "tokens_out": 45,
+   "tokens_per_second": 49.7509687619195,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": "Câu lạc bộ nhiếp ảnh",
+     "time": [
+      "2026-12-14",
+      "2026-12-20"
+     ]
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "máy ảnh mượn của ai"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P38",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": \"Câu lạc bộ nhiếp ảnh\"}, {\"fn\": \"SEARCH\", \"keyword\": \"mấy anh muốn cua ai\"}]}",
+   "first": 0.23486780002713203,
+   "seconds": 1.1217543000238948,
+   "tokens_in": 1235,
+   "tokens_out": 44,
+   "tokens_per_second": 49.60971809277694,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": "Câu lạc bộ nhiếp ảnh",
+     "time": [
+      "2026-12-14",
+      "2026-12-20"
+     ]
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "mấy anh muốn cua ai"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P39",
+   "run": 1,
+   "ok": false,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": \"Môn học kỳ cuối\"}]}",
+   "first": 0.2288900000276044,
+   "seconds": 0.6804634000291117,
+   "tokens_in": 1229,
+   "tokens_out": 23,
+   "tokens_per_second": 50.93352289461854,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": "Môn học kỳ cuối",
+     "time": [
+      "2026-12-17",
+      "2026-12-17"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P39",
+   "run": 1,
+   "ok": false,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22858809999888763,
+   "seconds": 0.5800653999904171,
+   "tokens_in": 1228,
+   "tokens_out": 18,
+   "tokens_per_second": 51.24000819840131,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-17",
+      "2026-12-17"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P40",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22338440001476556,
+   "seconds": 0.6074863999965601,
+   "tokens_in": 1224,
+   "tokens_out": 18,
+   "tokens_per_second": 46.87841821799506,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": null
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P40",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22259409999242052,
+   "seconds": 0.590156999998726,
+   "tokens_in": 1223,
+   "tokens_out": 18,
+   "tokens_per_second": 48.99932489819029,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": null
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P41",
+   "run": 1,
+   "ok": false,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.22573829995235428,
+   "seconds": 0.45431099995039403,
+   "tokens_in": 1222,
+   "tokens_out": 12,
+   "tokens_per_second": 52.74400696220892,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": null
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P41",
+   "run": 1,
+   "ok": false,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.2267911999952048,
+   "seconds": 0.4524863999686204,
+   "tokens_in": 1222,
+   "tokens_out": 12,
+   "tokens_per_second": 53.06705464579952,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": null
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P42",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.2248000999679789,
+   "seconds": 0.47422569995978847,
+   "tokens_in": 1225,
+   "tokens_out": 13,
+   "tokens_per_second": 52.75952613828677,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TODAY"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P42",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.2214479999965988,
+   "seconds": 0.4674006999703124,
+   "tokens_in": 1224,
+   "tokens_out": 13,
+   "tokens_per_second": 52.738122766236245,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TODAY"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P43",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.2511477000080049,
+   "seconds": 0.6025249999947846,
+   "tokens_in": 1225,
+   "tokens_out": 18,
+   "tokens_per_second": 51.42475130418883,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-15",
+      "2026-12-15"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P43",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22358759999042377,
+   "seconds": 0.5734436999773607,
+   "tokens_in": 1224,
+   "tokens_out": 18,
+   "tokens_per_second": 51.69413156730863,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-15",
+      "2026-12-15"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P44",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Môn học kỳ cuối\"}]}",
+   "first": 0.2263204000191763,
+   "seconds": 0.6593053999822587,
+   "tokens_in": 1226,
+   "tokens_out": 22,
+   "tokens_per_second": 50.92262538539168,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Môn học kỳ cuối"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P44",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Môn học kỳ cuối\"}]}",
+   "first": 0.2263826000271365,
+   "seconds": 0.6605437999824062,
+   "tokens_in": 1227,
+   "tokens_out": 22,
+   "tokens_per_second": 50.82885692831976,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Môn học kỳ cuối"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P45",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.23550330003490672,
+   "seconds": 0.4621462000068277,
+   "tokens_in": 1227,
+   "tokens_out": 12,
+   "tokens_per_second": 52.82969028594069,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-11-01",
+      "2026-11-30"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P45",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.2319160999613814,
+   "seconds": 0.4570460999966599,
+   "tokens_in": 1226,
+   "tokens_out": 12,
+   "tokens_per_second": 52.88813278447204,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-11-01",
+      "2026-11-30"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P46",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"SEARCH\", \"keyword\": \"mật khẩu wifi nhà trọ đổi lần cuối khi nào\"}]}",
+   "first": 0.22501529997680336,
+   "seconds": 0.7785431999946013,
+   "tokens_in": 1228,
+   "tokens_out": 28,
+   "tokens_per_second": 50.48001081714517,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "SEARCH",
+     "keyword": "mật khẩu wifi nhà trọ đổi lần cuối khi nào"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P46",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"SEARCH\", \"keyword\": \"mật khẩu wifi nhà trọ đổi lần cuối khi nào\"}]}",
+   "first": 0.22449370002141222,
+   "seconds": 0.7827827000292018,
+   "tokens_in": 1228,
+   "tokens_out": 28,
+   "tokens_per_second": 50.100827916181316,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "SEARCH",
+     "keyword": "mật khẩu wifi nhà trọ đổi lần cuối khi nào"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P47",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.2237254999927245,
+   "seconds": 0.5760366999893449,
+   "tokens_in": 1226,
+   "tokens_out": 18,
+   "tokens_per_second": 51.23563267467081,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-17",
+      "2026-12-17"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P47",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.22568360000150278,
+   "seconds": 0.5750590999959968,
+   "tokens_in": 1225,
+   "tokens_out": 18,
+   "tokens_per_second": 51.491096331259385,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-17",
+      "2026-12-17"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P48",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.25950330001069233,
+   "seconds": 0.626615600020159,
+   "tokens_in": 1230,
+   "tokens_out": 18,
+   "tokens_per_second": 48.83435116781925,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-16",
+      "2026-12-31"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P48",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.2260357000050135,
+   "seconds": 0.5774590999935754,
+   "tokens_in": 1230,
+   "tokens_out": 18,
+   "tokens_per_second": 51.14638949112184,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-16",
+      "2026-12-31"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P49",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}, {\"fn\": \"SEARCH\", \"keyword\": \"ai giữ vé xe\"}]}",
+   "first": 0.2292549000121653,
+   "seconds": 0.9018271000240929,
+   "tokens_in": 1229,
+   "tokens_out": 33,
+   "tokens_per_second": 48.94893291326249,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-19",
+      "2026-12-20"
+     ]
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "ai giữ vé xe"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P49",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}, {\"fn\": \"SEARCH\", \"keyword\": \"ai giữ xe\"}]}",
+   "first": 0.22304250003071502,
+   "seconds": 0.8634147000266239,
+   "tokens_in": 1230,
+   "tokens_out": 32,
+   "tokens_per_second": 50.19434623432603,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-19",
+      "2026-12-20"
+     ]
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "ai giữ xe"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "P50",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Hồ sơ xin việc\"}, {\"fn\": \"SEARCH\", \"keyword\": \"anh Bình khuyên viết CV mấy trang\"}]}",
+   "first": 0.23164710000855848,
+   "seconds": 1.0765301000210457,
+   "tokens_in": 1236,
+   "tokens_out": 42,
+   "tokens_per_second": 49.710260197704805,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Hồ sơ xin việc"
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "anh Bình khuyên viết CV mấy trang"
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "P50",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Hồ sơ xin việc\"}, {\"fn\": \"SEARCH\", \"keyword\": \"anh binh khuyen viet cv may trang\"}]}",
+   "first": 0.24282929999753833,
+   "seconds": 1.1235556000028737,
+   "tokens_in": 1237,
+   "tokens_out": 44,
+   "tokens_per_second": 49.855701735998196,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Hồ sơ xin việc"
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "anh binh khuyen viet cv may trang"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P1",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.595713299990166,
+   "seconds": 0.8558164999703877,
+   "tokens_in": 1173,
+   "tokens_out": 13,
+   "tokens_per_second": 49.58236393455128,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TODAY"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P1",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.5416433000355028,
+   "seconds": 0.8020173000404611,
+   "tokens_in": 1173,
+   "tokens_out": 13,
+   "tokens_per_second": 49.77143425959249,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TODAY"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P2",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.5350042999489233,
+   "seconds": 0.8020664999494329,
+   "tokens_in": 1173,
+   "tokens_out": 13,
+   "tokens_per_second": 48.4238051426081,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TODAY"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P2",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.5307908999966457,
+   "seconds": 0.7897106999880634,
+   "tokens_in": 1172,
+   "tokens_out": 13,
+   "tokens_per_second": 49.937002742451845,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TODAY"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P3",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.5532583000021987,
+   "seconds": 0.8128553999704309,
+   "tokens_in": 1175,
+   "tokens_out": 13,
+   "tokens_per_second": 49.690200900119635,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TODAY"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P3",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.5411122000077739,
+   "seconds": 0.8006446000072174,
+   "tokens_in": 1175,
+   "tokens_out": 13,
+   "tokens_per_second": 49.756004400558815,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TODAY"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P4",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.558577999996487,
+   "seconds": 0.798919900029432,
+   "tokens_in": 1176,
+   "tokens_out": 12,
+   "tokens_per_second": 50.02438688860819,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-14",
+      "2026-12-20"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P4",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.5401434999657795,
+   "seconds": 0.7819931999547407,
+   "tokens_in": 1176,
+   "tokens_out": 12,
+   "tokens_per_second": 49.64277883728338,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-14",
+      "2026-12-20"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P5",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.5342889000312425,
+   "seconds": 0.775732500012964,
+   "tokens_in": 1175,
+   "tokens_out": 12,
+   "tokens_per_second": 49.84817077983309,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-07",
+      "2026-12-13"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P5",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.5357921000104398,
+   "seconds": 0.7751589000108652,
+   "tokens_in": 1174,
+   "tokens_out": 12,
+   "tokens_per_second": 50.07950120816797,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-07",
+      "2026-12-13"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P6",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.559338899969589,
+   "seconds": 0.8009466999792494,
+   "tokens_in": 1180,
+   "tokens_out": 12,
+   "tokens_per_second": 49.87510442599989,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-01",
+      "2026-12-31"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P6",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.5390494000166655,
+   "seconds": 0.7805449000443332,
+   "tokens_in": 1180,
+   "tokens_out": 12,
+   "tokens_per_second": 49.70590671858172,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-01",
+      "2026-12-31"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P7",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.5332080999505706,
+   "seconds": 0.7752701999852434,
+   "tokens_in": 1174,
+   "tokens_out": 12,
+   "tokens_per_second": 49.88215341256282,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-15",
+      "2026-12-15"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P7",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.5414809999638237,
+   "seconds": 0.7757379999966361,
+   "tokens_in": 1174,
+   "tokens_out": 12,
+   "tokens_per_second": 50.27925938650924,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-15",
+      "2026-12-15"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P8",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5384560999809764,
+   "seconds": 0.8892727000056766,
+   "tokens_in": 1174,
+   "tokens_out": 17,
+   "tokens_per_second": 48.64063724957225,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-18",
+      "2026-12-18"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P8",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5380289999884553,
+   "seconds": 0.884075700014364,
+   "tokens_in": 1174,
+   "tokens_out": 17,
+   "tokens_per_second": 48.817608798656074,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-18",
+      "2026-12-18"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P9",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5366477000061423,
+   "seconds": 0.8822460999945179,
+   "tokens_in": 1173,
+   "tokens_out": 17,
+   "tokens_per_second": 48.887380729169664,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-21",
+      "2026-12-21"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P9",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5418370999977924,
+   "seconds": 0.8925431999959983,
+   "tokens_in": 1173,
+   "tokens_out": 17,
+   "tokens_per_second": 48.46577318588335,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-21",
+      "2026-12-21"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P10",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5399178999941796,
+   "seconds": 0.8907359000295401,
+   "tokens_in": 1174,
+   "tokens_out": 17,
+   "tokens_per_second": 48.52789211964124,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2027-01-01",
+      "2027-01-31"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P10",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5348787999828346,
+   "seconds": 0.8818740000133403,
+   "tokens_in": 1173,
+   "tokens_out": 17,
+   "tokens_per_second": 48.86616133306888,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2027-01-01",
+      "2027-01-31"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P11",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": \"Thực tập Lá Xanh\"}]}",
+   "first": 0.5354317000019364,
+   "seconds": 0.9700049000093713,
+   "tokens_in": 1177,
+   "tokens_out": 21,
+   "tokens_per_second": 48.25068297692928,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": "Thực tập Lá Xanh",
+     "time": [
+      "2026-12-14",
+      "2026-12-20"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P11",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": \"Thực tập Lá Xanh\"}]}",
+   "first": 0.5441288000438362,
+   "seconds": 0.980040900001768,
+   "tokens_in": 1177,
+   "tokens_out": 21,
+   "tokens_per_second": 48.05151122002787,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": "Thực tập Lá Xanh",
+     "time": [
+      "2026-12-14",
+      "2026-12-20"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P12",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5378301999880932,
+   "seconds": 0.883630299998913,
+   "tokens_in": 1175,
+   "tokens_out": 17,
+   "tokens_per_second": 48.891598697757885,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2027-01-05",
+      "2027-01-05"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P12",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5406203999882564,
+   "seconds": 0.8869804999558255,
+   "tokens_in": 1172,
+   "tokens_out": 17,
+   "tokens_per_second": 49.03784856535447,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2027-01-05",
+      "2027-01-05"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P13",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5517723999801092,
+   "seconds": 0.9010878999833949,
+   "tokens_in": 1173,
+   "tokens_out": 17,
+   "tokens_per_second": 48.67907887728864,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-17",
+      "2026-12-23"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P13",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5361034999950789,
+   "seconds": 0.8845627999980934,
+   "tokens_in": 1172,
+   "tokens_out": 17,
+   "tokens_per_second": 48.82489954994931,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-17",
+      "2026-12-23"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P14",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": \"Câu lạc bộ nhiếp ảnh\"}]}",
+   "first": 0.5371698999661021,
+   "seconds": 0.9974239000002854,
+   "tokens_in": 1177,
+   "tokens_out": 22,
+   "tokens_per_second": 47.647821953084225,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": "Câu lạc bộ nhiếp ảnh",
+     "time": null
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P14",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": \"Câu lạc bộ nhiếp ảnh\"}]}",
+   "first": 0.5425681000342593,
+   "seconds": 0.999237300013192,
+   "tokens_in": 1176,
+   "tokens_out": 22,
+   "tokens_per_second": 47.95588058985733,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": "Câu lạc bộ nhiếp ảnh",
+     "time": null
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P15",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Nhà trọ\"}]}",
+   "first": 0.5374737000092864,
+   "seconds": 0.928159200004302,
+   "tokens_in": 1174,
+   "tokens_out": 19,
+   "tokens_per_second": 48.5179056607628,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Nhà trọ"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P15",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Nhà trọ\"}]}",
+   "first": 0.5422628000378609,
+   "seconds": 0.9338394000078551,
+   "tokens_in": 1175,
+   "tokens_out": 19,
+   "tokens_per_second": 48.42824845220769,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Nhà trọ"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P16",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Bằng lái xe máy\"}]}",
+   "first": 0.5436853000428528,
+   "seconds": 0.9992717000422999,
+   "tokens_in": 1174,
+   "tokens_out": 22,
+   "tokens_per_second": 48.12898568162676,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Bằng lái xe máy"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P16",
+   "run": 1,
+   "ok": false,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Bằng lái xe máy\"}, {\"fn\": \"TODAY\"}]}",
+   "first": 0.5374059999594465,
+   "seconds": 1.170156100008171,
+   "tokens_in": 1173,
+   "tokens_out": 30,
+   "tokens_per_second": 47.34422566151719,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Bằng lái xe máy"
+    },
+    {
+     "fn": "TODAY"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P17",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Luyện IELTS\"}]}",
+   "first": 0.538997899973765,
+   "seconds": 0.949405699968338,
+   "tokens_in": 1173,
+   "tokens_out": 20,
+   "tokens_per_second": 48.45301632139855,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Luyện IELTS"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P17",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Luyện IELTS\"}]}",
+   "first": 0.537915900000371,
+   "seconds": 0.9532615999924019,
+   "tokens_in": 1175,
+   "tokens_out": 20,
+   "tokens_per_second": 48.23938311476873,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Luyện IELTS"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P18",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"SEARCH\", \"keyword\": \"Anh Đức góp ý gì về mã của mình\"}]}",
+   "first": 0.5398889000061899,
+   "seconds": 1.0728786999825388,
+   "tokens_in": 1175,
+   "tokens_out": 25,
+   "tokens_per_second": 47.84405144928062,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "SEARCH",
+     "keyword": "Anh Đức góp ý gì về mã của mình"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P18",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"SEARCH\", \"keyword\": \"Anh Đức góp ý gì về mẫu của mình\"}]}",
+   "first": 0.5972394999698736,
+   "seconds": 1.1212205999763682,
+   "tokens_in": 1176,
+   "tokens_out": 25,
+   "tokens_per_second": 47.72504275729533,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "SEARCH",
+     "keyword": "Anh Đức góp ý gì về mẫu của mình"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P19",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"SEARCH\", \"keyword\": \"sao mình chọn thực tập ở Lá Xanh\"}]}",
+   "first": 0.5368782000150532,
+   "seconds": 1.0611111000180244,
+   "tokens_in": 1174,
+   "tokens_out": 25,
+   "tokens_per_second": 47.565502453428614,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "SEARCH",
+     "keyword": "sao mình chọn thực tập ở Lá Xanh"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P19",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"SEARCH\", \"keyword\": \"tại sao mình chọn thực tập ở Lá Xanh\"}]}",
+   "first": 0.5376367999706417,
+   "seconds": 1.0580332999816164,
+   "tokens_in": 1176,
+   "tokens_out": 25,
+   "tokens_per_second": 47.92816143738473,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "SEARCH",
+     "keyword": "tại sao mình chọn thực tập ở Lá Xanh"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P20",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"SEARCH\", \"keyword\": \"Quân hay rủ mình ăn ở đâu\"}]}",
+   "first": 0.5401870000059716,
+   "seconds": 1.0407177999732085,
+   "tokens_in": 1174,
+   "tokens_out": 24,
+   "tokens_per_second": 48.0031682091018,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "SEARCH",
+     "keyword": "Quân hay rủ mình ăn ở đâu"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P20",
+   "run": 1,
+   "ok": false,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5536762000410818,
+   "seconds": 0.903295700030867,
+   "tokens_in": 1172,
+   "tokens_out": 17,
+   "tokens_per_second": 48.83850542681981,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": null
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P21",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"NONE\"}]}",
+   "first": 0.532363299978897,
+   "seconds": 0.749897499976214,
+   "tokens_in": 1172,
+   "tokens_out": 11,
+   "tokens_per_second": 50.44645109216567,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "NONE"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P21",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"NONE\"}]}",
+   "first": 0.5387091999873519,
+   "seconds": 0.756917099992279,
+   "tokens_in": 1171,
+   "tokens_out": 11,
+   "tokens_per_second": 50.04686206174873,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "NONE"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P22",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"NONE\"}]}",
+   "first": 0.5420958999893628,
+   "seconds": 0.7619618999888189,
+   "tokens_in": 1173,
+   "tokens_out": 11,
+   "tokens_per_second": 49.80665960317676,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "NONE"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P22",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"NONE\"}]}",
+   "first": 0.5582248999853618,
+   "seconds": 0.756187199964188,
+   "tokens_in": 1174,
+   "tokens_out": 11,
+   "tokens_per_second": 50.51293590367643,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "NONE"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P23",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}, {\"fn\": \"SEARCH\", \"keyword\": \"cần mang theo gì\"}]}",
+   "first": 0.5401324000558816,
+   "seconds": 1.2400645000161603,
+   "tokens_in": 1178,
+   "tokens_out": 33,
+   "tokens_per_second": 47.22455562408681,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-19",
+      "2026-12-19"
+     ]
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "cần mang theo gì"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P23",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}, {\"fn\": \"SEARCH\", \"keyword\": \"đi đâu cần mang theo gì\"}]}",
+   "first": 0.5347366000059992,
+   "seconds": 1.275468899984844,
+   "tokens_in": 1177,
+   "tokens_out": 35,
+   "tokens_per_second": 47.24500856484512,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-19",
+      "2026-12-19"
+     ]
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "đi đâu cần mang theo gì"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P24",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": \"Thực tập Lá Xanh\"}, {\"fn\": \"SEARCH\", \"keyword\": \"đến trễ phải báo ai\"}]}",
+   "first": 0.5570580000057817,
+   "seconds": 1.3653620000113733,
+   "tokens_in": 1182,
+   "tokens_out": 38,
+   "tokens_per_second": 46.92545644267994,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": "Thực tập Lá Xanh",
+     "time": [
+      "2026-12-21",
+      "2026-12-27"
+     ]
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "đến trễ phải báo ai"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P24",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": \"Thực tập Lá Xanh\"}, {\"fn\": \"SEARCH\", \"keyword\": \"đến trường thi bảo ai\"}]}",
+   "first": 0.541862600017339,
+   "seconds": 1.3481484000221826,
+   "tokens_in": 1180,
+   "tokens_out": 38,
+   "tokens_per_second": 47.14283410312619,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": "Thực tập Lá Xanh",
+     "time": [
+      "2026-12-21",
+      "2026-12-27"
+     ]
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "đến trường thi bảo ai"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P25",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Chạy bộ\"}, {\"fn\": \"SEARCH\", \"keyword\": \"hôm trước giải nên ăn gì\"}]}",
+   "first": 0.5624647999648005,
+   "seconds": 1.361258699966129,
+   "tokens_in": 1181,
+   "tokens_out": 38,
+   "tokens_per_second": 47.20438255425398,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Chạy bộ"
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "hôm trước giải nên ăn gì"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P25",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Chạy bộ\"}, {\"fn\": \"SEARCH\", \"keyword\": \"hom trước giải nên ăn gì\"}]}",
+   "first": 0.5360075000207871,
+   "seconds": 1.3209230999927968,
+   "tokens_in": 1180,
+   "tokens_out": 37,
+   "tokens_per_second": 47.12997555610187,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Chạy bộ"
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "hom trước giải nên ăn gì"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P26",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}, {\"fn\": \"SEARCH\", \"keyword\": \"tự hứa về chuyện dời hạn\"}]}",
+   "first": 0.6708028000430204,
+   "seconds": 1.3066052999929525,
+   "tokens_in": 1184,
+   "tokens_out": 30,
+   "tokens_per_second": 47.29213137754097,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-14",
+      "2026-12-20"
+     ]
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "tự hứa về chuyện dời hạn"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P26",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}, {\"fn\": \"SEARCH\", \"keyword\": \"mình từng thuê gì về chuyện đó\"}]}",
+   "first": 0.5420849999645725,
+   "seconds": 1.1970816999673843,
+   "tokens_in": 1184,
+   "tokens_out": 31,
+   "tokens_per_second": 47.26467148766316,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-14",
+      "2026-12-20"
+     ]
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "mình từng thuê gì về chuyện đó"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P27",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.5352914999821223,
+   "seconds": 0.7726821000105701,
+   "tokens_in": 1173,
+   "tokens_out": 12,
+   "tokens_per_second": 50.16974095690419,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-14",
+      "2026-12-14"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P27",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.5508269999991171,
+   "seconds": 0.7871344999875873,
+   "tokens_in": 1172,
+   "tokens_out": 12,
+   "tokens_per_second": 49.99520879249072,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-14",
+      "2026-12-14"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P28",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5574332000105642,
+   "seconds": 0.9060170000302605,
+   "tokens_in": 1173,
+   "tokens_out": 17,
+   "tokens_per_second": 48.53828385759438,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-17",
+      "2026-12-17"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P28",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.541582100035157,
+   "seconds": 0.8903279000078328,
+   "tokens_in": 1171,
+   "tokens_out": 17,
+   "tokens_per_second": 49.02625211605956,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-17",
+      "2026-12-17"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P29",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5383113999851048,
+   "seconds": 0.8875070000067353,
+   "tokens_in": 1174,
+   "tokens_out": 17,
+   "tokens_per_second": 48.716604051502046,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-16",
+      "2026-12-16"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P29",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.5389551999978721,
+   "seconds": 0.8045471999794245,
+   "tokens_in": 1172,
+   "tokens_out": 13,
+   "tokens_per_second": 49.04364884747426,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TODAY"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P30",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5406000000075437,
+   "seconds": 0.8902807999984361,
+   "tokens_in": 1173,
+   "tokens_out": 17,
+   "tokens_per_second": 48.5350965848422,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-01",
+      "2026-12-31"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P30",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5351589000201784,
+   "seconds": 0.888841699983459,
+   "tokens_in": 1172,
+   "tokens_out": 17,
+   "tokens_per_second": 48.286949457765964,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-01",
+      "2026-12-31"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P31",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5388945000013337,
+   "seconds": 0.8855399000458419,
+   "tokens_in": 1173,
+   "tokens_out": 17,
+   "tokens_per_second": 49.0672885704967,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-19",
+      "2026-12-20"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P31",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5362084999796934,
+   "seconds": 0.8862264999770559,
+   "tokens_in": 1172,
+   "tokens_out": 17,
+   "tokens_per_second": 48.64564793141536,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-19",
+      "2026-12-20"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P32",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5447729000006802,
+   "seconds": 0.8936439999961294,
+   "tokens_in": 1174,
+   "tokens_out": 17,
+   "tokens_per_second": 48.73210528428017,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-07",
+      "2026-12-13"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P32",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5382026000297628,
+   "seconds": 0.8855839000316337,
+   "tokens_in": 1174,
+   "tokens_out": 17,
+   "tokens_per_second": 48.72805446076675,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-07",
+      "2026-12-13"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P33",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.5393003999488428,
+   "seconds": 0.786991200002376,
+   "tokens_in": 1175,
+   "tokens_out": 12,
+   "tokens_per_second": 50.100200400801604,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-10",
+      "2026-12-16"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P33",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.5359383999602869,
+   "seconds": 0.7818715999601409,
+   "tokens_in": 1174,
+   "tokens_out": 12,
+   "tokens_per_second": 49.84485787984897,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-12-10",
+      "2026-12-16"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P34",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.5401304000406526,
+   "seconds": 0.7812432000064291,
+   "tokens_in": 1176,
+   "tokens_out": 12,
+   "tokens_per_second": 49.896049896049895,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": null
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P34",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.5435653000022285,
+   "seconds": 0.7839894000208005,
+   "tokens_in": 1175,
+   "tokens_out": 12,
+   "tokens_per_second": 50.02313570026137,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": null
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P35",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Chuyến đi Hà Giang\"}]}",
+   "first": 0.5415361999766901,
+   "seconds": 0.9942838999559171,
+   "tokens_in": 1175,
+   "tokens_out": 22,
+   "tokens_per_second": 48.15395256397909,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Chuyến đi Hà Giang"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P35",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Chuyến đi Hà Giang\"}]}",
+   "first": 0.541417200001888,
+   "seconds": 0.999679800006561,
+   "tokens_in": 1175,
+   "tokens_out": 22,
+   "tokens_per_second": 48.1935100866826,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Chuyến đi Hà Giang"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P36",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5448751000221819,
+   "seconds": 0.8964702999801375,
+   "tokens_in": 1174,
+   "tokens_out": 17,
+   "tokens_per_second": 48.68716491774733,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-09",
+      "2026-12-09"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P36",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5398048999486491,
+   "seconds": 0.8894697999930941,
+   "tokens_in": 1174,
+   "tokens_out": 17,
+   "tokens_per_second": 48.69734599464329,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-09",
+      "2026-12-09"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P37",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5487358000245877,
+   "seconds": 0.895766600035131,
+   "tokens_in": 1177,
+   "tokens_out": 17,
+   "tokens_per_second": 48.88808367339309,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-28",
+      "2026-12-28"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P37",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5429290999891236,
+   "seconds": 0.8950214000069536,
+   "tokens_in": 1173,
+   "tokens_out": 17,
+   "tokens_per_second": 48.23570804344618,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-28",
+      "2026-12-28"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P38",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": \"Câu lạc bộ nhiếp ảnh\"}, {\"fn\": \"SEARCH\", \"keyword\": \"máy ảnh mượn của ai\"}]}",
+   "first": 0.5353279000264592,
+   "seconds": 1.3434333000332117,
+   "tokens_in": 1182,
+   "tokens_out": 38,
+   "tokens_per_second": 47.02714208632203,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": "Câu lạc bộ nhiếp ảnh",
+     "time": [
+      "2026-12-14",
+      "2026-12-20"
+     ]
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "máy ảnh mượn của ai"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P38",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": \"Câu lạc bộ nhiếp ảnh\"}, {\"fn\": \"SEARCH\", \"keyword\": \"mấy anh muốn của ai\"}]}",
+   "first": 0.5437211000244133,
+   "seconds": 1.3708082000375725,
+   "tokens_in": 1181,
+   "tokens_out": 39,
+   "tokens_per_second": 47.06853540821093,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": "Câu lạc bộ nhiếp ảnh",
+     "time": [
+      "2026-12-14",
+      "2026-12-20"
+     ]
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "mấy anh muốn của ai"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P39",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}, {\"fn\": \"SEARCH\", \"keyword\": \"phòng học có máy chiếu không\"}]}",
+   "first": 0.5464521999820136,
+   "seconds": 1.1989695000229403,
+   "tokens_in": 1178,
+   "tokens_out": 31,
+   "tokens_per_second": 47.37156575249732,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-17",
+      "2026-12-17"
+     ]
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "phòng học có máy chiếu không"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P39",
+   "run": 1,
+   "ok": false,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}, {\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5763247999711893,
+   "seconds": 1.1047085999744013,
+   "tokens_in": 1177,
+   "tokens_out": 25,
+   "tokens_per_second": 47.56894166715821,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TODAY"
+    },
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-17",
+      "2026-12-17"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P40",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5389299999806099,
+   "seconds": 0.921716499957256,
+   "tokens_in": 1174,
+   "tokens_out": 17,
+   "tokens_per_second": 44.52348089811718,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": null
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P40",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5628139000036754,
+   "seconds": 0.9452085000229999,
+   "tokens_in": 1173,
+   "tokens_out": 17,
+   "tokens_per_second": 48.36608001456672,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": null
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P41",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5620320999878459,
+   "seconds": 0.9109018999733962,
+   "tokens_in": 1172,
+   "tokens_out": 17,
+   "tokens_per_second": 48.59086491739553,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": null
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P41",
+   "run": 1,
+   "ok": false,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.5350858999881893,
+   "seconds": 0.7979584999848157,
+   "tokens_in": 1172,
+   "tokens_out": 13,
+   "tokens_per_second": 49.71262279973844,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TODAY"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P42",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.5323172000353225,
+   "seconds": 0.7962438000249676,
+   "tokens_in": 1175,
+   "tokens_out": 13,
+   "tokens_per_second": 49.44695482830496,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TODAY"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P42",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.5717935999855399,
+   "seconds": 0.8380095000029542,
+   "tokens_in": 1174,
+   "tokens_out": 13,
+   "tokens_per_second": 49.075493208706746,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TODAY"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P43",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5317444000393152,
+   "seconds": 0.880355600034818,
+   "tokens_in": 1174,
+   "tokens_out": 17,
+   "tokens_per_second": 48.663750658391926,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-15",
+      "2026-12-15"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P43",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5375310000381432,
+   "seconds": 0.8885332000209019,
+   "tokens_in": 1173,
+   "tokens_out": 17,
+   "tokens_per_second": 48.448783935523224,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-15",
+      "2026-12-15"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P44",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Môn học kỳ cuối\"}]}",
+   "first": 0.5394765999517404,
+   "seconds": 0.99734579998767,
+   "tokens_in": 1176,
+   "tokens_out": 22,
+   "tokens_per_second": 48.113092009727595,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Môn học kỳ cuối"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P44",
+   "run": 1,
+   "ok": false,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Môn học kỳ cuối\"}, {\"fn\": \"AGENDA\", \"project\": \"Môn học kỳ cuối\"}]}",
+   "first": 0.5488438999745995,
+   "seconds": 1.3763169999583624,
+   "tokens_in": 1175,
+   "tokens_out": 39,
+   "tokens_per_second": 47.09530640930893,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Môn học kỳ cuối"
+    },
+    {
+     "fn": "AGENDA",
+     "project": "Môn học kỳ cuối",
+     "time": null
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P45",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.5362354000099003,
+   "seconds": 0.7763687000260688,
+   "tokens_in": 1176,
+   "tokens_out": 12,
+   "tokens_per_second": 49.750212474865776,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-11-01",
+      "2026-11-30"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P45",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"STATS\"}]}",
+   "first": 0.5377777999965474,
+   "seconds": 0.7783967000432312,
+   "tokens_in": 1174,
+   "tokens_out": 12,
+   "tokens_per_second": 50.012086254178094,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "STATS",
+     "time": [
+      "2026-11-01",
+      "2026-11-30"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P46",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"SEARCH\", \"keyword\": \"mật khẩu wifi nhà trọ đổi lần cuối khi nào\"}]}",
+   "first": 0.5525775999994949,
+   "seconds": 1.117151400016155,
+   "tokens_in": 1177,
+   "tokens_out": 27,
+   "tokens_per_second": 47.730840487066715,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "SEARCH",
+     "keyword": "mật khẩu wifi nhà trọ đổi lần cuối khi nào"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P46",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"SEARCH\", \"keyword\": \"mật khẩu wifi nhà trọ đổi lần cuối khi nào\"}]}",
+   "first": 0.53586380003253,
+   "seconds": 1.1059259000467137,
+   "tokens_in": 1177,
+   "tokens_out": 27,
+   "tokens_per_second": 47.31139836723107,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "SEARCH",
+     "keyword": "mật khẩu wifi nhà trọ đổi lần cuối khi nào"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P47",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.5420646000420675,
+   "seconds": 0.8034520000219345,
+   "tokens_in": 1175,
+   "tokens_out": 13,
+   "tokens_per_second": 49.65091605806452,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-17",
+      "2026-12-17"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P47",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.5457602999522351,
+   "seconds": 0.8064970999839716,
+   "tokens_in": 1175,
+   "tokens_out": 13,
+   "tokens_per_second": 49.53871831903697,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-17",
+      "2026-12-17"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P48",
+   "run": 1,
+   "ok": false,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.5470841999631375,
+   "seconds": 0.808467099966947,
+   "tokens_in": 1179,
+   "tokens_out": 13,
+   "tokens_per_second": 49.43022163750918,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TODAY"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P48",
+   "run": 1,
+   "ok": false,
+   "text": "{\"calls\": [{\"fn\": \"TODAY\"}]}",
+   "first": 0.5331896999850869,
+   "seconds": 0.795710299978964,
+   "tokens_in": 1178,
+   "tokens_out": 13,
+   "tokens_per_second": 49.44921185563873,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TODAY"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P49",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}, {\"fn\": \"SEARCH\", \"keyword\": \"ai giữ vé xe\"}]}",
+   "first": 0.5341280999709852,
+   "seconds": 1.2113129000063054,
+   "tokens_in": 1179,
+   "tokens_out": 32,
+   "tokens_per_second": 47.407126476287544,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-19",
+      "2026-12-20"
+     ]
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "ai giữ vé xe"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P49",
+   "run": 1,
+   "ok": false,
+   "text": "{\"calls\": [{\"fn\": \"AGENDA\", \"project\": null}]}",
+   "first": 0.5359176000347361,
+   "seconds": 0.8837519000517204,
+   "tokens_in": 1178,
+   "tokens_out": 17,
+   "tokens_per_second": 48.647736020214566,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "AGENDA",
+     "project": null,
+     "time": [
+      "2026-12-19",
+      "2026-12-20"
+     ]
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "P50",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Hồ sơ xin việc\"}, {\"fn\": \"SEARCH\", \"keyword\": \"anh Bình khuyên viết CV mấy trang\"}]}",
+   "first": 0.5387255999958143,
+   "seconds": 1.3684990999754518,
+   "tokens_in": 1182,
+   "tokens_out": 39,
+   "tokens_per_second": 46.93202918450184,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Hồ sơ xin việc"
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "anh Bình khuyên viết CV mấy trang"
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "P50",
+   "run": 1,
+   "ok": true,
+   "text": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Hồ sơ xin việc\"}, {\"fn\": \"SEARCH\", \"keyword\": \"anh Bình khuyên CV mấy trang\"}]}",
+   "first": 0.5399325999896973,
+   "seconds": 1.3516879999660887,
+   "tokens_in": 1183,
+   "tokens_out": 38,
+   "tokens_per_second": 47.002478762301045,
+   "cut": false,
+   "calls": [
+    {
+     "fn": "TASKS",
+     "project": "Hồ sơ xin việc"
+    },
+    {
+     "fn": "SEARCH",
+     "keyword": "anh Bình khuyên CV mấy trang"
+    }
+   ]
+  }
+ ]
+}

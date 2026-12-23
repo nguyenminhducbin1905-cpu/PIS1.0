@@ -145,6 +145,11 @@ def slip_messages(question):
 
 def with_time(calls, question):
     """Java dien khoang ngay doc duoc trong cau hoi vao cac loi goi can thoi gian, theo thu tu."""
+    if not any(call["fn"] in ("STATS", "AGENDA") for call in calls):
+        other_days = [span for span in read_times(question, NOW)[:1] if not span[0] <= NOW <= span[1]]
+        for call in calls:
+            if call["fn"] == "TODAY" and other_days:  # 'Mai mình học gì' ma 4B chon TODAY
+                call.update(fn="AGENDA", project=None)
     timed = 0
     for index, call in enumerate(calls):
         if call["fn"] in ("STATS", "AGENDA"):

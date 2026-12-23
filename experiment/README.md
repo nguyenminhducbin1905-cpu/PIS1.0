@@ -109,11 +109,18 @@ Nhật ký chỉnh prompt. Mỗi ô là số câu đúng: có dấu / không d�
 | 1 (23/12/2026) | Bản đầu, 26 câu | 18 / 16 trên 26 | 23 / 22 trên 26 |
 | 2 (23/12/2026) | Liệt kê tên các khoảng thời gian cho mô hình biết. Câu hỏi không nhắc dự án thì để trống, và sửa một ví dụ từng dạy nó đoán dự án. Thu hẹp `NONE`. Nói rõ khi nào dùng `date`. Thêm P27 đến P40, để biết prompt mới có học tủ 26 câu cũ không | 31 / 27 trên 40 | 39 / 31 trên 40 |
 | 3 (23/12/2026) | Thời gian không hỏi 4B nữa, `reader.py` đọc thẳng từ câu hỏi. Viết đủ chữ viết tắt trước khi hỏi. Prompt ngắn lại, chỉ rõ ba câu dễ lẫn giữa `AGENDA`, `STATS` và `TODAY`, thêm ví dụ không dấu. Thêm P41 đến P50 để kiểm học tủ | 47 / 44 trên 50 | 48 / 46 trên 50 |
+| 4 (23/12/2026) | Đưa hai ví dụ hai ý về cuối prompt như lần 2. Nói rõ `STATS` chỉ có ba con số và "hạn nào gần nhất" là `AGENDA`, thêm một ví dụ `SEARCH` hỏi giờ. 4B chọn `TODAY` mà câu hỏi nói ngày khác thì Java đổi sang `AGENDA` | 47 / 44 trên 50 | 49 / 43 trên 50 |
 
-Rút ra từ hai lần đo đầu:
+**Đã chốt ngày 23/12/2026: dùng prompt và ví dụ của lần 3, giữ luật `TODAY` của lần 4.** Quy tắc đặt ra trước khi chạy lần 4 là giữ bản có tổng điểm cao hơn, tính bằng số phiếu đúng cộng số lần chọn đúng `SEARCH` của lệnh `search`. Lần 3 được 257 trên 280 (đã chấm lại bằng luật `TODAY`), lần 4 được 256. Hai bản gần như ngang nhau, nên theo đúng quy tắc thay vì chọn theo cảm giác. Từ đây không sửa `prompts/slip.txt`, `slipExamples` và `reader.py` nữa, tới khi đo xong.
 
-* **Thời gian nên để luật cố định đọc.** Lần 2 có 32 phiếu sai trên 160, trong đó 23 phiếu chỉ sai phần thời gian. Giữ nguyên các câu trả lời đó và thay phần thời gian bằng `reader.py` thì `qwen3:4b-instruct` từ 31 / 27 lên 38 / 37, `qwen3.5:4b` từ 39 / 31 lên 40 / 36.
-* **Tìm theo nghĩa kém với câu không dấu.** Dùng câu gốc chỉ đúng 6/20, dùng từ khóa 4B viết lại đúng 15/20. Tìm theo chữ (BM25), bỏ dấu ở cả hai bên, đúng 19/20 với cả hai bản. Bộ này dùng nhiều chữ trùng với dữ liệu, nên con số 19 chỉ cho biết phải có thêm cách tìm theo chữ, chưa cho biết cách nào hơn.
+Mốc để so với lần đo chính thức, bằng bản đã chốt: `qwen3:4b-instruct` 47 / 44 trên 50, `qwen3.5:4b` 49 / 46 trên 50.
+
+Rút ra từ các lần đo:
+
+* **Thời gian nên để luật cố định đọc.** Lần 2 có 32 phiếu sai trên 160, trong đó 23 phiếu chỉ sai phần thời gian. Giữ nguyên các câu trả lời đó và thay phần thời gian bằng `reader.py` thì `qwen3:4b-instruct` từ 31 / 27 lên 38 / 37, `qwen3.5:4b` từ 39 / 31 lên 40 / 36. Lần 3 không còn phiếu nào trong 200 phiếu sai thời gian.
+* **Prompt không học tủ.** Lần 3 có 10 câu mới viết sau lần 2; cả hai mô hình đúng 9 / 9 trên 10.
+* **Câu hai ý vẫn là chỗ yếu, nhất là khi viết không dấu.** 4B hay bỏ mất ý thứ hai. Lần 4 đưa hai ví dụ loại này về cuối prompt nhưng số phiếu đúng không tăng: 25 trên 32 ở cả hai lần.
+* **`SEARCH` tìm bằng từ khóa 4B viết.** Lần 3, `qwen3.5:4b` tìm đúng 19 / 16 trên 20 bằng từ khóa, 19 / 6 bằng câu gốc; dùng cả hai cũng không hơn. Tìm theo chữ (BM25), bỏ dấu ở cả hai bên, đúng 19 / 19. Bộ này dùng nhiều chữ trùng với dữ liệu, nên con số đó chỉ cho biết bước 7 phải có thêm cách tìm theo chữ, chưa cho biết cách nào hơn.
 * **`bge-m3` nên chạy bằng CPU và nằm sẵn trong RAM.** Câu đầu tiên sau khi nghỉ, với `qwen3.5:4b`, có chữ đầu tiên sau 8,7 giây; để trên card thì 11,4 giây, quá mốc 10 giây.
 * **Card chứa đủ** một mô hình 4B và `bge-m3`, khoảng 3,8 GB, lúc không ai chơi game.
 
@@ -125,7 +132,7 @@ Rút ra từ hai lần đo đầu:
 
 ## Luật khóa
 
-* Chốt `reader.py` và prompt trước, rồi mới rà nhãn thời gian của `test.json` theo SRS H3. Làm ngược lại thì thành chỉnh công cụ theo đề thi.
+* Chốt `reader.py` và prompt trước, rồi mới rà nhãn thời gian của `test.json` theo SRS H3. Làm ngược lại thì thành chỉnh công cụ theo đề thi. Đã rà ngày 23/12/2026, sau khi chốt: khớp cả 30 câu. Khi có 10 câu người khác viết thì rà lại 10 câu đó.
 * Khóa khi `check.py` báo **SẴN SÀNG KHÓA** và chủ dự án đã đọc hết `test.json` và `hard.json`. Khóa bằng một commit, trước khi đo chính thức (lệnh 4 trở đi).
 * Sau khi khóa không sửa gì trong `data/` và `questions/`. Phát hiện một câu sai thì **bỏ câu đó ở mọi cấu hình** và ghi lý do vào báo cáo, không sửa câu.
 
