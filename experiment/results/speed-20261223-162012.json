@@ -1,0 +1,766 @@
+{
+ "env": {
+  "ollama": "0.40.24",
+  "qwen3:4b-instruct": "0edcdef34593",
+  "qwen3.5:4b": "d8b0f5e9760c",
+  "bge-m3:latest": "790764642607"
+ },
+ "rows": [
+  {
+   "model": "qwen3:4b-instruct",
+   "embed_on_cpu": false,
+   "cold": [
+    {
+     "question": "Cô Hạnh có trả lời tin nhắn lúc 22h không?",
+     "slip": 6.8479058999801055,
+     "embed": 3.3954182000015862,
+     "first": 10.661255899991374,
+     "done": 11.431520399986766,
+     "tokens_per_second": 52.255234794569496,
+     "answer": "Cô Hạnh không trả lời tin nhắn sau 21h. Do đó, cô không trả lời tin nhắn lúc 22h.",
+     "kept": true,
+     "memory": {
+      "bge-m3:latest": [
+       632542985,
+       632542985
+      ],
+      "qwen3:4b-instruct": [
+       3175004241,
+       3175004241
+      ]
+     }
+    },
+    {
+     "question": "Văn phòng khoa nghỉ trưa lúc nào?",
+     "slip": 4.616724799998337,
+     "embed": 3.2306378000066616,
+     "first": 8.262584999989485,
+     "done": 8.913751599990064,
+     "tokens_per_second": 52.93887985741795,
+     "answer": "Văn phòng khoa nghỉ trưa từ 11h30 đến 13h30.",
+     "kept": true,
+     "memory": {
+      "bge-m3:latest": [
+       632542985,
+       632542985
+      ],
+      "qwen3:4b-instruct": [
+       3175004241,
+       3175004241
+      ]
+     }
+    },
+    {
+     "question": "Cô thủ thư cần in gì mỗi tuần?",
+     "slip": 5.011065500002587,
+     "embed": 4.433334900008049,
+     "first": 9.933084699994652,
+     "done": 10.337984300014796,
+     "tokens_per_second": 53.69550353853368,
+     "answer": "Cô thủ thư cần in danh sách sách quá hạn mỗi tuần.",
+     "kept": true,
+     "memory": {
+      "bge-m3:latest": [
+       632542985,
+       632542985
+      ],
+      "qwen3:4b-instruct": [
+       3175004241,
+       3175004241
+      ]
+     }
+    }
+   ],
+   "warm": [
+    {
+     "question": "Mỗi trang slide nên có mấy dòng?",
+     "slip": 0.8279811999818776,
+     "embed": 0.4567195000126958,
+     "first": 1.6425820000004023,
+     "done": 2.1000214999949094,
+     "tokens_per_second": 54.60537862979504,
+     "answer": "Mỗi trang slide nên có tối đa 5 dòng.",
+     "kept": true,
+     "memory": {
+      "qwen3:4b-instruct": [
+       3175004241,
+       3175004241
+      ],
+      "bge-m3:latest": [
+       632542985,
+       632542985
+      ]
+     }
+    },
+    {
+     "question": "Mình đặt mục tiêu IELTS bao nhiêu?",
+     "slip": 0.8555751999956556,
+     "embed": 0.4551549000025261,
+     "first": 1.6617076999973506,
+     "done": 2.3817948999931104,
+     "tokens_per_second": 48.080344270804545,
+     "answer": "Mình đặt mục tiêu IELTS là 6.5, riêng phần viết ít nhất 6.0.",
+     "kept": true,
+     "memory": {
+      "qwen3:4b-instruct": [
+       3175004241,
+       3175004241
+      ],
+      "bge-m3:latest": [
+       632542985,
+       632542985
+      ]
+     }
+    },
+    {
+     "question": "Lúc bảo vệ được trình bày bao nhiêu phút?",
+     "slip": 0.544221899996046,
+     "embed": 0.459240399999544,
+     "first": 1.363090500002727,
+     "done": 1.8016561999975238,
+     "tokens_per_second": 54.91673777680148,
+     "answer": "Lúc bảo vệ được trình bày 15 phút.",
+     "kept": true,
+     "memory": {
+      "qwen3:4b-instruct": [
+       3175004241,
+       3175004241
+      ],
+      "bge-m3:latest": [
+       632542985,
+       632542985
+      ]
+     }
+    },
+    {
+     "question": "Sao khóa luận dùng MySQL?",
+     "slip": 0.7145826000196394,
+     "embed": 0.45607399998698384,
+     "first": 1.5151010999979917,
+     "done": 2.243608100019628,
+     "tokens_per_second": 51.06392636203567,
+     "answer": "Khóa luận dùng MySQL vì máy chủ của trường cấp 3 đã cài sẵn, khỏi phải xin cài thêm.",
+     "kept": true,
+     "memory": {
+      "qwen3:4b-instruct": [
+       3175004241,
+       3175004241
+      ],
+      "bge-m3:latest": [
+       632542985,
+       632542985
+      ]
+     }
+    },
+    {
+     "question": "Gửi mã cho anh Bình thì tối đa bao nhiêu dòng?",
+     "slip": 0.6097130000125617,
+     "embed": 0.4622793000016827,
+     "first": 1.437669500039192,
+     "done": 1.8235738000075798,
+     "tokens_per_second": 54.937206772658854,
+     "answer": "Tối đa 300 dòng.",
+     "kept": true,
+     "memory": {
+      "qwen3:4b-instruct": [
+       3175004241,
+       3175004241
+      ],
+      "bge-m3:latest": [
+       632542985,
+       632542985
+      ]
+     }
+    },
+    {
+     "question": "Mất thẻ gửi xe thì làm sao?",
+     "slip": 0.5196888000064064,
+     "embed": 0.4918743000016548,
+     "first": 1.3560795000230428,
+     "done": 1.8669782000069972,
+     "tokens_per_second": 51.58378334810994,
+     "answer": "Mất thẻ gửi xe thì phải báo chị Mai ngay trong ngày.",
+     "kept": true,
+     "memory": {
+      "qwen3:4b-instruct": [
+       3175004241,
+       3175004241
+      ],
+      "bge-m3:latest": [
+       632542985,
+       632542985
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "embed_on_cpu": true,
+   "cold": [
+    {
+     "question": "Cô Hạnh có trả lời tin nhắn lúc 22h không?",
+     "slip": 6.17066239999258,
+     "embed": 2.795085100020515,
+     "first": 9.659430000028806,
+     "done": 10.436458000011044,
+     "tokens_per_second": 52.160540046675266,
+     "answer": "Cô Hạnh không trả lời tin nhắn sau 21h. Do đó, cô không trả lời tin nhắn lúc 22h.",
+     "kept": true,
+     "memory": {
+      "bge-m3:latest": [
+       1195900926,
+       0
+      ],
+      "qwen3:4b-instruct": [
+       3175004241,
+       3175004241
+      ]
+     }
+    },
+    {
+     "question": "Văn phòng khoa nghỉ trưa lúc nào?",
+     "slip": 4.278248499991605,
+     "embed": 3.033686500013573,
+     "first": 7.728899100009585,
+     "done": 8.384537799982354,
+     "tokens_per_second": 52.77613463191945,
+     "answer": "Văn phòng khoa nghỉ trưa từ 11h30 đến 13h30.",
+     "kept": true,
+     "memory": {
+      "bge-m3:latest": [
+       1195900926,
+       0
+      ],
+      "qwen3:4b-instruct": [
+       3175004241,
+       3175004241
+      ]
+     }
+    },
+    {
+     "question": "Cô thủ thư cần in gì mỗi tuần?",
+     "slip": 4.5703865000105,
+     "embed": 2.6197759000060614,
+     "first": 7.596018000040203,
+     "done": 8.075155800004723,
+     "tokens_per_second": 54.048990004540116,
+     "answer": "Cô thủ thư cần in danh sách sách quá hạn mỗi tuần.",
+     "kept": true,
+     "memory": {
+      "bge-m3:latest": [
+       1195900926,
+       0
+      ],
+      "qwen3:4b-instruct": [
+       3175004241,
+       3175004241
+      ]
+     }
+    }
+   ],
+   "warm": [
+    {
+     "question": "Mỗi trang slide nên có mấy dòng?",
+     "slip": 0.823420000000624,
+     "embed": 0.5168759000080172,
+     "first": 1.715841700002784,
+     "done": 2.1730631999962498,
+     "tokens_per_second": 54.705236463384615,
+     "answer": "Mỗi trang slide nên có tối đa 5 dòng.",
+     "kept": true,
+     "memory": {
+      "bge-m3:latest": [
+       1195900926,
+       0
+      ],
+      "qwen3:4b-instruct": [
+       3175004241,
+       3175004241
+      ]
+     }
+    },
+    {
+     "question": "Mình đặt mục tiêu IELTS bao nhiêu?",
+     "slip": 0.846227900008671,
+     "embed": 0.4796704000036698,
+     "first": 1.6724793000030331,
+     "done": 2.3403755000035744,
+     "tokens_per_second": 53.18277643875365,
+     "answer": "Mình đặt mục tiêu IELTS là 6.5, riêng phần viết ít nhất 6.0.",
+     "kept": true,
+     "memory": {
+      "qwen3:4b-instruct": [
+       3175004241,
+       3175004241
+      ],
+      "bge-m3:latest": [
+       1195900926,
+       0
+      ]
+     }
+    },
+    {
+     "question": "Lúc bảo vệ được trình bày bao nhiêu phút?",
+     "slip": 0.5181557999749202,
+     "embed": 0.4830365000234451,
+     "first": 1.3709155999822542,
+     "done": 1.8099350999982562,
+     "tokens_per_second": 54.65836420129414,
+     "answer": "Lúc bảo vệ được trình bày 15 phút.",
+     "kept": true,
+     "memory": {
+      "qwen3:4b-instruct": [
+       3175004241,
+       3175004241
+      ],
+      "bge-m3:latest": [
+       1195900926,
+       0
+      ]
+     }
+    },
+    {
+     "question": "Sao khóa luận dùng MySQL?",
+     "slip": 0.7139395999838598,
+     "embed": 0.5219337000162341,
+     "first": 1.5704945000179578,
+     "done": 2.2850178999942727,
+     "tokens_per_second": 52.937854879693816,
+     "answer": "Khóa luận dùng MySQL vì máy chủ của trường cấp 3 đã cài sẵn, khỏi phải xin cài thêm.",
+     "kept": true,
+     "memory": {
+      "qwen3:4b-instruct": [
+       3175004241,
+       3175004241
+      ],
+      "bge-m3:latest": [
+       1195900926,
+       0
+      ]
+     }
+    },
+    {
+     "question": "Gửi mã cho anh Bình thì tối đa bao nhiêu dòng?",
+     "slip": 0.5478731000039261,
+     "embed": 0.4858519000117667,
+     "first": 1.3855235000082757,
+     "done": 1.7664511000039056,
+     "tokens_per_second": 56.04815657613021,
+     "answer": "Tối đa 300 dòng.",
+     "kept": true,
+     "memory": {
+      "bge-m3:latest": [
+       1195900926,
+       0
+      ],
+      "qwen3:4b-instruct": [
+       3175004241,
+       3175004241
+      ]
+     }
+    },
+    {
+     "question": "Mất thẻ gửi xe thì làm sao?",
+     "slip": 0.49531450000358745,
+     "embed": 0.5012260999938007,
+     "first": 1.336696699989261,
+     "done": 1.83029000001261,
+     "tokens_per_second": 53.887839198687836,
+     "answer": "Mất thẻ gửi xe thì phải báo chị Mai ngay trong ngày.",
+     "kept": true,
+     "memory": {
+      "bge-m3:latest": [
+       1195900926,
+       0
+      ],
+      "qwen3:4b-instruct": [
+       3175004241,
+       3175004241
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "embed_on_cpu": false,
+   "cold": [
+    {
+     "question": "Cô Hạnh có trả lời tin nhắn lúc 22h không?",
+     "slip": 8.03400449999026,
+     "embed": 3.247168200003216,
+     "first": 11.793437299988,
+     "done": 12.200004699989222,
+     "tokens_per_second": 49.83146287378047,
+     "answer": "Cô Hạnh không trả lời tin nhắn sau 21h.",
+     "kept": true,
+     "memory": {
+      "bge-m3:latest": [
+       632542985,
+       632542985
+      ],
+      "qwen3.5:4b": [
+       3135273696,
+       3135273696
+      ]
+     }
+    },
+    {
+     "question": "Văn phòng khoa nghỉ trưa lúc nào?",
+     "slip": 7.255448599986266,
+     "embed": 3.1456506000249647,
+     "first": 10.85562420001952,
+     "done": 11.478186699998332,
+     "tokens_per_second": 48.77992125526997,
+     "answer": "Văn phòng khoa nghỉ trưa từ 11h30 đến 13h30.",
+     "kept": true,
+     "memory": {
+      "bge-m3:latest": [
+       632542985,
+       632542985
+      ],
+      "qwen3.5:4b": [
+       3135273696,
+       3135273696
+      ]
+     }
+    },
+    {
+     "question": "Cô thủ thư cần in gì mỗi tuần?",
+     "slip": 7.174530899996171,
+     "embed": 3.3165780999988783,
+     "first": 10.922890399990138,
+     "done": 11.569646499992814,
+     "tokens_per_second": 48.785511787121706,
+     "answer": "Cô thủ thư muốn in danh sách sách quá hạn vào sáng thứ Hai hằng tuần.",
+     "kept": true,
+     "memory": {
+      "bge-m3:latest": [
+       632542985,
+       632542985
+      ],
+      "qwen3.5:4b": [
+       3135273696,
+       3135273696
+      ]
+     }
+    }
+   ],
+   "warm": [
+    {
+     "question": "Mỗi trang slide nên có mấy dòng?",
+     "slip": 1.137389500014251,
+     "embed": 0.578589299984742,
+     "first": 2.138619799981825,
+     "done": 2.712865799985593,
+     "tokens_per_second": 48.81766331542448,
+     "answer": "Mỗi trang slide nên tối đa 5 dòng theo ý kiến của thầy Long.",
+     "kept": true,
+     "memory": {
+      "qwen3.5:4b": [
+       3135273696,
+       3135273696
+      ],
+      "bge-m3:latest": [
+       632542985,
+       632542985
+      ]
+     }
+    },
+    {
+     "question": "Mình đặt mục tiêu IELTS bao nhiêu?",
+     "slip": 1.0678898000041954,
+     "embed": 0.49920949997613207,
+     "first": 1.9784692999674007,
+     "done": 2.652880699984962,
+     "tokens_per_second": 48.633504255431625,
+     "answer": "Mục tiêu IELTS của mình là 6.5, riêng phần viết ít nhất 6.0.",
+     "kept": true,
+     "memory": {
+      "bge-m3:latest": [
+       632542985,
+       632542985
+      ],
+      "qwen3.5:4b": [
+       3135273696,
+       3135273696
+      ]
+     }
+    },
+    {
+     "question": "Lúc bảo vệ được trình bày bao nhiêu phút?",
+     "slip": 1.1995571000152268,
+     "embed": 0.49435349999112077,
+     "first": 2.1032344000122976,
+     "done": 2.608576600003289,
+     "tokens_per_second": 49.49923276189219,
+     "answer": "Khi bảo vệ, mỗi người có 15 phút trình bày.",
+     "kept": true,
+     "memory": {
+      "bge-m3:latest": [
+       632542985,
+       632542985
+      ],
+      "qwen3.5:4b": [
+       3135273696,
+       3135273696
+      ]
+     }
+    },
+    {
+     "question": "Sao khóa luận dùng MySQL?",
+     "slip": 1.0922559999744408,
+     "embed": 0.5131266000098549,
+     "first": 2.00552519998746,
+     "done": 2.7032116999907885,
+     "tokens_per_second": 48.39109684469886,
+     "answer": "Khóa luận dùng MySQL vì máy chủ của trường cấp 3 đã cài sẵn, khỏi phải xin cài thêm.",
+     "kept": true,
+     "memory": {
+      "qwen3.5:4b": [
+       3135273696,
+       3135273696
+      ],
+      "bge-m3:latest": [
+       632542985,
+       632542985
+      ]
+     }
+    },
+    {
+     "question": "Gửi mã cho anh Bình thì tối đa bao nhiêu dòng?",
+     "slip": 1.2495279000140727,
+     "embed": 0.49526399999740534,
+     "first": 2.174749600002542,
+     "done": 2.719610600004671,
+     "tokens_per_second": 49.51115020226761,
+     "answer": "Gửi mã cho anh Bình thì tối đa dưới 300 dòng.",
+     "kept": true,
+     "memory": {
+      "qwen3.5:4b": [
+       3135273696,
+       3135273696
+      ],
+      "bge-m3:latest": [
+       632542985,
+       632542985
+      ]
+     }
+    },
+    {
+     "question": "Mất thẻ gửi xe thì làm sao?",
+     "slip": 1.1153358000156004,
+     "embed": 0.4981696000031661,
+     "first": 2.0213837000192143,
+     "done": 2.522986600000877,
+     "tokens_per_second": 49.848129365865326,
+     "answer": "Mất thẻ gửi xe thì phải báo chị Mai ngay trong ngày.",
+     "kept": true,
+     "memory": {
+      "qwen3.5:4b": [
+       3135273696,
+       3135273696
+      ],
+      "bge-m3:latest": [
+       632542985,
+       632542985
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "model": "qwen3.5:4b",
+   "embed_on_cpu": true,
+   "cold": [
+    {
+     "question": "Cô Hạnh có trả lời tin nhắn lúc 22h không?",
+     "slip": 7.254392099974211,
+     "embed": 2.92693510002573,
+     "first": 10.855470499984222,
+     "done": 11.380388399993535,
+     "tokens_per_second": 49.47013947045749,
+     "answer": "Cô Hạnh không trả lời tin nhắn sau 21h.",
+     "kept": true,
+     "memory": {
+      "bge-m3:latest": [
+       1195900926,
+       0
+      ],
+      "qwen3.5:4b": [
+       3135273696,
+       3135273696
+      ]
+     }
+    },
+    {
+     "question": "Văn phòng khoa nghỉ trưa lúc nào?",
+     "slip": 6.962471900013043,
+     "embed": 2.9659618999867234,
+     "first": 10.576845999981742,
+     "done": 11.294158900011098,
+     "tokens_per_second": 46.89080471319574,
+     "answer": "Văn phòng khoa nghỉ trưa từ 11h30 đến 13h30.",
+     "kept": true,
+     "memory": {
+      "bge-m3:latest": [
+       1195900926,
+       0
+      ],
+      "qwen3.5:4b": [
+       3135273696,
+       3135273696
+      ]
+     }
+    },
+    {
+     "question": "Cô thủ thư cần in gì mỗi tuần?",
+     "slip": 7.238880699995207,
+     "embed": 2.9863188000163063,
+     "first": 10.903710600017803,
+     "done": 11.428897600009805,
+     "tokens_per_second": 48.989723044765725,
+     "answer": "Cô thủ thư muốn in danh sách sách quá hạn vào sáng thứ Hai hằng tuần.",
+     "kept": true,
+     "memory": {
+      "bge-m3:latest": [
+       1195900926,
+       0
+      ],
+      "qwen3.5:4b": [
+       3135273696,
+       3135273696
+      ]
+     }
+    }
+   ],
+   "warm": [
+    {
+     "question": "Mỗi trang slide nên có mấy dòng?",
+     "slip": 1.1245352000114508,
+     "embed": 0.5162919999856967,
+     "first": 2.0686362000124063,
+     "done": 2.6394436999980826,
+     "tokens_per_second": 48.62985386728913,
+     "answer": "Mỗi trang slide nên tối đa 5 dòng theo ý kiến của thầy Long.",
+     "kept": true,
+     "memory": {
+      "qwen3.5:4b": [
+       3135273696,
+       3135273696
+      ],
+      "bge-m3:latest": [
+       1195900926,
+       0
+      ]
+     }
+    },
+    {
+     "question": "Mình đặt mục tiêu IELTS bao nhiêu?",
+     "slip": 1.0718477999907918,
+     "embed": 0.5232139000145253,
+     "first": 1.9998137000075076,
+     "done": 2.671697800018592,
+     "tokens_per_second": 48.52576612690543,
+     "answer": "Mục tiêu IELTS của mình là 6.5, riêng phần viết ít nhất 6.0.",
+     "kept": true,
+     "memory": {
+      "qwen3.5:4b": [
+       3135273696,
+       3135273696
+      ],
+      "bge-m3:latest": [
+       1195900926,
+       0
+      ]
+     }
+    },
+    {
+     "question": "Lúc bảo vệ được trình bày bao nhiêu phút?",
+     "slip": 1.1844310000014957,
+     "embed": 0.522443599998951,
+     "first": 2.1551694000081625,
+     "done": 2.6568651999987196,
+     "tokens_per_second": 49.767750497677504,
+     "answer": "Khi bảo vệ, mỗi người có 15 phút trình bày.",
+     "kept": true,
+     "memory": {
+      "qwen3.5:4b": [
+       3135273696,
+       3135273696
+      ],
+      "bge-m3:latest": [
+       1195900926,
+       0
+      ]
+     }
+    },
+    {
+     "question": "Sao khóa luận dùng MySQL?",
+     "slip": 1.1633241999952588,
+     "embed": 0.5145349999947939,
+     "first": 2.0799829999741632,
+     "done": 2.7783106999995653,
+     "tokens_per_second": 48.18077426504244,
+     "answer": "Khóa luận dùng MySQL vì máy chủ của trường cấp 3 đã cài sẵn, khỏi phải xin cài thêm.",
+     "kept": true,
+     "memory": {
+      "qwen3.5:4b": [
+       3135273696,
+       3135273696
+      ],
+      "bge-m3:latest": [
+       1195900926,
+       0
+      ]
+     }
+    },
+    {
+     "question": "Gửi mã cho anh Bình thì tối đa bao nhiêu dòng?",
+     "slip": 1.205353199999081,
+     "embed": 0.5209445999935269,
+     "first": 2.1388122999924235,
+     "done": 2.685424499999499,
+     "tokens_per_second": 49.148004880107784,
+     "answer": "Gửi mã cho anh Bình thì tối đa dưới 300 dòng.",
+     "kept": true,
+     "memory": {
+      "qwen3.5:4b": [
+       3135273696,
+       3135273696
+      ],
+      "bge-m3:latest": [
+       1195900926,
+       0
+      ]
+     }
+    },
+    {
+     "question": "Mất thẻ gửi xe thì làm sao?",
+     "slip": 1.1163361000071745,
+     "embed": 0.5226729999994859,
+     "first": 2.050860499992268,
+     "done": 2.551989200001117,
+     "tokens_per_second": 49.81303507501843,
+     "answer": "Mất thẻ gửi xe thì phải báo chị Mai ngay trong ngày.",
+     "kept": true,
+     "memory": {
+      "bge-m3:latest": [
+       1195900926,
+       0
+      ],
+      "qwen3.5:4b": [
+       3135273696,
+       3135273696
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "too_long": {
+  "qwen3:4b-instruct": "request (16510 tokens) exceeds the available context size (4096 tokens), try increasing it",
+  "qwen3.5:4b": "request (15014 tokens) exceeds the available context size (4096 tokens), try increasing it"
+ }
+}

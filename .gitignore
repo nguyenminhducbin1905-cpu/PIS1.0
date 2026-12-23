@@ -4,6 +4,9 @@
 # File tam cua Office
 ~$*
 
+# File bien dich cua Python (experiment/)
+__pycache__/
+
 # IDE / he dieu hanh
 .idea/
 .vscode/

@@ -1,5 +1,5 @@
 {
-  "note": "Chỉ để chọn ngưỡng độ giống và viết prompt. KHÔNG dùng để chấm. relevant trống nghĩa là PIS không có câu trả lời.",
+  "note": "Chỉ để chọn ngưỡng độ giống và chỉnh prompt. KHÔNG dùng để chấm. threshold: relevant trống nghĩa là PIS không có câu trả lời. slipQuestions: câu thử prompt điền phiếu. slipExamples: ví dụ nằm trong prompt đó.",
   "threshold": [
     {"id": "T1", "text": "Cô Hạnh có trả lời tin nhắn lúc 22h không?", "plain": "co hanh co tra loi tin nhan luc 22h k", "relevant": ["memory:5"]},
     {"id": "T2", "text": "Mỗi trang slide nên có mấy dòng?", "plain": "moi trang slide nen co may dong", "relevant": ["memory:15"]},
@@ -41,6 +41,34 @@
     {"id": "T38", "text": "Quán Góc Nhỏ mở cửa lúc mấy giờ?", "plain": "quan goc nho mo cua luc may h", "relevant": []},
     {"id": "T39", "text": "Giải chạy có phát thưởng gì không?", "plain": "giai chay co phat thuong gi k", "relevant": []},
     {"id": "T40", "text": "Anh Đức bao nhiêu tuổi?", "plain": "anh duc bn tuoi", "relevant": []}
+  ],
+  "slipQuestions": [
+    {"id": "P1", "text": "Có việc nào quá hạn rồi không?", "plain": "co viec nao qua han r k", "slips": [[{"fn": ["TODAY"]}]]},
+    {"id": "P2", "text": "Giờ nên làm việc gì trước?", "plain": "gio nen lam viec gi trc", "slips": [[{"fn": ["TODAY"]}]]},
+    {"id": "P3", "text": "Hôm nay mình còn phải làm gì nữa?", "plain": "hnay m con phai lam gi nua", "slips": [[{"fn": ["TODAY"]}], [{"fn": ["AGENDA"], "period": ["TODAY"]}]]},
+    {"id": "P4", "text": "Tuần này mình làm xong bao nhiêu việc rồi?", "plain": "tuan nay m lam xong bn viec r", "slips": [[{"fn": ["STATS"], "period": ["THIS_WEEK"]}]]},
+    {"id": "P5", "text": "Tuần trước mình dời hạn bao nhiêu lần?", "plain": "tuan trc m doi han bn lan", "slips": [[{"fn": ["STATS"], "period": ["LAST_WEEK"]}]]},
+    {"id": "P6", "text": "Tháng này tỷ lệ xong đúng hạn của mình là mấy phần trăm?", "plain": "thang nay ty le xong dung han cua m la may phan tram", "slips": [[{"fn": ["STATS"], "period": ["THIS_MONTH"]}]]},
+    {"id": "P7", "text": "Hôm qua mình xong được mấy việc?", "plain": "hqua m xong dc may viec", "slips": [[{"fn": ["STATS"], "period": ["YESTERDAY"]}]]},
+    {"id": "P8", "text": "Ngày kia mình có hẹn với ai không?", "plain": "ngay kia m co hen voi ai k", "slips": [[{"fn": ["AGENDA"], "date": "2026-12-18"}]]},
+    {"id": "P9", "text": "Thứ Hai tuần sau có lịch gì?", "plain": "t2 tuan sau co lich gi", "slips": [[{"fn": ["AGENDA"], "date": "2026-12-21"}]]},
+    {"id": "P10", "text": "Tháng sau mình thi những ngày nào?", "plain": "thang sau m thi nhg ngay nao", "slips": [[{"fn": ["AGENDA"], "period": ["NEXT_MONTH"], "project": [null, "Môn học kỳ cuối", "Luyện IELTS"]}]]},
+    {"id": "P11", "text": "Tuần này ở chỗ thực tập mình có lịch gì?", "plain": "tuan nay o cho thuc tap m co lich gi", "slips": [[{"fn": ["AGENDA"], "period": ["THIS_WEEK"], "project": ["Thực tập Lá Xanh"]}]]},
+    {"id": "P12", "text": "Ngày 5/1 có hạn nào không?", "plain": "5/1 co han nao k", "slips": [[{"fn": ["AGENDA"], "date": "2027-01-05"}]]},
+    {"id": "P13", "text": "7 ngày tới phải nộp những gì?", "plain": "7 ngay toi phai nop nhg gi", "slips": [[{"fn": ["AGENDA"], "period": ["NEXT_7_DAYS"]}]]},
+    {"id": "P14", "text": "Sắp tới câu lạc bộ nhiếp ảnh có lịch gì?", "plain": "sap toi clb nhiep anh co lich gi", "slips": [[{"fn": ["AGENDA"], "period": [null, "NEXT_7_DAYS"], "project": ["Câu lạc bộ nhiếp ảnh"]}]]},
+    {"id": "P15", "text": "Nhà trọ còn những việc gì phải làm?", "plain": "nha tro con nhg viec gi phai lam", "slips": [[{"fn": ["TASKS"], "project": ["Nhà trọ"]}]]},
+    {"id": "P16", "text": "Việc thi bằng lái tới đâu rồi?", "plain": "viec thi bang lai toi dau r", "slips": [[{"fn": ["TASKS"], "project": ["Bằng lái xe máy"]}]]},
+    {"id": "P17", "text": "Cho mình xem các việc luyện IELTS.", "plain": "cho m xem cac viec luyen ielts", "slips": [[{"fn": ["TASKS"], "project": ["Luyện IELTS"]}]]},
+    {"id": "P18", "text": "Anh Đức góp ý gì về mã của mình?", "plain": "anh duc gop y gi ve ma cua m", "slips": [[{"fn": ["SEARCH"]}]]},
+    {"id": "P19", "text": "Sao mình chọn thực tập ở Lá Xanh?", "plain": "sao m chon thuc tap o la xanh", "slips": [[{"fn": ["SEARCH"]}]]},
+    {"id": "P20", "text": "Quân hay rủ mình ăn ở đâu?", "plain": "quan hay ru m an o dau", "slips": [[{"fn": ["SEARCH"]}]]},
+    {"id": "P21", "text": "Giá vàng hôm nay thế nào?", "plain": "gia vang hnay the nao", "slips": [[{"fn": ["NONE"]}], [{"fn": ["SEARCH"]}]]},
+    {"id": "P22", "text": "Ngày mai đường có kẹt xe không?", "plain": "ngay mai duong co ket xe k", "slips": [[{"fn": ["NONE"]}], [{"fn": ["SEARCH"]}]]},
+    {"id": "P23", "text": "Thứ Bảy này mình đi đâu, và cần mang theo gì?", "plain": "t7 nay m di dau, can mang theo gi", "slips": [[{"fn": ["AGENDA"], "date": "2026-12-19"}, {"fn": ["SEARCH"]}]]},
+    {"id": "P24", "text": "Tuần sau có ca thực tập nào, và đến trễ thì phải báo ai?", "plain": "tuan sau co ca thuc tap nao, den tre thi bao ai", "slips": [[{"fn": ["AGENDA"], "period": ["NEXT_WEEK"], "project": ["Thực tập Lá Xanh", null]}, {"fn": ["SEARCH"]}]]},
+    {"id": "P25", "text": "Dự án chạy bộ còn việc gì, và hôm trước giải nên ăn gì?", "plain": "du an chay bo con viec gi, hom trc giai nen an gi", "slips": [[{"fn": ["TASKS"], "project": ["Chạy bộ"]}, {"fn": ["SEARCH"]}]]},
+    {"id": "P26", "text": "Tuần này mình dời hạn mấy lần, và mình từng tự hứa gì về chuyện đó?", "plain": "tuan nay m doi han may lan, m tung tu hua gi ve chuyen do", "slips": [[{"fn": ["STATS"], "period": ["THIS_WEEK"]}, {"fn": ["SEARCH"]}]]}
   ],
   "slipExamples": [
     {"question": "Hôm nay còn việc gì, việc nào trễ?", "calls": [{"fn": "TODAY"}]},

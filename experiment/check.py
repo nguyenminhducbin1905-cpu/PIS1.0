@@ -44,14 +44,17 @@ expect(len(memories) == 150 and len(set(memory_text.values())) == 150, "Phai co 
 expect(Counter(q["type"] for q in test) == TYPES, "Sai so cau moi loai: %s" % Counter(q["type"] for q in test))
 expect(len(search) == 40 and len(hard) == 10, "Phai co 40 cau tim kiem va 10 viec kho")
 expect(Counter(bool(q["relevant"]) for q in tuning["threshold"]) == {True: 20, False: 20}, "Bo chon nguong phai co 20 cau co va 20 cau khong co dap an")
-everything = test + search + tuning["threshold"] + hard
+everything = test + search + tuning["threshold"] + tuning["slipQuestions"] + hard
 expect(len({q["id"] for q in everything}) == len(everything), "Trung id cau hoi")
 
-# 30 cau: phieu hop le, moi y can co deu nam trong dap an mau va trong nguon
-for q in test:
+# Phieu dung cua bo cham diem va bo chinh prompt deu hop le
+for q in test + tuning["slipQuestions"]:
     for call in (call for slip in q["slips"] for call in slip):
         expect(set(call["fn"]) <= FUNCTIONS and set(call.get("period", [])) <= PERIODS and set(call.get("project", [])) <= projects,
                "%s: phieu ghi ham, khoang hoac Project khong co that" % q["id"])
+
+# 30 cau: moi y can co deu nam trong dap an mau va trong nguon
+for q in test:
     expect(bool(q.get("facts")) != q["type"].endswith("TRAP"), "%s: cau bay khong co facts, cau khac phai co" % q["id"])
     for fact in q.get("facts", []):
         expect(fact["from"] in known, "%s: nguon %s khong ton tai" % (q["id"], fact["from"]))
@@ -64,11 +67,11 @@ used = [{f["from"] for q in test for f in q.get("facts", []) if f["from"] in mem
 expect(all(r in known for group in used for r in group), "Co nguon khong ton tai")
 expect(not (used[0] & used[1] or used[0] & used[2] or used[1] & used[2]), "Mot Memory lam dap an cho hai bo")
 scored = [(q["id"], strip_marks(q["text"])) for q in test + search]
-others = [(q["id"], strip_marks(q["text"])) for q in tuning["threshold"]] + [("vi du prompt", strip_marks(e["question"])) for e in tuning["slipExamples"]]
+others = [(q["id"], strip_marks(q["text"])) for q in tuning["threshold"] + tuning["slipQuestions"]] + [("vi du prompt", strip_marks(e["question"])) for e in tuning["slipExamples"]]
 for index, (name, text) in enumerate(scored):
     for other, other_text in scored[index + 1:] + others:
         expect(SequenceMatcher(None, text, other_text).ratio() < 0.85, "%s gan trung voi %s: %s" % (name, other, other_text))
-for q in test + search + tuning["threshold"]:
+for q in test + search + tuning["threshold"] + tuning["slipQuestions"]:
     expect(q["plain"].isascii(), "%s: ban khong dau con dau" % q["id"])
 
 # Viec kho: ngu canh khong duoc chua truong khong gui cho Claude (SRS H9)
@@ -81,8 +84,9 @@ for h in hard:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    print("%d task, %d sự kiện, %d lần đổi hạn, %d Memory; %d câu hỏi, %d câu tìm kiếm, %d câu chọn ngưỡng, %d việc khó" % (
-        len(work["tasks"]), len(work["events"]), len(work["reschedules"]), len(memories), len(test), len(search), len(tuning["threshold"]), len(hard)))
+    print("%d task, %d sự kiện, %d lần đổi hạn, %d Memory; %d câu hỏi, %d câu tìm kiếm, %d câu chọn ngưỡng, %d câu chỉnh prompt, %d việc khó" % (
+        len(work["tasks"]), len(work["events"]), len(work["reschedules"]), len(memories), len(test), len(search), len(tuning["threshold"]),
+        len(tuning["slipQuestions"]), len(hard)))
     for error in errors:
         print("LỖI:", error)
     waiting = [q["id"] for q in test if q["writer"] == WAITING]

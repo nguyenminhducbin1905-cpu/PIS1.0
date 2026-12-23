@@ -77,7 +77,7 @@ Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestData
   * `PIS_Logical_ERD.dbml`: mã nguồn sơ đồ DBML dùng trên dbdiagram.io (khớp các migration V1 đến V7).
   * `SRS_A3-A5_cap_nhat.md`: bản chữ cập nhật SRS (A2 đến A5): quy tắc xóa đủ 12 khóa ngoại, Inbox, luật trạng thái, tiến độ, dời hạn (R1 đến R12) để dán vào `PIS.docx` và file xlsx.
   * `Init.sql`: bản SQL xuất ban đầu từ dbdiagram.io (thiết kế cũ, 13 bảng, tên bảng viết hoa, chưa tách schema). Đã ghi chú lỗi thời ở đầu file; chỉ để tham khảo, **không chạy tay**.
-* `experiment/`: dữ liệu tự bịa, câu hỏi và cách chấm cho thực nghiệm PIS 2.0 (xem `experiment/README.md`). Không chứa dữ liệu thật, không nằm trong image.
+* `experiment/`: dữ liệu tự bịa, câu hỏi, cách chấm và script đo cho thực nghiệm PIS 2.0 (xem `experiment/README.md`). Không chứa dữ liệu thật, không nằm trong image.
 
 ## 🚀 Hướng dẫn dựng Database và chạy backend
 Các lệnh dưới đây dùng PowerShell trên Windows. Cần cài sẵn Docker Desktop và JDK 21.
@@ -496,6 +496,24 @@ sudo docker compose cp backups/<file>.dump db:/tmp/check.dump
 sudo docker compose exec -T db pg_restore --list /tmp/check.dump < /dev/null | head -15
 sudo docker compose exec -T db rm -f /tmp/check.dump < /dev/null
 ```
+
+### Ollama trên máy bàn (PIS 2.0)
+AI trong nhà chạy bằng Ollama trên máy bàn, dùng chung card đồ họa (RTX 3050, 6 GB) với game. Máy ảo gọi sang qua một mạng riêng, không đi qua mạng nhà.
+
+| Phần | Đã đặt (23/12/2026) |
+|---|---|
+| Mạng riêng | Switch Internal `PIS-AI`: máy bàn `10.0.0.1`, máy ảo `10.0.0.2` (card `AI`, file `/etc/netplan/60-pis-ai.yaml`) |
+| Tường lửa Windows | Luật `PIS-Ollama`: chỉ `10.0.0.2` vào được cổng 11434 |
+| Ollama | 0.40.24, tắt **Auto-download updates**, không bật **Expose Ollama to the network** |
+| Biến của tài khoản Windows | `OLLAMA_HOST=10.0.0.1:11434`, `OLLAMA_KEEP_ALIVE=1m`, `OLLAMA_NO_CLOUD=1` |
+| Mô hình | `qwen3:4b-instruct`, `qwen3.5:4b`, `bge-m3`; ID đã chốt nằm ở `EXPECTED` trong `experiment/spike.py` |
+
+* Giữ nguyên bản Ollama và mô hình tới khi xong thực nghiệm (SRS mục H7): không bấm Restart to update, không chạy lại `ollama pull`.
+* Ollama chỉ tự chạy sau khi đăng nhập Windows. Chưa đăng nhập thì PIS vẫn chạy, chỉ phần AI nghỉ.
+* Trước khi chơi game bấm `Tat AI` trên màn hình máy bàn, chơi xong bấm `Bat AI`.
+* Laptop không gọi thẳng được, phải mở đường hầm `ssh -N -L 11434:10.0.0.1:11434 pis` rồi gọi `http://127.0.0.1:11434`.
+
+Lệnh cài từng bước, cách kiểm tra và cách gỡ ra: tab [Bước 2: cài Ollama](https://claude.ai/artifact/4PqvpNE52wQD6aXeWAyEqm#0481f8c8-33c0) của tài liệu tổng quan. Đo mô hình: `experiment/README.md`, mục Đo thử.
 
 ### Backup
 Mỗi đêm máy chủ tự sao lưu CSDL, mã hóa rồi đẩy lên Backblaze B2; healthchecks.io theo dõi và báo qua Telegram khi backup hỏng hoặc máy chủ ngừng chạy. Khóa giải mã **không bao giờ nằm trên máy chủ**: máy chủ bị chiếm cũng không đọc được các bản trên B2.
