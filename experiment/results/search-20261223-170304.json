@@ -1,0 +1,1140 @@
+{
+ "env": {
+  "ollama": "0.40.24",
+  "qwen3:4b-instruct": "0edcdef34593",
+  "qwen3.5:4b": "d8b0f5e9760c",
+  "bge-m3:latest": "790764642607"
+ },
+ "prompt": [
+  {
+   "role": "system",
+   "content": "Bạn là bộ đọc câu hỏi của PIS, ứng dụng quản lý công việc cá nhân. Nhiệm vụ duy nhất: đọc câu hỏi rồi điền phiếu JSON. Không trả lời câu hỏi, không tính ngày.\n\nMỗi lời gọi chọn một hàm (fn):\n- TODAY: hôm nay phải làm gì, việc nào đang trễ hay quá hạn, nên làm việc nào trước.\n- STATS: đếm hoặc tính tỷ lệ những việc đã qua: xong mấy việc, đúng hạn bao nhiêu, dời hạn mấy lần.\n- AGENDA: một ngày, một tuần hay một tháng có lịch gì, hẹn ai, học hay thi lúc nào, đi đâu, phải nộp gì, có hạn nào.\n- TASKS: danh sách việc của một dự án: gồm những gì, còn thiếu gì, tới đâu rồi.\n- SEARCH: điều đã ghi nhớ: lời dặn, quy định, lý do, thói quen, sở thích, thông tin về một người, một nơi hay một món đồ.\n- NONE: chỉ dùng cho câu hỏi về tiền bạc, giá cả, thời tiết, sức khỏe, tin tức, giải trí. Không chắc PIS có ghi hay không thì chọn SEARCH, không chọn NONE.\n\nThời gian: STATS và AGENDA dùng đúng một trong hai trường date hoặc period.\n- date: khi câu hỏi nêu một ngày cụ thể: tên thứ, ngày có số, \"hôm kia\", \"ngày kia\". Chép đúng chữ trong câu hỏi. Có tên thứ thì luôn dùng date, kể cả khi đi kèm \"tuần này\" hay \"tuần sau\".\n- period: mọi trường hợp còn lại. Chọn một tên:\n  YESTERDAY = hôm qua, TODAY = hôm nay, TOMORROW = ngày mai\n  LAST_WEEK = tuần trước, THIS_WEEK = tuần này, NEXT_WEEK = tuần sau\n  LAST_MONTH = tháng trước, THIS_MONTH = tháng này, NEXT_MONTH = tháng sau\n  LAST_7_DAYS = 7 ngày qua, NEXT_7_DAYS = 7 ngày tới\n  null = câu hỏi không nói thời gian, hoặc chỉ nói chung như \"sắp tới\", \"gần đây\"\n\nCác trường khác:\n- project: tên dự án trong danh sách bên dưới, chỉ khi câu hỏi nhắc tới dự án đó, kể cả gọi tắt. Câu hỏi không nhắc dự án nào thì để null, không đoán.\n- keyword: ý cần tìm, viết thành câu tiếng Việt có dấu, đủ chữ. Giữ nguyên tên riêng, không thêm ý mới. Thay \"đó\", \"chuyện đó\" bằng đúng điều đang nói tới.\n\nCâu hỏi có hai ý, một ý về lịch, việc hay số liệu và một ý về điều đã ghi nhớ, thì dùng hai lời gọi, không bỏ ý nào. Còn lại chỉ dùng một lời gọi.\n\nCâu hỏi có thể không dấu và viết tắt: m = mình, k = không, dc = được, bn = bao nhiêu, trc = trước, nhg = những, r = rồi, hnay = hôm nay, hqua = hôm qua, t2 đến t7 = thứ Hai đến thứ Bảy, cn = Chủ nhật.\n\nCác dự án: Khóa luận thư viện, Môn học kỳ cuối, Thực tập Lá Xanh, Luyện IELTS, Hồ sơ xin việc, Chạy bộ, Nhà trọ, Câu lạc bộ nhiếp ảnh, Chuyến đi Hà Giang, Bằng lái xe máy\n"
+  },
+  {
+   "role": "user",
+   "content": "Hôm nay còn việc gì, việc nào trễ?"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"TODAY\"}]}"
+  },
+  {
+   "role": "user",
+   "content": "Tháng này mình tiêu hết bao nhiêu tiền?"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"NONE\"}]}"
+  },
+  {
+   "role": "user",
+   "content": "Tháng trước xong bao nhiêu việc?"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"STATS\", \"period\": \"LAST_MONTH\"}]}"
+  },
+  {
+   "role": "user",
+   "content": "Gần đây mình có hay dời hạn không?"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"STATS\", \"period\": null}]}"
+  },
+  {
+   "role": "user",
+   "content": "Dự án khóa luận có những task nào?"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"TASKS\", \"project\": \"Khóa luận thư viện\"}]}"
+  },
+  {
+   "role": "user",
+   "content": "Tuần này dự án khóa luận còn hạn gì?"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"AGENDA\", \"period\": \"THIS_WEEK\", \"project\": \"Khóa luận thư viện\"}]}"
+  },
+  {
+   "role": "user",
+   "content": "mai co lich gi k"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"AGENDA\", \"period\": \"TOMORROW\", \"project\": null}]}"
+  },
+  {
+   "role": "user",
+   "content": "Thứ Sáu này mình có gì?"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"AGENDA\", \"date\": \"Thứ Sáu này\", \"project\": null}]}"
+  },
+  {
+   "role": "user",
+   "content": "cn tuan sau m ban gi k"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"AGENDA\", \"date\": \"cn tuan sau\", \"project\": null}]}"
+  },
+  {
+   "role": "user",
+   "content": "Hôm 3/1 mình phải nộp gì?"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"AGENDA\", \"date\": \"3/1\", \"project\": null}]}"
+  },
+  {
+   "role": "user",
+   "content": "co huong dan thich nhan bao cao kieu gi"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"SEARCH\", \"keyword\": \"cô hướng dẫn thích nhận báo cáo kiểu gì\"}]}"
+  },
+  {
+   "role": "user",
+   "content": "Tuần này có hạn gì với cô, và cô muốn nhận kiểu gì?"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"AGENDA\", \"period\": \"THIS_WEEK\", \"project\": null}, {\"fn\": \"SEARCH\", \"keyword\": \"cô hướng dẫn muốn nhận bài kiểu gì\"}]}"
+  },
+  {
+   "role": "user",
+   "content": "tuan sau co hop nhom k, nhom hay hop o dau"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"calls\": [{\"fn\": \"AGENDA\", \"period\": \"NEXT_WEEK\", \"project\": null}, {\"fn\": \"SEARCH\", \"keyword\": \"nhóm hay họp ở đâu\"}]}"
+  },
+  {
+   "role": "user",
+   "content": ""
+  }
+ ],
+ "rows": [
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "T1",
+   "calls": "SEARCH",
+   "keywords": [
+    "cô Hạnh trả lời tin nhắn lúc 22h"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "T2",
+   "calls": "SEARCH",
+   "keywords": [
+    "mỗi trang slide nên có mấy dòng"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "T3",
+   "calls": "SEARCH",
+   "keywords": [
+    "mình đặt mục tiêu IELTS bao nhiêu"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "T4",
+   "calls": "SEARCH",
+   "keywords": [
+    "văn phòng khoa nghỉ trưa lúc nào"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "T5",
+   "calls": "SEARCH",
+   "keywords": [
+    "lúc bảo vệ được trình bày bao nhiêu phút"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "T6",
+   "calls": "SEARCH",
+   "keywords": [
+    "khóa luận dùng mysql"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "T7",
+   "calls": "SEARCH",
+   "keywords": [
+    "cô thủ thư cần in gì mỗi tuần"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "T8",
+   "calls": "SEARCH",
+   "keywords": [
+    "gửi mã cho anh Bình tối đa bao nhiêu dòng"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "T9",
+   "calls": "SEARCH",
+   "keywords": [
+    "mất thẻ gửi xe thì làm sao"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "T10",
+   "calls": "SEARCH",
+   "keywords": [
+    "cổng nhà trọ khóa lúc mấy giờ"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "T11",
+   "calls": "SEARCH",
+   "keywords": [
+    "mạng ở nhà trọ hỏng thì gọi ai"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "T12",
+   "calls": "SEARCH",
+   "keywords": [
+    "khoa mặc áo cỡ gì"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "T13",
+   "calls": "SEARCH",
+   "keywords": [
+    "Vy muốn học ngành gì"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "T14",
+   "calls": "TASKS project=Chạy bộ",
+   "keywords": [],
+   "SEARCH": false,
+   "câu gốc": false,
+   "từ khóa": false,
+   "cả hai": false
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "T15",
+   "calls": "SEARCH",
+   "keywords": [
+    "mua quà cho mẹ nên chọn gì"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "T16",
+   "calls": "SEARCH",
+   "keywords": [
+    "muốn gặp thầy Long thì liên hệ thế nào"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "T17",
+   "calls": "STATS",
+   "keywords": [],
+   "SEARCH": false,
+   "câu gốc": false,
+   "từ khóa": false,
+   "cả hai": false
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "T18",
+   "calls": "TASKS project=Khóa luận thư viện",
+   "keywords": [],
+   "SEARCH": false,
+   "câu gốc": false,
+   "từ khóa": false,
+   "cả hai": false
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "T19",
+   "calls": "SEARCH",
+   "keywords": [
+    "lần gặp cô Hạnh tới sẽ xem gì"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": false,
+   "cả hai": false
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "text",
+   "id": "T20",
+   "calls": "SEARCH",
+   "keywords": [
+    "lỗi xuất file Excel là lỗi gì"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "T1",
+   "calls": "SEARCH",
+   "keywords": [
+    "có hành động trả lời tin nhắn lúc 22h"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "T2",
+   "calls": "SEARCH",
+   "keywords": [
+    "mỗi trang slide nên có bao nhiêu dòng"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "T3",
+   "calls": "SEARCH",
+   "keywords": [
+    "m đặt mục tiêu ielts bn"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "T4",
+   "calls": "SEARCH",
+   "keywords": [
+    "van phong khoa nghi trua luc nao"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": false,
+   "cả hai": false
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "T5",
+   "calls": "SEARCH",
+   "keywords": [
+    "lúc bao ve được trình bày bao nhiêu phút"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "T6",
+   "calls": "SEARCH",
+   "keywords": [
+    "khóa luận dung mysql"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "T7",
+   "calls": "SEARCH",
+   "keywords": [
+    "có thư thu cần in mỗi tuần"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "T8",
+   "calls": "SEARCH",
+   "keywords": [
+    "gui ma cho anh binh thi toi da bn dong"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": false,
+   "cả hai": false
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "T9",
+   "calls": "SEARCH",
+   "keywords": [
+    "mặt thẻ gửi xe thi làm sao"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "T10",
+   "calls": "TASKS project=Nhà trọ",
+   "keywords": [],
+   "SEARCH": false,
+   "câu gốc": false,
+   "từ khóa": false,
+   "cả hai": false
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "T11",
+   "calls": "SEARCH",
+   "keywords": [
+    "mang o nha tro hong thi goi ai"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": false,
+   "cả hai": false
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "T12",
+   "calls": "SEARCH",
+   "keywords": [
+    "khoa mac ao co gi"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "T13",
+   "calls": "SEARCH",
+   "keywords": [
+    "vy muon hoc nganh gi"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "T14",
+   "calls": "TASKS project=Chạy bộ",
+   "keywords": [],
+   "SEARCH": false,
+   "câu gốc": false,
+   "từ khóa": false,
+   "cả hai": false
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "T15",
+   "calls": "SEARCH",
+   "keywords": [
+    "mua qua cho me nen chon gi"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": false,
+   "cả hai": false
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "T16",
+   "calls": "SEARCH",
+   "keywords": [
+    "muốn gặp thầy Long thì liên hệ thế nào"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "T17",
+   "calls": "STATS",
+   "keywords": [],
+   "SEARCH": false,
+   "câu gốc": false,
+   "từ khóa": false,
+   "cả hai": false
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "T18",
+   "calls": "TASKS project=Khóa luận thư viện",
+   "keywords": [],
+   "SEARCH": false,
+   "câu gốc": false,
+   "từ khóa": false,
+   "cả hai": false
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "T19",
+   "calls": "SEARCH",
+   "keywords": [
+    "lần gặp cô có hạn hành tới sẽ xem gì"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3:4b-instruct",
+   "version": "plain",
+   "id": "T20",
+   "calls": "SEARCH",
+   "keywords": [
+    "loi xuat file excel la loi gi"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "T1",
+   "calls": "SEARCH",
+   "keywords": [
+    "Cô Hạnh có trả lời tin nhắn lúc 22h không"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "T2",
+   "calls": "SEARCH",
+   "keywords": [
+    "mỗi trang slide nên có mấy dòng"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "T3",
+   "calls": "SEARCH",
+   "keywords": [
+    "mục tiêu IELTS bao nhiêu"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "T4",
+   "calls": "SEARCH",
+   "keywords": [
+    "Văn phòng khoa nghỉ trưa lúc nào"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "T5",
+   "calls": "SEARCH",
+   "keywords": [
+    "lúc bảo vệ được trình bày bao nhiêu phút"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "T6",
+   "calls": "SEARCH",
+   "keywords": [
+    "sao khóa luận dùng MySQL"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "T7",
+   "calls": "SEARCH",
+   "keywords": [
+    "cô thủ thư cần in gì mỗi tuần"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "T8",
+   "calls": "SEARCH",
+   "keywords": [
+    "gửi mã cho anh Bình tối đa bao nhiêu dòng"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "T9",
+   "calls": "SEARCH",
+   "keywords": [
+    "mất thẻ gửi xe thì làm sao"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "T10",
+   "calls": "SEARCH",
+   "keywords": [
+    "cổng nhà trọ khóa lúc mấy giờ"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "T11",
+   "calls": "SEARCH",
+   "keywords": [
+    "mạng ở nhà trọ hỏng thì gọi ai"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "T12",
+   "calls": "SEARCH",
+   "keywords": [
+    "khoa mặc áo cỡ gì"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "T13",
+   "calls": "SEARCH",
+   "keywords": [
+    "Vy muốn học ngành gì"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "T14",
+   "calls": "TODAY",
+   "keywords": [],
+   "SEARCH": false,
+   "câu gốc": false,
+   "từ khóa": false,
+   "cả hai": false
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "T15",
+   "calls": "NONE",
+   "keywords": [],
+   "SEARCH": false,
+   "câu gốc": false,
+   "từ khóa": false,
+   "cả hai": false
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "T16",
+   "calls": "SEARCH",
+   "keywords": [
+    "thầy Long liên hệ"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "T17",
+   "calls": "SEARCH",
+   "keywords": [
+    "trang thống kê mượn trả có những số liệu gì"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "T18",
+   "calls": "SEARCH",
+   "keywords": [
+    "tài liệu bàn giao cần có những phần nào"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "T19",
+   "calls": "SEARCH",
+   "keywords": [
+    "lần gặp cô Hạnh tới sẽ xem gì"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": false,
+   "cả hai": false
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "text",
+   "id": "T20",
+   "calls": "SEARCH",
+   "keywords": [
+    "lỗi xuất file Excel là lỗi gì"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "T1",
+   "calls": "AGENDA period=TODAY + SEARCH",
+   "keywords": [
+    "hành có trả lời tin nhắn lúc 22h không"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "T2",
+   "calls": "SEARCH",
+   "keywords": [
+    "mỗi trang slide nên có mấy dòng"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "T3",
+   "calls": "NONE",
+   "keywords": [],
+   "SEARCH": false,
+   "câu gốc": false,
+   "từ khóa": false,
+   "cả hai": false
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "T4",
+   "calls": "SEARCH",
+   "keywords": [
+    "phòng khoa nghỉ trưa lúc nào"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "T5",
+   "calls": "SEARCH",
+   "keywords": [
+    "lúc bao giờ được trình bày bạn phút"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "T6",
+   "calls": "SEARCH",
+   "keywords": [
+    "tại sao khóa luận dùng MySQL"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "T7",
+   "calls": "SEARCH",
+   "keywords": [
+    "thư thư cần in gì mỗi tuần"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "T8",
+   "calls": "TODAY + SEARCH",
+   "keywords": [
+    "gửi mã cho anh Bình thi thôi đã bao nhiêu điểm"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "T9",
+   "calls": "SEARCH",
+   "keywords": [
+    "mặt trời đi xe thì làm sao"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": true,
+   "cả hai": false
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "T10",
+   "calls": "SEARCH",
+   "keywords": [
+    "công nhà trọ khoa lúc mấy giờ"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "T11",
+   "calls": "SEARCH",
+   "keywords": [
+    "mang đồ nhà trọ không thì gọi ai"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "T12",
+   "calls": "SEARCH",
+   "keywords": [
+    "khoa máy ảnh có gì"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": false,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "T13",
+   "calls": "SEARCH",
+   "keywords": [
+    "ý muốn học ngành gì"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "T14",
+   "calls": "TODAY",
+   "keywords": [],
+   "SEARCH": false,
+   "câu gốc": false,
+   "từ khóa": false,
+   "cả hai": false
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "T15",
+   "calls": "NONE",
+   "keywords": [],
+   "SEARCH": false,
+   "câu gốc": false,
+   "từ khóa": false,
+   "cả hai": false
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "T16",
+   "calls": "SEARCH",
+   "keywords": [
+    "món ăn thích Long Thi Liên"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": false,
+   "cả hai": false
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "T17",
+   "calls": "SEARCH",
+   "keywords": [
+    "tràng thông kê muốn tra có những số liệu gì"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "T18",
+   "calls": "SEARCH",
+   "keywords": [
+    "tài liệu ban giao cần có những phần nào"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "T19",
+   "calls": "SEARCH",
+   "keywords": [
+    "lần gặp có hành tới sẽ xem gì"
+   ],
+   "SEARCH": true,
+   "câu gốc": false,
+   "từ khóa": true,
+   "cả hai": true
+  },
+  {
+   "model": "qwen3.5:4b",
+   "version": "plain",
+   "id": "T20",
+   "calls": "SEARCH",
+   "keywords": [
+    "lỗi xuất file excel là lỗi gì"
+   ],
+   "SEARCH": true,
+   "câu gốc": true,
+   "từ khóa": true,
+   "cả hai": true
+  }
+ ]
+}

@@ -2,6 +2,7 @@
 
   python experiment/spike.py slip               ty le phieu dung, tren bo cau chinh prompt
   python experiment/spike.py slip --official    ty le phieu dung, tren 30 cau cham diem (chi khi da khoa)
+  python experiment/spike.py search             tim bang cau goc hay bang tu khoa 4B viet lai thi dung hon
   python experiment/spike.py speed              toc do, VRAM, chay chung voi bge-m3, ngu canh qua dai
 
 So voi Claude: blind.py. Cach dung va cach doc ket qua: README.md, muc "Do thu".
@@ -29,6 +30,7 @@ EXPECTED = {"ollama": "0.40.24", "qwen3:4b-instruct": "0edcdef34593", "qwen3.5:4
 NUM_CTX = 4096  # moi loi goi cua mot mo hinh phai cung num_ctx, khac di thi Ollama nap lai mo hinh
 NOW = date.fromisoformat(work["now"][:10])
 PROJECTS = [p["name"] for p in work["projects"]]
+VERSIONS = {"text": "có dấu", "plain": "không dấu"}
 RESULTS = HERE / "results"
 ANSWER_PROMPT = ("Trả lời câu hỏi chỉ bằng các đoạn được cho, một hoặc hai câu. "
                  "Các đoạn thiếu điều được hỏi thì trả lời đúng câu: Không biết: PIS chưa có dữ liệu này")
@@ -97,19 +99,25 @@ def chat(model, messages, limit, ctx=NUM_CTX, think=False, schema=None, options=
 
 
 def embed(texts, on_cpu=False):
-    options = {"num_ctx": 1024, **({"num_gpu": 0} if on_cpu else {})}
-    return ask_json("/api/embed", {"model": EMBED, "input": texts, "truncate": False, "keep_alive": "1m", "options": options})["embeddings"]
+    """Tren CPU thi nam san trong RAM (30 phut la du cho mot lan do): khong ton VRAM nen khong phai nhuong cho game."""
+    options, vectors = {"num_ctx": 1024, **({"num_gpu": 0} if on_cpu else {})}, []
+    for i in range(0, len(texts), 30):
+        body = {"model": EMBED, "input": texts[i:i + 30], "truncate": False, "keep_alive": "30m" if on_cpu else "1m", "options": options}
+        vectors += ask_json("/api/embed", body)["embeddings"]
+    return vectors
 
 
 def loaded():
     return {m["name"]: m for m in ask_json("/api/ps")["models"]}
 
 
-def unload():
+def unload(keep=None):
+    """Go moi mo hinh, tru mo hinh keep."""
     for name in loaded():
-        ask_json("/api/generate", {"model": name, "keep_alive": 0})
+        if name != keep:
+            ask_json("/api/generate", {"model": name, "keep_alive": 0})
     for _ in range(60):
-        if not loaded():
+        if not set(loaded()) - {keep}:
             return
         time.sleep(0.5)
     sys.exit("Ollama không chịu gỡ mô hình khỏi card.")
@@ -143,6 +151,16 @@ def slip_messages(question):
     return messages + [{"role": "user", "content": question}]
 
 
+def fill(model, question, seed=1):
+    """Nho 4B dien mot phieu."""
+    reply = chat(model, slip_messages(question), 200, schema=slip_schema(), options={"temperature": 0, "seed": seed})
+    try:
+        reply["calls"] = json.loads(reply["text"])["calls"]
+    except ValueError:
+        reply["calls"] = []  # sai khuon thi Java coi nhu NONE (H1)
+    return reply
+
+
 def read_date(words):
     """Doi chu chi ngay ra ngay that, nhu Java se lam (SRS H3). Khong hieu thi tra None."""
     text = " " + strip_marks(words or "") + " "
@@ -169,7 +187,7 @@ def read_date(words):
         if re.search(r"vua|truoc|trc|roi|qua", rest):
             return NOW - timedelta((NOW.weekday() - weekday - 1) % 7 + 1)
         return NOW + timedelta((weekday - NOW.weekday()) % 7)
-    for pattern, days in ((r"hom kia", -2), (r"hom qua|hqua|toi qua|dem qua", -1), (r"ngay kia|ngay mot", 2), (r"\bmai\b", 1), (r"\bnay\b|\bhnay\b", 0)):
+    for pattern, days in ((r"hom kia", -2), (r"hom qua|hqua|toi qua|dem qua", -1), (r"ngay kia|ngay mot", 2), (r"\bmai\b", 1), (r"\b(hom|bua|sang|trua|chieu|toi|dem) nay\b|\bhnay\b", 0)):
         if re.search(pattern, text):
             return NOW + timedelta(days)
     return None
@@ -207,21 +225,12 @@ def slip(args):
         questions, name, commit = test, "official", locked_commit()
     models = [args.model] if args.model else MODELS
     questions, runs = questions[:args.max], args.runs or (3 if args.official else 1)
-    env, schema, answers = connect(models), slip_schema(), []
-
-    def fill(model, question, seed=1):
-        reply = chat(model, slip_messages(question), 200, schema=schema, options={"temperature": 0, "seed": seed})
-        try:
-            reply["calls"] = json.loads(reply["text"])["calls"]
-        except ValueError:
-            reply["calls"] = []  # sai khuon thi Java coi nhu NONE (H1)
-        return reply
-
+    env, answers = connect(models), []
     for model in models:
         fill(model, "xin chào")  # nap san mo hinh, khong tinh gio
         for index, q in enumerate(questions, 1):
             print("\r%s: câu %d/%d " % (model, index, len(questions)), end="", flush=True)
-            for version in ("text", "plain"):
+            for version in VERSIONS:
                 for run in range(1, runs + 1):
                     reply = fill(model, q[version], run)
                     answers.append({"model": model, "version": version, "id": q["id"], "run": run, "ok": slip_ok(reply["calls"], q["slips"]), **reply})
@@ -237,7 +246,7 @@ def slip(args):
              "| Mô hình | Có dấu | Không dấu | Câu đổi ý giữa các lần | Giây mỗi phiếu | Token vào |", "|---|---|---|---|---|---|"]
     for model in models:
         mine = [a for a in answers if a["model"] == model]
-        changed = sum(len({show(a["calls"]) for a in of(model, version, q)}) > 1 for q in questions for version in ("text", "plain"))
+        changed = sum(len({show(a["calls"]) for a in of(model, version, q)}) > 1 for q in questions for version in VERSIONS)
         lines.append("| %s | %d/%d | %d/%d | %d | %.1f | %d |" % (
             model, len(right(model, "text", questions)), len(questions), len(right(model, "plain", questions)), len(questions),
             changed, median(a["seconds"] for a in mine), median(a["tokens_in"] for a in mine)))
@@ -245,7 +254,7 @@ def slip(args):
         types = list(dict.fromkeys(q["type"] for q in questions))
         lines += ["", "| Mô hình | Bản | %s |" % " | ".join(types), "|---|---|" + "---|" * len(types)]
         for model in models:
-            for version, label in (("text", "có dấu"), ("plain", "không dấu")):
+            for version, label in VERSIONS.items():
                 cells = []
                 for kind in types:
                     group = [q for q in questions if q["type"] == kind]
@@ -255,25 +264,69 @@ def slip(args):
         for model in models:
             lines += ["", "Câu sai của %s:" % model]
             for q in questions:
-                for version in ("text", "plain"):
+                for version in VERSIONS:
                     if not right(model, version, [q]):
                         lines.append("- %s \"%s\" → %s" % (q["id"], q[version], show(of(model, version, q)[0]["calls"])))
-    save("slip-" + name, {"commit": commit, "env": env, "runs": runs, "prompt": slip_messages(""), "schema": schema, "answers": answers}, lines)
+    save("slip-" + name, {"commit": commit, "env": env, "runs": runs, "prompt": slip_messages(""), "schema": slip_schema(), "answers": answers}, lines)
+
+
+# ---------- Cach tim ----------
+def nearest(queries, vectors, count=5):
+    """Nhieu cau tim thi xen ke: moi cau lan luot dua ra doan gan nhat cua minh, de mot cau tim lac de khong chiem het cho."""
+    ranked = [sorted(range(len(vectors)), key=lambda i: -sum(a * b for a, b in zip(query, vectors[i]))) for query in queries]
+    return list(dict.fromkeys(i for same_rank in zip(*ranked) for i in same_rank))[:count]
+
+
+def search(args):
+    """SEARCH tim bang gi thi dung hon? Lenh slip khong cham tu khoa nen phai do rieng: 20 cau chon nguong co dap an, tim trong moi nguon cua H5."""
+    models = [args.model] if args.model else MODELS
+    env, keys, chosen = connect([*models, EMBED]), {}, {}
+    questions = [q for q in tuning["threshold"] if q["relevant"]][:args.max]
+    for model in models:
+        for index, q in enumerate(questions, 1):
+            print("\r%s: câu %d/%d " % (model, index, len(questions)), end="", flush=True)
+            for version in VERSIONS:
+                calls = fill(model, q[version])["calls"]
+                chosen[model, version, q["id"]] = show(calls)
+                keys[model, version, q["id"]] = [c["keyword"] for c in calls if c["fn"] == "SEARCH" and c["keyword"].strip()]
+        print()
+
+    sources = {"memory:%d" % m["id"]: m["text"] for m in memories}
+    for kind in ("task", "event"):
+        sources.update({"%s:%d" % (kind, x["id"]): ". ".join(filter(None, [x["title"], x.get("description")])) for x in work[kind + "s"]})
+    ids, vectors = list(sources), embed(list(sources.values()))
+    texts = sorted({q[v] for q in questions for v in VERSIONS} | {k for found in keys.values() for k in found})
+    vector = dict(zip(texts, embed(texts)))
+
+    ways, rows, missed = ["câu gốc", "từ khóa", "cả hai"], [], []
+    lines = ["Tìm đúng đoạn trong 5 đoạn đầu: %d câu có đáp án, tìm trong %d đoạn. Mỗi ô: có dấu / không dấu." % (len(questions), len(ids)), "",
+             "| Mô hình | Chọn đúng hàm SEARCH | Tìm bằng câu gốc | Tìm bằng từ khóa 4B viết | Tìm bằng cả hai |", "|---|---|---|---|---|"]
+    for model in models:
+        missed += ["", "Câu có chỗ hụt của %s:" % model]
+        for version in VERSIONS:
+            for q in questions:
+                words = keys[model, version, q["id"]]
+                row = {"model": model, "version": version, "id": q["id"], "calls": chosen[model, version, q["id"]], "keywords": words, "SEARCH": bool(words)}
+                for way, tried in zip(ways, ([q[version]], words, [q[version], *words])):  # khong chon SEARCH thi khong co lan tim nao
+                    row[way] = bool(words) and any(ids[i] in q["relevant"] for i in nearest([vector[t] for t in tried], vectors))
+                rows.append(row)
+                if not words:
+                    missed.append('- %s "%s" → %s' % (q["id"], q[version], row["calls"]))
+                elif not all(row[way] for way in ways):
+                    marks = ", ".join("%s %s" % (way, "đúng" if row[way] else "hụt") for way in ways)
+                    missed.append('- %s "%s" → "%s": %s' % (q["id"], q[version], "; ".join(words), marks))
+        cells = [" / ".join(str(sum(r[key] for r in rows if (r["model"], r["version"]) == (model, version))) for version in VERSIONS) for key in ("SEARCH", *ways)]
+        lines.append("| %s | %s |" % (model, " | ".join(cells)))
+    save("search", {"env": env, "prompt": slip_messages(""), "rows": rows}, lines + missed)
 
 
 # ---------- Toc do ----------
-def nearest(vector, vectors, count=5):
-    def score(other):
-        return sum(a * b for a, b in zip(vector, other))
-    return sorted(range(len(vectors)), key=lambda i: -score(vectors[i]))[:count]
-
-
 def one_question(model, question, vectors, on_cpu):
     """Ca duong di cua mot cau can tim: dien phieu, tim, viet cau tra loi."""
     start = time.perf_counter()
-    paper = chat(model, slip_messages(question), 200, schema=slip_schema(), options={"temperature": 0})
+    paper = fill(model, question)
     slip_seconds = time.perf_counter() - start
-    passages = [memories[i]["text"] for i in nearest(embed([question], on_cpu)[0], vectors)]
+    passages = [memories[i]["text"] for i in nearest(embed([question], on_cpu), vectors)]
     after_embed = loaded()
     before_answer = time.perf_counter() - start
     messages = [{"role": "system", "content": ANSWER_PROMPT}, {"role": "user", "content": "Các đoạn:\n- %s\n\nCâu hỏi: %s" % ("\n- ".join(passages), question)}]
@@ -288,18 +341,22 @@ def one_question(model, question, vectors, on_cpu):
 def speed(args):
     models = [args.model] if args.model else MODELS
     env = connect([*models, EMBED])
-    vectors = [v for i in range(0, 150, 30) for v in embed([m["text"] for m in memories[i:i + 30]])]
+    vectors = embed([m["text"] for m in memories])
     questions = [q["text"] for q in tuning["threshold"] if q["relevant"] and q["relevant"][0].startswith("memory")][:9]
     report, slow = {"env": env, "rows": [], "too_long": {}}, []
-    lines = ["Tốc độ và VRAM. \"Vừa nghỉ\": mô hình phải nạp lại vào card. \"Đang thức\": mô hình còn nằm trong card.", "",
+    lines = ["Tốc độ và VRAM. \"Vừa nghỉ\": mô hình phải nạp lại vào card. \"Đang thức\": mô hình còn nằm trong card.",
+             "\"CPU, nằm sẵn\": bge-m3 chạy bằng CPU và luôn ở trong RAM, chỉ 4B phải nạp lại.", "",
              "| Mô hình | bge-m3 chạy trên | Câu số liệu: vừa nghỉ / đang thức | Câu cần tìm, chữ đầu tiên: vừa nghỉ / đang thức | VRAM 4B / bge-m3 | 4B nằm trên card | Ở chung không gỡ nhau | Token mỗi giây |",
              "|---|---|---|---|---|---|---|---|"]
     for model in models:
-        for on_cpu in (False, True):
+        for on_cpu, place in ((False, "card"), (True, "CPU, nằm sẵn")):
+            unload()
+            if on_cpu:
+                embed(["nạp sẵn"], on_cpu)
             cold, warm = [], []
             for turn in range(3):
-                print("\r%s, bge-m3 trên %s: lượt %d/3 " % (model, "CPU" if on_cpu else "card", turn + 1), end="", flush=True)
-                unload()
+                print("\r%s, bge-m3 trên %s: lượt %d/3 " % (model, place, turn + 1), end="", flush=True)
+                unload(EMBED if on_cpu else None)
                 cold.append(one_question(model, questions[turn * 3], vectors, on_cpu))
                 warm += [one_question(model, questions[turn * 3 + n], vectors, on_cpu) for n in (1, 2)]
             print()
@@ -308,9 +365,9 @@ def speed(args):
             embed_vram = warm[-1]["memory"].get(EMBED, [0, 0])[1]
             first = median(r["first"] for r in cold)
             if first > 10:
-                slow.append("%s với bge-m3 trên %s" % (model, "CPU" if on_cpu else "card"))
+                slow.append("%s với bge-m3 trên %s" % (model, place))
             lines.append("| %s | %s | %.1f / %.1f giây | %.1f / %.1f giây | %.1f / %.1f GB | %d%% | %s | %.0f |" % (
-                model, "CPU" if on_cpu else "card", median(r["slip"] for r in cold), median(r["slip"] for r in warm), first, median(r["first"] for r in warm),
+                model, place, median(r["slip"] for r in cold), median(r["slip"] for r in warm), first, median(r["first"] for r in warm),
                 vram / 1e9, embed_vram / 1e9, round(100 * vram / size), "Có" if all(r["kept"] for r in cold + warm) else "KHÔNG", median(r["tokens_per_second"] for r in warm)))
         try:
             chat(model, [{"role": "user", "content": "Đoạn này cố ý dài hơn mức cho phép. " * 1500}], 10)
@@ -319,6 +376,7 @@ def speed(args):
             report["too_long"][model] = json.loads(error.read())["error"]
     lines += ["", "Bắt đầu trả lời trong 10 giây kể cả khi vừa nghỉ (NFR-02): " + ("KHÔNG đạt ở " + "; ".join(slow) if slow else "đạt ở mọi dòng")]
     lines += ["Ngữ cảnh quá dài, %s: %s" % (m, "đạt, Ollama báo lỗi" if e else "KHÔNG đạt, Ollama vẫn trả lời") for m, e in report["too_long"].items()]
+    unload()  # tra RAM va VRAM cho may ban
     save("speed", report, lines)
 
 
@@ -357,10 +415,10 @@ def guarded(action, args):
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Đo mô hình trong nhà (bước 3 của PIS 2.0)")
-    parser.add_argument("what", choices=["slip", "speed"])
+    parser.add_argument("what", choices=["slip", "search", "speed"])
     parser.add_argument("--official", action="store_true", help="slip: dùng 30 câu chấm điểm")
     parser.add_argument("--model", choices=MODELS, help="chỉ đo một mô hình")
     parser.add_argument("--runs", type=int, help="slip: số lần chạy mỗi câu (mặc định 3 khi chấm điểm, 1 khi chỉnh prompt)")
-    parser.add_argument("--max", type=int, help="slip: chỉ chạy bấy nhiêu câu đầu (dùng khi thử lúc đang chơi game)")
+    parser.add_argument("--max", type=int, help="slip, search: chỉ chạy bấy nhiêu câu đầu (dùng khi thử lúc đang chơi game)")
     chosen = parser.parse_args()
-    guarded(slip if chosen.what == "slip" else speed, chosen)
+    guarded({"slip": slip, "search": search, "speed": speed}[chosen.what], chosen)
