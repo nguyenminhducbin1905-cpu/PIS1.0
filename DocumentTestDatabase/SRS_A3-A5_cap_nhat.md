@@ -182,6 +182,8 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
 12. PIS 2.0: AI trong nhà chỉ chọn hàm, Java trả lời (luật H1 đến H8); vector phủ cả task và sự kiện, không chỉ Memory (23/12/2026).
 13. PIS 2.0: Claude báo cáo vào PIS qua MCP (luật C1 đến C7) chuyển sang sau khi nộp khóa luận. Trước lúc đó, mọi đường qua Telegram và AI chỉ đọc dữ liệu công việc; phần tạo task và đánh dấu hoàn thành của FR-TG-02 cũng để sau (23/12/2026).
 14. PIS 2.0: chốt luật H1 đến H9. OI-01 chọn mô hình chạy trong nhà; Claude là phần mở rộng, chỉ gọi khi chủ bấm nút (H9). Gọi thẳng Ollama và thư viện của Anthropic, không dùng LiteLLM. Lên máy chủ hai lần: v0.7.0 (nhắc trước hạn và ba lệnh Telegram, chưa có AI), v0.8.0 (AI trong nhà và Memory) sau khoảng 10/1/2027 (23/12/2026).
+15. PIS 2.0: sửa H1, H2, H3, H7 theo số đo của Spike. Java đọc thời gian từ câu hỏi thay cho 4B; `bge-m3` chạy bằng CPU và nằm sẵn trong RAM (23/12/2026).
+16. PIS 2.0: chốt luật ba lệnh Telegram (TG1 đến TG6). `/tuan` theo trang Lịch, có cả sự kiện, thay cho mục "7 ngày tới" của trang Hôm nay (23/12/2026).
 
 ---
 
@@ -362,11 +364,46 @@ Task đã xong được tính **dù hạn chưa tới** (kết quả đã biết
 
 ---
 
+## A5 bổ sung: Lệnh Telegram (bước 4 của PIS 2.0) **[Mới 23/12/2026]**
+
+Ba lệnh chỉ đọc của FR-TG-02. Không cần AI, nên vẫn trả lời khi AI nghỉ. Không có migration.
+
+**TG1. Ba lệnh.** Dữ liệu lấy từ đúng service của web; phần Telegram chỉ ghép chữ, không tự phân loại.
+
+| Lệnh | Trả về | Giống |
+|---|---|---|
+| `/homnay` | Sự kiện hôm nay kèm task gắn với nó, việc đến hạn hôm nay, việc đang làm; số việc quá hạn và số việc xong trong 7 ngày | Trang Hôm nay (T5 đến T7) |
+| `/tre` | Mọi việc quá hạn, không cắt bớt | Mục Quá hạn của trang Hôm nay (T5) |
+| `/tuan` | Sự kiện và việc có hạn, từng ngày từ `today + 1` đến `today + 7` | Trang Lịch (E6, T11) |
+
+`/tuan` theo trang Lịch chứ không theo mục "7 ngày tới" của trang Hôm nay, vì mục đó không có sự kiện: buổi thi thứ Sáu sẽ không hiện, và việc gắn với một sự kiện hôm nay cũng không hiện (T6). Đây cũng là hàm `AGENDA` (H2) với khoảng "7 ngày tới" (H3), nên hỏi AI và gõ lệnh cho cùng một kết quả.
+
+**TG2. Ai được ra lệnh** (BR-15). Chỉ tin có `chat.id` bằng `app_user.telegram_chat_id`. Tin từ nơi khác: không trả lời, ghi log `chat_id`, không ghi nội dung tin. Câu trả lời đi qua kênh gửi của R12 nên luôn tới `chat_id` của chủ. Trong lúc trả lời, luồng nhận lệnh chạy với tư cách chủ đang đăng nhập, để dùng chung service với web.
+
+**TG3. Cú pháp.** Cả tin phải đúng là một lệnh, không phân biệt hoa thường; chấp nhận dạng `/homnay@TenBot`. Lệnh không nhận tham số: `/homnay mai` là sai cú pháp, để chủ không tưởng bot đã hiểu chữ "mai". Mọi tin khác của chủ (kể cả `/start` và ảnh) được trả hướng dẫn ba lệnh.
+
+**TG4. Nhận tin.**
+* Long polling `getUpdates` trên một luồng riêng: Telegram giữ câu hỏi tối đa 30 giây, chỉ nhận loại `message`. Máy chủ chỉ gọi ra, không mở cổng nào.
+* Chạy khi `app.notify.sender=telegram` và `app.telegram.commands.enabled=true` (mặc định). Đặt `false` thì chỉ tắt phần nhận lệnh, nhắc việc vẫn gửi.
+* Một bot chỉ được có **một** nơi đọc. Hai nơi cùng đọc thì Telegram báo 409 và lệnh có thể rơi vào máy dev, nên dev dùng một bot riêng.
+* Tin gửi lúc máy tắt: Telegram giữ tối đa 24 giờ. Máy bật lại thì bot trả lời bằng số liệu lúc đó. Trong một lần đọc, lệnh giống nhau chỉ trả lời một lần.
+* Trả lời xong mới xác nhận đã đọc. App sập giữa chừng thì lệnh được trả lời lại: thà trùng còn hơn mất, như R12.
+* App tự đặt menu ba lệnh (`setMyCommands`), chỉ cho cuộc trò chuyện với chủ; người lạ mở bot không thấy.
+
+**TG5. Dạng tin.** Chữ thường như R12. Chỉ có tên, giờ, trạng thái, ưu tiên cao, task cha và task chặn. **Không** có mô tả và địa điểm, vì tin nằm trên máy chủ của Telegram. Dài quá 4.096 ký tự (giới hạn của Telegram) thì cắt theo dòng thành nhiều tin, không bỏ dòng nào.
+
+**TG6. Khi lỗi.**
+* Không đọc được tin (mất mạng, 409, 429, 5xx): chờ 5 giây rồi thử lại, gấp đôi sau mỗi lần lỗi liên tiếp, tối đa 5 phút; với 429 chờ ít nhất `retry_after`. Chỉ ghi log khi lỗi khác lần trước và khi đọc lại được.
+* Đọc dữ liệu lỗi: nhắn cho chủ là PIS gặp lỗi. Gửi câu trả lời lỗi: ghi log, không thử lại, chủ gửi lại lệnh.
+* Không đưa vào `/actuator/health`: bot im lặng thì chủ thấy ngay, khác với một lời nhắc không tới (R12).
+
+---
+
 ## A5 bổ sung: Hỏi đáp với AI trong nhà (PIS 2.0) **[Mới 23/12/2026, luật đã chốt, chưa làm]**
 
 Nguyên tắc: Java tính, AI diễn giải, không bịa. Mô hình 4B đọc câu hỏi và điền một **phiếu**; Java kiểm phiếu, chạy và in kết quả. Các số ghi "đề xuất" chốt lại sau Spike (bước 3 của tài liệu tổng quan phần AI).
 
-**H1. Phiếu.** 4B trả một phiếu JSON theo khuôn cố định, gồm một hoặc hai lời gọi (hai lời gọi dành cho câu cần cả dữ liệu công việc lẫn Memory). Mỗi lời gọi có: hàm (H2), khoảng thời gian (H3), Project và từ khóa (tùy chọn). Tên Project chọn từ danh sách Java đưa vào khuôn, không gõ tự do. Java kiểm lại phiếu; sai khuôn thì xử lý như `NONE`. Ví dụ: `{"calls":[{"fn":"AGENDA","period":"THIS_WEEK","project":"Nhà trọ"},{"fn":"SEARCH","keyword":"bác Sơn thu tiền ngày nào"}]}`.
+**H1. Phiếu.** 4B trả một phiếu JSON theo khuôn cố định, gồm một hoặc hai lời gọi (hai lời gọi dành cho câu cần cả dữ liệu công việc lẫn Memory). Mỗi lời gọi có: hàm (H2), Project và từ khóa (tùy chọn). Phiếu **không** có thời gian, Java tự đọc từ câu hỏi (H3). Trước khi hỏi 4B, Java viết đủ chữ viết tắt (`k` thành "không", `t2` thành "thứ Hai"). Tên Project chọn từ danh sách Java đưa vào khuôn, không gõ tự do. Java kiểm lại phiếu; sai khuôn thì xử lý như `NONE`. Ví dụ: `{"calls":[{"fn":"AGENDA","project":"Nhà trọ"},{"fn":"SEARCH","keyword":"bác Sơn thu tiền ngày nào"}]}`.
 
 **H2. Hàm đọc.** Chỉ đọc, và gọi lại service có sẵn để web, Telegram và AI dùng chung một luật:
 
@@ -379,12 +416,15 @@ Nguyên tắc: Java tính, AI diễn giải, không bịa. Mô hình 4B đọc c
 | `SEARCH` | tìm theo nghĩa (H5, H6) | "Cô hướng dẫn thích nhận báo cáo kiểu gì?" |
 | `NONE` | không gọi gì | câu nằm ngoài dữ liệu của PIS |
 
-Trường mỗi hàm dùng: `STATS` dùng khoảng thời gian; `AGENDA` dùng khoảng thời gian và Project; `TASKS` dùng Project; `SEARCH` dùng từ khóa; `TODAY` và `NONE` không dùng trường nào. Trường thừa thì Java bỏ qua.
+Trường mỗi hàm dùng: `STATS` dùng khoảng thời gian; `AGENDA` dùng khoảng thời gian và Project; `TASKS` dùng Project; `SEARCH` dùng từ khóa; `TODAY` và `NONE` không dùng trường nào. Khoảng thời gian do Java điền (H3), không nằm trong phiếu. 4B chọn `TODAY` mà câu hỏi nói một ngày khác thì Java đổi sang `AGENDA` của ngày đó. Trường thừa thì Java bỏ qua.
 
-**H3. Khoảng thời gian.** 4B không tính ngày. Phiếu ghi tên khoảng vào `period`, hoặc chép đúng chữ chỉ ngày trong câu hỏi vào `date`; Java đổi ra `from`, `to` theo `app_user.timezone` (như S1, E6).
-* Tên khoảng: `YESTERDAY`, `TODAY`, `TOMORROW`; `LAST_WEEK`, `THIS_WEEK`, `NEXT_WEEK` (thứ Hai đến Chủ nhật, như trang Lịch); `LAST_MONTH`, `THIS_MONTH`, `NEXT_MONTH` (cả tháng); `LAST_7_DAYS` (`today - 6` đến `today`, như S1, T7); `NEXT_7_DAYS` (`today + 1` đến `today + 7`, như T5).
-* `date`: ví dụ `22/12` hoặc `thứ Sáu này`. Thiếu năm thì Java chọn năm gần hôm nay nhất. Tên thứ không kèm tuần nào thì là ngày gần nhất từ hôm nay trở đi.
-* Câu hỏi không nói khoảng nào: `AGENDA` lấy hôm nay đến 30 ngày sau (mặc định của E6), `STATS` lấy 7 ngày đến hôm nay (mặc định của S1).
+**H3. Khoảng thời gian** (sửa 23/12/2026 theo Spike). 4B không đọc và không tính thời gian. Java đọc thẳng từ câu hỏi bằng luật cố định, nhận cả câu không dấu, rồi đổi ra `from`, `to` theo `app_user.timezone` (như S1, E6). Bản mẫu là `experiment/reader.py`; lớp Java phải qua đúng các bài trong `experiment/reader.json`.
+* Đọc được: hôm nay, hôm qua, hôm kia, ngày mai, ngày kia; tên thứ; ngày có số (`22/12`, "ngày 28 tháng 12", "ngày 28"); cuối tuần (thứ Bảy và Chủ nhật); tuần, tháng, năm trước, này, sau; tháng có số; N ngày, tuần, tháng qua hoặc tới; "từ … đến …"; "trước thứ Sáu".
+* Tuần là thứ Hai đến Chủ nhật, như trang Lịch. "7 ngày qua" là `today - 6` đến `today` (như S1, T7); "7 ngày tới" là `today + 1` đến `today + 7` (như T5).
+* Thiếu năm thì chọn năm gần hôm nay nhất. Tên thứ, hoặc ngày không kèm tháng, là lần gần nhất từ hôm nay trở đi; riêng `STATS` là lần gần nhất đã qua.
+* Câu có nhiều khoảng thì gán lần lượt cho các lời gọi cần thời gian.
+* Không đọc được khoảng nào, hoặc câu chỉ nói chung như "sắp tới", "gần đây": `AGENDA` lấy hôm nay đến 30 ngày sau (mặc định của E6), `STATS` lấy 7 ngày đến hôm nay (mặc định của S1). Dòng "Tôi hiểu: …" (H4) cho chủ thấy khoảng đang dùng.
+* Lý do: trong lần đo có 32 phiếu sai trên 160, 23 phiếu chỉ sai phần thời gian. Để Java đọc thì không còn phiếu nào trong 200 phiếu sai phần này.
 
 **H4. Câu trả lời.**
 * Số và danh sách do Java in theo khuôn có sẵn, không do 4B viết.
@@ -396,7 +436,7 @@ Trường mỗi hàm dùng: `STATS` dùng khoảng thời gian; `AGENDA` dùng k
 
 **H6. Ngưỡng độ giống.** Java so độ giống của đoạn gần nhất với ngưỡng; dưới ngưỡng thì trả lời theo H4. Trên ngưỡng thì 4B viết câu trả lời chỉ từ các đoạn tìm được, và phải nói không biết khi các đoạn đó thiếu đúng điều được hỏi (ngưỡng không chặn được trường hợp này). Ngưỡng chọn trên một bộ câu riêng, không lấy từ bộ dùng để chấm.
 
-**H7. Gọi Ollama.** Đặt `num_ctx` rõ ràng và gửi `truncate: false`, để ngữ cảnh quá dài thì báo lỗi. Mặc định Ollama lặng lẽ bỏ phần đầu, đúng chỗ ghi luật "không biết thì nói không biết". Java bỏ bớt dữ liệu theo thứ tự ưu tiên trước khi gửi và ghi đã bỏ bao nhiêu mục. `keep_alive` 1 phút (đề xuất), vì một câu `SEARCH` gọi 4B hai lần. `bge-m3` chạy bằng CPU nếu card không chứa nổi cả hai mô hình. Giữ nguyên phiên bản Ollama và mô hình từ Spike tới khi xong thực nghiệm.
+**H7. Gọi Ollama.** Đặt `num_ctx` rõ ràng và gửi `truncate: false`, để ngữ cảnh quá dài thì báo lỗi. Mặc định Ollama lặng lẽ bỏ phần đầu, đúng chỗ ghi luật "không biết thì nói không biết". Java bỏ bớt dữ liệu theo thứ tự ưu tiên trước khi gửi và ghi đã bỏ bao nhiêu mục. `keep_alive` của 4B là 1 phút (đề xuất), vì một câu `SEARCH` gọi 4B hai lần. `bge-m3` chạy bằng CPU (`num_gpu` 0) và luôn nằm sẵn trong RAM (`keep_alive` -1), tốn 1,2 GB khi Ollama đang bật (sửa 23/12/2026 theo Spike). Nhờ vậy câu đầu tiên sau khi nghỉ vẫn bắt đầu trả lời trong 10 giây (NFR-02): đo với `qwen3.5:4b` được 8,7 giây, để `bge-m3` trên card thì 11,4 giây. Giữ nguyên phiên bản Ollama và mô hình từ Spike tới khi xong thực nghiệm.
 
 **H8. Ba cấu hình thực nghiệm của đề cương** (C1, C2, C3 của khóa luận, không phải luật C1 đến C7 ở mục sau).
 * C1 (LLM không ngữ cảnh): 4B chỉ có câu hỏi và ngày hôm nay.

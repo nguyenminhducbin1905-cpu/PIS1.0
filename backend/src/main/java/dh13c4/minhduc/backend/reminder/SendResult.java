@@ -9,6 +9,10 @@ import java.time.Duration;
  */
 public record SendResult(AttemptResult result, String detail, Duration retryAfter) {
 
+    public boolean isDelivered() {
+        return result == AttemptResult.DELIVERED;
+    }
+
     public static SendResult delivered() {
         return new SendResult(AttemptResult.DELIVERED, null, null);
     }

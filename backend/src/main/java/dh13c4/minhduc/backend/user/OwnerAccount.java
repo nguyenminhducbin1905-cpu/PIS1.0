@@ -6,9 +6,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Tai khoan chu duy nhat, doc KHONG can dang nhap: cho bo lap lich nhac viec chay nen (SRS R12). Duong co dang nhap
- * van dung {@link AccountTimeZone}; ca hai doc cung cot app_user.timezone cua cung mot dong (AdminSeeder dam bao chi
- * co mot tai khoan, ten theo .env), nen khong co hai nguon lech nhau.
+ * Tai khoan chu duy nhat, doc KHONG can dang nhap: cho cac viec chay nen la bo lap lich nhac viec (SRS R12) va nhan lenh
+ * Telegram (SRS TG2). Duong co dang nhap van dung {@link AccountTimeZone}; ca hai doc cung cot app_user.timezone cua cung
+ * mot dong (AdminSeeder dam bao chi co mot tai khoan, ten theo .env), nen khong co hai nguon lech nhau.
  */
 @Component
 public class OwnerAccount {
@@ -19,6 +19,11 @@ public class OwnerAccount {
     public OwnerAccount(AppUserRepository users, @Value("${app.auth.admin-username}") String username) {
         this.users = users;
         this.username = username;
+    }
+
+    /** Ten dang nhap cua chu, theo .env. */
+    public String username() {
+        return username;
     }
 
     @Transactional(readOnly = true)

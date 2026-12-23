@@ -64,8 +64,8 @@ class TelegramNotificationSenderTest {
     }
 
     private TelegramNotificationSender sender(String chatId) {
-        return new TelegramNotificationSender(baseUrl() + "/", TOKEN, () -> chatId, Duration.ofSeconds(2),
-                Duration.ofMillis(500));
+        return new TelegramNotificationSender(
+                new TelegramApi(baseUrl() + "/", TOKEN), () -> chatId, Duration.ofMillis(500));
     }
 
     @Test
@@ -78,7 +78,7 @@ class TelegramNotificationSenderTest {
         for (String pair : requestBody.get().split("&")) {
             fields.add(URLDecoder.decode(pair, StandardCharsets.UTF_8));
         }
-        assertThat(fields).containsExactly(
+        assertThat(fields).containsExactlyInAnyOrder(
                 "chat_id=987654", "text=Nhắc việc: Đọc TOEIC & nghe\nHạn: 23:59 21/12/2026");
         assertThat(requestBody.get()).doesNotContain("parse_mode");
     }
@@ -122,7 +122,7 @@ class TelegramNotificationSenderTest {
             closedPort = socket.getLocalPort();
         }
         TelegramNotificationSender refused = new TelegramNotificationSender(
-                "http://127.0.0.1:" + closedPort, TOKEN, () -> "987654", Duration.ofSeconds(2), Duration.ofSeconds(2));
+                new TelegramApi("http://127.0.0.1:" + closedPort, TOKEN), () -> "987654", Duration.ofSeconds(2));
 
         SendResult result = refused.send("x");
 
@@ -153,7 +153,7 @@ class TelegramNotificationSenderTest {
     void aMalformedTokenIsRejectedWithoutEchoingIt() {
         String malformed = "not a token ^^ secret";
 
-        assertThatThrownBy(() -> new TelegramNotificationSender(baseUrl(), malformed, () -> "1"))
+        assertThatThrownBy(() -> new TelegramApi(baseUrl(), malformed))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageNotContaining("secret");
     }

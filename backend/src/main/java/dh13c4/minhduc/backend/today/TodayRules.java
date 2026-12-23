@@ -26,7 +26,7 @@ import java.util.stream.Collectors;
 public final class TodayRules {
 
     /** Muc "7 ngay toi": ngay cua han hieu luc tu today + 1 den today + NEXT_DAYS, bao gom (SRS T5). */
-    static final int NEXT_DAYS = 7;
+    public static final int NEXT_DAYS = 7;
     /** So "xong trong 7 ngay": tu 00:00 ngay today - (DONE_WINDOW_DAYS - 1) den now (SRS T7). */
     static final int DONE_WINDOW_DAYS = 7;
 

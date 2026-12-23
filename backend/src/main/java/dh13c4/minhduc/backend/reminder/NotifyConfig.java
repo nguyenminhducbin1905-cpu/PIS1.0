@@ -41,6 +41,7 @@ public class NotifyConfig {
             throw new IllegalStateException("Che do telegram can APP_TELEGRAM_CHAT_ID trong .env (hoac app.env)");
         }
         // chat_id doc tu app_user moi lan gui (AdminSeeder dong bo tu .env luc khoi dong), dung mot nguon (R12).
-        return new TelegramNotificationSender(apiBaseUrl.trim(), botToken.trim(), () -> owner.telegramChatId());
+        return new TelegramNotificationSender(
+                new TelegramApi(apiBaseUrl.trim(), botToken.trim()), () -> owner.telegramChatId());
     }
 }

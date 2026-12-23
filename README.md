@@ -52,6 +52,7 @@ Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestData
   * `user/`: entity `AppUser` (có `timezone`, chỉ đọc), `AppUserRepository`, `AccountTimeZone` (múi giờ tài khoản đang đăng nhập).
   * `event/`: Calendar Event (`CalendarEvent`, `EventService`, `EventController`, `EventRequest`, `EventResponse`, các `Agenda*Response`), `EventTimes` (nơi **duy nhất** quy đổi giờ địa phương và trải sự kiện ra từng ngày, lớp thuần).
   * `tag/`: CRUD Tag (`Tag`, `TagRepository`, `TagService`, `TagController`, `TagRequest`, `TagResponse`).
+  * `telegram/`: ba lệnh `/homnay`, `/tre`, `/tuan` nhắn cho bot (xem mục [Lệnh Telegram](#lệnh-telegram)).
   * `goal/`, `project/`: CRUD Goal và Project, có hành động trạng thái (`complete`, `archive`, `restore`, `reopen`) và tiến độ.
   * `task/`: CRUD Task (`Task`, `TaskService`, `TaskController`, các `Task*Request`/`TaskResponse`), `TaskStateRules` (luật status/progress của task lá và cách suy task cha, lớp thuần), `ProgressCalculator` (công thức tiến độ Goal/Project/task cha, lớp thuần), `ProgressService`.
   * `work/`: `WorkStatus` và `WorkStatusRules` (luật chuyển trạng thái Goal, Project, lớp thuần); `common/TimeConfig.java`: bean `Clock` dùng chung.
@@ -266,21 +267,22 @@ Phản hồi của nhắc có giờ địa phương (`date`, `time`) và mốc t
 | `app.telegram.bot-token` | trống, lấy từ `APP_TELEGRAM_BOT_TOKEN` | Bắt buộc khi `telegram` |
 | `app.telegram.chat-id` | trống, lấy từ `APP_TELEGRAM_CHAT_ID` | Bắt buộc khi `telegram`; đồng bộ vào `app_user.telegram_chat_id` mỗi lần khởi động (như tên đăng nhập), để trống thì cột về rỗng |
 | `app.telegram.api-base-url` | `https://api.telegram.org` | Địa chỉ Bot API (test dùng máy chủ giả trên localhost) |
+| `app.telegram.commands.enabled` | `true`, lấy từ `APP_TELEGRAM_COMMANDS_ENABLED` | Nhận lệnh từ bot (mục [Lệnh Telegram](#lệnh-telegram)); chỉ có tác dụng khi `app.notify.sender` là `telegram` |
 
-**Telegram** (`reminder/TelegramNotificationSender.java`, `TelegramReply.java`): gọi `sendMessage` của Bot API bằng `HttpClient` của JDK, gửi dạng form, tin là chữ thường (không `parse_mode`). Chờ kết nối 5 giây, chờ phản hồi 10 giây. Phân loại: 2xx kèm `ok=true` là gửi được; 429 là lỗi tạm thời, chờ ít nhất `retry_after`; 5xx, lỗi mạng, hết thời gian chờ là lỗi tạm thời; còn lại (400 sai `chat_id`, 401 sai token, 403 bot bị chặn, 404) là lỗi cố định, `FAILED` ngay.
+**Telegram** (`reminder/TelegramNotificationSender.java`, `TelegramApi.java`, `TelegramReply.java`): gọi `sendMessage` của Bot API bằng `HttpClient` của JDK, gửi dạng form, tin là chữ thường (không `parse_mode`). Chờ kết nối 5 giây, chờ phản hồi 10 giây. Phân loại: 2xx kèm `ok=true` là gửi được; 429 là lỗi tạm thời, chờ ít nhất `retry_after`; 5xx, lỗi mạng, hết thời gian chờ là lỗi tạm thời; còn lại (400 sai `chat_id`, 401 sai token, 403 bot bị chặn, 404) là lỗi cố định, `FAILED` ngay.
 
-**Chống lộ token:** token chỉ nằm trong `.env` hoặc `app.env` và trong URL gọi Telegram. Lớp gửi không ghi log; lý do lỗi (vào `notification_log` và banner) chỉ gồm mã HTTP, mô tả của Telegram và **tên** loại lỗi, không bao giờ dùng thông điệp của lỗi kết nối (thường kèm cả URL); nếu lý do lỡ chứa token thì thay bằng `***`. Token sai định dạng bị từ chối lúc khởi động mà không in lại token. Không bật log gỡ lỗi của HTTP client (thuộc tính JVM `jdk.httpclient.HttpClient.log`).
+**Chống lộ token:** token chỉ nằm trong `.env` hoặc `app.env` và trong URL gọi Telegram. Mọi lời gọi đi qua `TelegramApi`; lớp này không ghi log; lý do lỗi (vào `notification_log` và banner) chỉ gồm mã HTTP, mô tả của Telegram và **tên** loại lỗi, không bao giờ dùng thông điệp của lỗi kết nối (thường kèm cả URL); nếu lý do lỡ chứa token thì thay bằng `***`. Token sai định dạng bị từ chối lúc khởi động mà không in lại token. Không bật log gỡ lỗi của HTTP client (thuộc tính JVM `jdk.httpclient.HttpClient.log`).
 
 Cài lần đầu (dev hoặc bản thật):
 1. Tạo bot bằng BotFather trong Telegram, lấy token dạng `123456789:AA...`. Mở bot và gửi `/start` để bot được phép nhắn cho bạn.
-2. Lấy `chat_id`: chạy trong terminal của chính bạn (URL có token, đừng dán vào chỗ chia sẻ):
+2. Lấy `chat_id`: chạy trong terminal của chính bạn (URL có token, đừng dán vào chỗ chia sẻ). Làm trước khi chạy app với bot này, vì app đang chạy sẽ đọc hết tin:
    ```powershell
    Invoke-RestMethod "https://api.telegram.org/bot<TOKEN>/getUpdates" | ConvertTo-Json -Depth 6
    ```
    Tìm `message.chat.id`.
 3. Ghi vào `.env` (dev) hoặc `app.env` (máy chủ): `APP_NOTIFY_SENDER=telegram`, `APP_TELEGRAM_BOT_TOKEN=...`, `APP_TELEGRAM_CHAT_ID=...`. Khởi động lại; dòng log phải là `Che do gui nhac: telegram`.
 
-Thử gửi thật trên dev: đặt ba biến trên trong `.env`, tạo một nhắc 2 phút sau qua Swagger, chờ tin tới điện thoại, rồi trả `.env` về `APP_NOTIFY_SENDER=log` để dev không nhắn vào điện thoại nữa.
+Thử gửi thật trên dev: dùng **bot riêng cho dev** (mục [Lệnh Telegram](#lệnh-telegram)), đặt ba biến trên trong `.env`, tạo một nhắc 2 phút sau qua Swagger, chờ tin tới điện thoại, rồi trả `.env` về `APP_NOTIFY_SENDER=log` để dev không nhắn vào điện thoại nữa.
 
 > **Bản thật bắt buộc gửi qua Telegram.** Trước khi dump hay đụng vào bản đang chạy, `remote-release.sh` gọi `deploy/check-app-env.sh` kiểm `~/pis/app.env`: đủ biến bắt buộc, `APP_NOTIFY_SENDER=telegram` (từ chối `log`), token và `chat_id` đúng định dạng, không biến nào lặp hai lần, không xuống dòng kiểu Windows, và **Xóa toàn bộ không còn bật** (`APP_DATA_WIPE_ENABLED` chỉ được vắng, để trống hoặc `false`; SRS D7, D12). Script chỉ in **tên** biến lỗi, không in giá trị. Nó cũng dừng nếu đồng hồ máy chủ chưa đồng bộ NTP (`timedatectl` phải có `System clock synchronized: yes`), vì giờ nhắc tính từ đồng hồ đó.
 
@@ -308,6 +310,27 @@ Trang **Lịch** hiện hạn task theo SRS T11: task gắn sự kiện cùng ng
 Nút **Danh sách / Tháng** đổi sang **lịch tháng lớn** (`month-view.tsx`, bước 6b.3): lưới 7 cột, mỗi ô một ngày, tối đa 3 dòng (sự kiện màu xanh theo thứ tự agenda, rồi hạn task màu cam có dấu ◦, task gắn sự kiện cùng ngày không có dòng riêng) rồi "+N"; màn hình hẹp chỉ hiện chấm. Bấm một ô thì về Danh sách từ ngày đó. Dòng của ô tính bằng hàm thuần `month-cells.ts` (có test); dữ liệu là cùng API agenda của lưới tháng với lịch nhỏ.
 
 **Giao diện của trang Lịch** (21/12/2026; pha 3 của đợt làm lại giao diện): cả hai lịch đều **tiếng Việt, giờ 24h, tuần bắt đầu thứ Hai** (thay cho bản tiếng Anh, AM/PM, tuần từ Chủ nhật của lịch tháng lớn làm sáng cùng ngày), nên chỉ còn một lưới `monthGrid(month)` dùng chung để vẽ và tải dữ liệu; nhãn thứ và số ngày ở `month-labels.ts` (có test), ngày 1 ghi kèm tháng ("1/9"). Màu sự kiện (xanh lá) và hạn task (cam) là biến `--event`, `--task-due` trong `index.css`, dùng chung cho lịch nhỏ, lịch tháng và chú thích (`calendar-legend.tsx`); cả hai đạt tỷ lệ 3:1 của thành phần đồ họa trên nền trắng. Đầu trang có nút chuyển **Danh sách / Tháng** dạng viên thuốc; "Thêm sự kiện" dùng khung gập chung `CreatePanel` (chế độ điều khiển, vì mỗi lúc chỉ mở một khung thêm hoặc sửa). Chế độ Danh sách chia hai cột trên màn hình rộng: lịch nhỏ và chú thích bên trái, mỗi ngày một thẻ bên phải (hôm nay có viền xanh); điện thoại xếp một cột, giờ của sự kiện nằm trên tên. Lịch tháng có sự kiện có giờ và hạn task là vạch màu bên trái kèm giờ và tên, sự kiện cả ngày là viên màu, cột cuối tuần nền nhạt, hôm nay khoanh tròn. Bấm ô, "+N nữa", chấm trên điện thoại giữ như cũ.
+
+### Lệnh Telegram
+Nhắn cho bot một trong ba lệnh, hoặc bấm nút **Menu** cạnh ô gõ tin. Chỉ đọc, không cần AI. Luật ở mục **TG1 đến TG6** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`.
+
+| Lệnh | Trả về | Nguồn |
+|---|---|---|
+| `/homnay` | Sự kiện hôm nay, việc đến hạn hôm nay, việc đang làm, số việc quá hạn, số việc xong trong 7 ngày | `TodayService`, như trang Hôm nay |
+| `/tre` | Mọi việc quá hạn | `TodayService`, như mục Quá hạn |
+| `/tuan` | Sự kiện và việc có hạn, từ mai đến 7 ngày sau | Agenda, như trang Lịch |
+
+Tin khác của chủ được trả hướng dẫn. Tin từ `chat_id` lạ không có trả lời; log ghi `Bo qua tin Telegram tu chat_id la`.
+
+**Cách chạy** (gói `telegram/`): `TelegramCommandListener` bật một luồng khi app sẵn sàng; `TelegramCommandReader` hỏi `getUpdates` kiểu long polling (máy chủ chỉ gọi ra, không mở cổng); `TelegramAnswers` gọi service của web; `TelegramMessages` ghép chữ. Chạy khi `app.notify.sender` là `telegram`, log khởi động phải có `Nhan lenh Telegram: bat`. **Bản thật không phải sửa `app.env`.** Muốn tắt riêng phần nhận lệnh thì thêm `APP_TELEGRAM_COMMANDS_ENABLED=false` rồi khởi động lại app; nhắc việc vẫn gửi. Máy chủ tắt thì Telegram giữ tin tối đa 24 giờ, bật lại bot trả lời bằng số liệu lúc đó.
+
+**Dev dùng bot riêng.** Một bot chỉ được có một nơi đọc lệnh. Dev dùng chung token với máy chủ thì Telegram báo 409, và lệnh bạn nhắn có thể được máy dev trả lời bằng dữ liệu dev.
+1. Trong Telegram, nhắn `/newbot` cho BotFather, đặt tên như `PIS dev`, lấy token. Mở bot vừa tạo và bấm **Start**.
+2. Sửa `.env` ở thư mục gốc: `APP_NOTIFY_SENDER=telegram`, `APP_TELEGRAM_BOT_TOKEN=<token của bot dev>`, `APP_TELEGRAM_CHAT_ID=<số như trên máy chủ>`. `chat_id` là số tài khoản Telegram của bạn nên giống nhau ở mọi bot.
+3. Chạy backend, nhắn ba lệnh cho bot dev rồi so với trang Hôm nay và trang Lịch của bản dev.
+4. Thử xong thì trả về `APP_NOTIFY_SENDER=log`, để dev không nhắn vào điện thoại nữa.
+
+**Test:** `TelegramAnswersTest` so từng dòng tin với API của web trên `pis_test`; các test khác của gói `telegram` dùng Telegram giả trên localhost (`FakeTelegram`), không cần mạng.
 
 ### API Thống kê (bước 8, đang làm)
 Cần token. Luật ở mục **S1 đến S11** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`; mọi phép tính nằm ở `dashboard/DashboardRules.java` (lớp thuần, test `DashboardRulesTest`). Không có migration. Kế hoạch: 8.1 backend (**xong**), 8.2 trang **Thống kê** (**xong**), 8.3 phát hành.
@@ -726,6 +749,6 @@ Các việc đã nhận ra nhưng chủ ý chưa làm, ghi lại để không b�
 * **So phút ước tính và thực tế của task** (SRS S11): chỉ làm khi đã nhập hai ô phút đều đặn; dữ liệu vẫn có trong file xuất.
 * **"Tuần này" trên trang Hôm nay** (số buổi xong trên tổng của một task cha trong tuần): quyết ở buổi xem lại 27/12/2026 (SRS mục T10).
 * **Lịch:** lịch tuần có trục giờ, phát hiện trùng giờ; chuyển sang cột `DATE` cho sự kiện cả ngày khi gặp điều kiện ở luật E7.
-* **Tài liệu tự cập nhật tay:** dán `SRS_A3-A5_cap_nhat.md` (kể cả mục E1 đến E8, T1 đến T11, D1 đến D14, S1 đến S11) vào `PIS.docx` và file xlsx; cập nhật `PIS_Entities_Attributes.xlsx`; xuất lại ảnh ERD từ DBML.
+* **Tài liệu tự cập nhật tay:** dán `SRS_A3-A5_cap_nhat.md` (kể cả mục E1 đến E8, T1 đến T11, TG1 đến TG6, D1 đến D14, S1 đến S11, H1 đến H9) vào `PIS.docx` và file xlsx; cập nhật `PIS_Entities_Attributes.xlsx`; xuất lại ảnh ERD từ DBML.
 * **Object Lock cho bucket B2.** Khóa `pis-vm` không xóa hẳn được, nhưng có `writeFiles` nên ẩn được file, và file ẩn bị lifecycle xóa sau 90 ngày. Object Lock (giữ mỗi bản tối thiểu N ngày) chặn cả việc này. Cần xem chi phí lưu trữ tăng thêm và cách nó đi cùng luật lifecycle.
 * **PIS chạy 24/7.** PIS nằm trên máy bàn nên tắt máy là tắt PIS: không vào được app; nhắc việc đến hạn lúc máy tắt chỉ gửi bù nếu trễ không quá 12 giờ (R12); backup 03:15 chạy bù khi bật lại. Muốn liên tục thì cần một máy luôn bật (mini PC, VPS).
