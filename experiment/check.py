@@ -1,0 +1,95 @@
+"""Kiem bo du lieu va cau hoi truoc khi khoa. Chi dung thu vien chuan cua Python.
+
+Chay:  python experiment/check.py
+"""
+import json
+import sys
+import unicodedata
+from collections import Counter
+from difflib import SequenceMatcher
+from pathlib import Path
+
+HERE = Path(__file__).parent
+FUNCTIONS = {"TODAY", "STATS", "AGENDA", "TASKS", "SEARCH", "NONE"}
+PERIODS = {None, "YESTERDAY", "TODAY", "TOMORROW", "LAST_WEEK", "THIS_WEEK", "NEXT_WEEK", "LAST_MONTH", "THIS_MONTH",
+           "NEXT_MONTH", "LAST_7_DAYS", "NEXT_7_DAYS"}
+TYPES = {"WORK": 7, "MEMORY": 7, "BOTH": 6, "FAR_TRAP": 5, "NEAR_TRAP": 5}
+WAITING = "chờ người khác viết lại"
+errors = []
+
+
+def load(name):
+    return json.loads((HERE / name).read_text(encoding="utf-8"))
+
+
+def expect(condition, message):
+    if not condition:
+        errors.append(message)
+
+
+def strip_marks(text):
+    text = unicodedata.normalize("NFD", text.lower().replace("đ", "d"))
+    return "".join(ch for ch in text if unicodedata.category(ch) != "Mn")
+
+
+work, memories = load("data/work.json"), load("data/memories.json")["memories"]
+test, search = load("questions/test.json")["questions"], load("questions/search.json")["queries"]
+tuning, hard = load("questions/tuning.json"), load("questions/hard.json")["tasks"]
+memory_text = {"memory:%d" % m["id"]: m["text"] for m in memories}
+known = {"stats"} | set(memory_text) | {"task:%d" % t["id"] for t in work["tasks"]} | {"event:%d" % e["id"] for e in work["events"]}
+projects = {None} | {p["name"] for p in work["projects"]}
+
+# So luong va id
+expect(len(memories) == 150 and len(set(memory_text.values())) == 150, "Phai co 150 Memory khac nhau")
+expect(Counter(q["type"] for q in test) == TYPES, "Sai so cau moi loai: %s" % Counter(q["type"] for q in test))
+expect(len(search) == 40 and len(hard) == 10, "Phai co 40 cau tim kiem va 10 viec kho")
+expect(Counter(bool(q["relevant"]) for q in tuning["threshold"]) == {True: 20, False: 20}, "Bo chon nguong phai co 20 cau co va 20 cau khong co dap an")
+everything = test + search + tuning["threshold"] + hard
+expect(len({q["id"] for q in everything}) == len(everything), "Trung id cau hoi")
+
+# 30 cau: phieu hop le, moi y can co deu nam trong dap an mau va trong nguon
+for q in test:
+    for call in (call for slip in q["slips"] for call in slip):
+        expect(set(call["fn"]) <= FUNCTIONS and set(call.get("period", [])) <= PERIODS and set(call.get("project", [])) <= projects,
+               "%s: phieu ghi ham, khoang hoac Project khong co that" % q["id"])
+    expect(bool(q.get("facts")) != q["type"].endswith("TRAP"), "%s: cau bay khong co facts, cau khac phai co" % q["id"])
+    for fact in q.get("facts", []):
+        expect(fact["from"] in known, "%s: nguon %s khong ton tai" % (q["id"], fact["from"]))
+        for text in (q["answer"], memory_text.get(fact["from"], q["answer"])):
+            expect(any(way.lower() in text.lower() for way in fact["any"]), "%s: khong thay %s trong: %s" % (q["id"], fact["any"], text))
+
+# Moi Memory chi lam dap an cho mot bo; cau cua cac bo khong giong nhau
+used = [{f["from"] for q in test for f in q.get("facts", []) if f["from"] in memory_text},
+        {r for q in search for r in q["relevant"]}, {r for q in tuning["threshold"] for r in q["relevant"]}]
+expect(all(r in known for group in used for r in group), "Co nguon khong ton tai")
+expect(not (used[0] & used[1] or used[0] & used[2] or used[1] & used[2]), "Mot Memory lam dap an cho hai bo")
+scored = [(q["id"], strip_marks(q["text"])) for q in test + search]
+others = [(q["id"], strip_marks(q["text"])) for q in tuning["threshold"]] + [("vi du prompt", strip_marks(e["question"])) for e in tuning["slipExamples"]]
+for index, (name, text) in enumerate(scored):
+    for other, other_text in scored[index + 1:] + others:
+        expect(SequenceMatcher(None, text, other_text).ratio() < 0.85, "%s gan trung voi %s: %s" % (name, other, other_text))
+for q in test + search + tuning["threshold"]:
+    expect(q["plain"].isascii(), "%s: ban khong dau con dau" % q["id"])
+
+# Viec kho: ngu canh khong duoc chua truong khong gui cho Claude (SRS H9)
+private = [m["text"] for m in memories] + [t["description"] for t in work["tasks"] if "description" in t]
+private += [r["reason"] for r in work["reschedules"] if "reason" in r] + [e[key] for e in work["events"] for key in ("location", "description") if key in e]
+for h in hard:
+    context = "\n".join(h["context"])
+    expect(not [text for text in private if text in context], "%s: ngu canh co du lieu khong duoc gui" % h["id"])
+    expect(len(h["checks"]) >= 5, "%s: can it nhat 5 dong kiem" % h["id"])
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    print("%d task, %d sự kiện, %d lần đổi hạn, %d Memory; %d câu hỏi, %d câu tìm kiếm, %d câu chọn ngưỡng, %d việc khó" % (
+        len(work["tasks"]), len(work["events"]), len(work["reschedules"]), len(memories), len(test), len(search), len(tuning["threshold"]), len(hard)))
+    for error in errors:
+        print("LỖI:", error)
+    waiting = [q["id"] for q in test if q["writer"] == WAITING]
+    if errors:
+        print("CHƯA KHÓA ĐƯỢC: %d lỗi" % len(errors))
+    elif waiting:
+        print("CHƯA KHÓA ĐƯỢC: không có lỗi, còn %d câu chờ người khác viết lại: %s" % (len(waiting), ", ".join(waiting)))
+    else:
+        print("SẴN SÀNG KHÓA")
+    sys.exit(1 if errors or waiting else 0)

@@ -20,4 +20,5 @@ backend/src/test
 .vscode
 DocumentTestDatabase
 db
+experiment
 *.md

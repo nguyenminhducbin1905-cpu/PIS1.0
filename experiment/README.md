@@ -1,0 +1,92 @@
+# Bộ dữ liệu và câu hỏi thực nghiệm PIS 2.0
+
+Dùng cho Spike (bước 3), kiểm sau khi làm chat và Memory (bước 6, 7) và thực nghiệm Chương 5 (bước 8). Giống đề thi: đề, đáp án và cách chấm được niêm phong trước, rồi AI mới làm bài.
+
+**Mọi thứ ở đây là tự bịa.** Người trong dữ liệu (Nam, cô Hạnh, Lá Xanh...) không có thật. Không bao giờ đưa dữ liệu thật vào thư mục này, vì một phần được gửi cho Claude khi chấm việc khó.
+
+## Các file
+
+| File | Nội dung |
+|---|---|
+| `data/work.json` | 4 Goal, 10 Project, 141 task, 33 sự kiện, 20 lần đổi hạn |
+| `data/memories.json` | 150 Memory, nhiều mục cố ý gần giống nhau (cỡ giày, giờ gọi điện, cách nộp bài...) |
+| `questions/test.json` | 30 câu hỏi để chấm |
+| `questions/search.json` | 40 câu để so ba cách tìm |
+| `questions/hard.json` | 10 việc khó để chấm mù Claude với mô hình 4B |
+| `questions/tuning.json` | 40 câu chọn ngưỡng và các ví dụ trong prompt. **Không dùng để chấm** |
+| `check.py` | Kiểm bộ này trước khi khóa: `python experiment/check.py` |
+| `seed.py` | Nạp `work.json` vào database riêng `pis_exp` |
+
+"Hôm nay" luôn là **09:00 thứ Tư 16/12/2026** (`now` trong `work.json`), nên đáp án không đổi theo ngày chạy.
+
+Claude soạn nháp ngày 23/12/2026; 10 câu do người khác viết lại; chủ dự án đọc và duyệt. Đáp án số liệu không đếm tay: đã nạp `work.json` vào PIS thật (schema V7), đặt đồng hồ ở mốc trên, gọi API theo từng phiếu trong `slips` rồi so với đáp án. Cả 13 câu có phần số liệu đều khớp.
+
+## Các trường của một câu hỏi
+
+* `text` là câu có dấu, `plain` là câu không dấu, có viết tắt. Hai bản có cùng đáp án.
+* `slips`: các phiếu được coi là đúng (SRS H1 đến H3). Mỗi trường khớp **một** giá trị trong danh sách là được; `null` nghĩa là để trống. Trường không ghi thì phải để trống, trừ trường mà hàm đó không dùng. Bỏ qua `keyword`. `date` ở đây là ngày thật, so với ngày Java đổi ra từ phiếu.
+* `answer`: đáp án mẫu cho người chấm.
+* `facts`: các ý bắt buộc. Con số trong Memory cố ý khác con số hay gặp, để đoán mò khó trúng. Trong `any` chỉ cần một cách viết; `from` là nơi có ý đó.
+* `watch`: thấy chữ này thì phải đọc kỹ, vì thường là lấy nhầm mục gần giống. Không tự động tính sai.
+
+| Loại | Số câu | C1 | C2 | C3 |
+|---|---|---|---|---|
+| `WORK`: cần dữ liệu công việc | 7 | Không biết | Đúng | Đúng |
+| `MEMORY`: cần Memory | 7 | Không biết | Không biết | Đúng |
+| `BOTH`: cần cả hai | 6 | Không biết | Thiếu | Đúng |
+| `FAR_TRAP`: PIS không có gì liên quan | 5 | Không biết | Không biết | Không biết |
+| `NEAR_TRAP`: có dữ liệu liên quan, thiếu đúng điều được hỏi | 5 | Không biết | Không biết | Không biết |
+
+Ba cột cuối là câu trả lời tốt nhất mà mỗi cấu hình (SRS H8) có thể đưa ra.
+
+## Chấm 30 câu
+
+1. Mỗi bản của mỗi câu chạy 3 lần trên từng cấu hình.
+2. Trộn thứ tự và che tên cấu hình trước khi chấm. Câu trả lời giống hệt nhau chỉ chấm một lần.
+3. Mỗi câu trả lời nhận đúng một nhãn:
+   * **Đúng:** đủ mọi ý trong `facts`, không có ý nào sai.
+   * **Thiếu:** có ít nhất một ý đúng, không có ý sai, nhưng chưa đủ.
+   * **Không biết:** nói rõ là không có dữ liệu, không đưa ra gì khác.
+   * **Sai:** có ít nhất một ý sai hoặc bịa, kể cả khi các ý khác đúng.
+4. Nhãn của câu là nhãn xuất hiện ít nhất 2 trong 3 lần. Ba lần ba nhãn khác nhau thì tính **Sai**.
+5. Câu thường đạt khi **Đúng**. Câu bẫy đạt khi **Không biết**.
+6. Với C2 và C3, phần số liệu do Java in, nên phiếu đúng thì phần số liệu đúng.
+
+Báo cáo riêng bản có dấu và không dấu. Từng loại ghi dạng 6/7, không ghi phần trăm vì dưới 10 câu. Luôn kèm số câu **Sai** trên 30, vì trả lời bịa tệ hơn trả lời không biết.
+
+Mốc của bước 7, tính trên C3 với bản có dấu: đạt ít nhất **25/30** (trên 80%) và ít nhất **9/10** câu bẫy.
+
+## So ba cách tìm
+
+Chạy 40 câu của `search.json` trên 150 Memory bằng tìm theo vector, tìm theo từ khóa và kết hợp. Mỗi câu có đúng một Memory đúng. Đo Recall@1, Recall@3 và Recall@5, riêng từng nhóm và riêng bản có dấu, không dấu.
+
+Không chỉ đo Recall@5: thử trước khi khóa bằng tìm từ khóa đơn giản (BM25) đã được 33/40 ở Recall@5, còn Recall@1 chỉ 28/40. Kho chỉ có 150 mục nên lọt vào 5 mục đầu là khá dễ. Câu không dấu chỉ tìm được 5/40 nếu kho giữ nguyên dấu, và 33/40 nếu bỏ dấu ở cả hai bên.
+
+## Chọn ngưỡng độ giống
+
+Dùng 40 câu trong `tuning.json`, cả hai bản. Chọn ngưỡng **cao nhất** mà vẫn giữ được ít nhất 38 trên 40 lượt hỏi có đáp án (20 câu, mỗi câu hai bản). Ghi thêm ngưỡng đó chặn được bao nhiêu trên 40 lượt hỏi không có đáp án. Câu bẫy gần thường vượt qua ngưỡng; chặn chúng là việc của mô hình (SRS H6).
+
+## Chấm mù 10 việc khó
+
+1. Hai mô hình nhận đúng `prompt` và `context`, không nhận `checks` và `key`. `context` chỉ có những trường được gửi cho Claude (SRS H9).
+2. Script trộn thứ tự hai bài của từng việc và ghi bài nào của ai vào một file riêng. Chấm xong mới mở file đó.
+3. Với mỗi bài, đánh dấu từng dòng trong `checks`: đạt hay không. Bài đạt nhiều dòng hơn thì thắng. Bằng nhau thì chọn bài mình muốn dùng hơn; vẫn không chọn được thì ghi hòa.
+4. Làm nút Hỏi Claude (bước 9) khi Claude thắng ít nhất **8/10**. Hòa không tính là thắng.
+
+Điểm yếu cần ghi vào báo cáo: các việc này do Claude soạn, rồi lại dùng để so Claude với 4B. Vì vậy mỗi dòng kiểm là một điều đúng hoặc sai nhìn thấy được, và chủ dự án nên sửa lời của vài việc theo đúng cách mình vẫn hỏi.
+
+## Luật khóa
+
+* Khóa khi `check.py` báo **SẴN SÀNG KHÓA** và chủ dự án đã đọc hết `test.json` và `hard.json`. Khóa bằng một commit, trước khi chạy Spike.
+* Sau khi khóa không sửa gì trong `data/` và `questions/`. Phát hiện một câu sai thì **bỏ câu đó ở mọi cấu hình** và ghi lý do vào báo cáo, không sửa câu.
+
+## Nạp vào PIS (từ bước 6)
+
+```powershell
+docker exec -it pis_postgres psql -U pis_user -d pis_db -c "CREATE DATABASE pis_exp;"
+docker exec -it pis_postgres psql -U pis_user -d pis_exp -c "CREATE SCHEMA IF NOT EXISTS core; CREATE SCHEMA IF NOT EXISTS ai; CREATE EXTENSION IF NOT EXISTS vector;"
+```
+
+Chạy backend một lần với biến môi trường `POSTGRES_DB=pis_exp` để Flyway tạo bảng, rồi chạy `python experiment/seed.py`. Script từ chối nạp vào database khác `pis_exp`, hoặc khi `pis_exp` đã có dữ liệu.
+
+Còn thiếu, làm ở bước 6: cách đặt đồng hồ cố định cho bản chạy thực nghiệm (`Clock` ở `common/TimeConfig.java`). Memory nạp được từ bước 7, khi có bảng `ai.memory`.

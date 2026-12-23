@@ -181,6 +181,7 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
 11. R12: thêm nhắc tự động trước hạn 60 phút cho mọi task có hạn riêng, kể cả hạn 23:59; thay cho nhận định cũ "trước hạn N giờ vô nghĩa" (22/12/2026).
 12. PIS 2.0: AI trong nhà chỉ chọn hàm, Java trả lời (luật H1 đến H8); vector phủ cả task và sự kiện, không chỉ Memory (23/12/2026).
 13. PIS 2.0: Claude báo cáo vào PIS qua MCP (luật C1 đến C7) chuyển sang sau khi nộp khóa luận. Trước lúc đó, mọi đường qua Telegram và AI chỉ đọc dữ liệu công việc; phần tạo task và đánh dấu hoàn thành của FR-TG-02 cũng để sau (23/12/2026).
+14. PIS 2.0: chốt luật H1 đến H9. OI-01 chọn mô hình chạy trong nhà; Claude là phần mở rộng, chỉ gọi khi chủ bấm nút (H9). Gọi thẳng Ollama và thư viện của Anthropic, không dùng LiteLLM. Lên máy chủ hai lần: v0.7.0 (nhắc trước hạn và ba lệnh Telegram, chưa có AI), v0.8.0 (AI trong nhà và Memory) sau khoảng 10/1/2027 (23/12/2026).
 
 ---
 
@@ -361,11 +362,11 @@ Task đã xong được tính **dù hạn chưa tới** (kết quả đã biết
 
 ---
 
-## A5 bổ sung: Hỏi đáp với AI trong nhà (PIS 2.0) **[Mới 23/12/2026, chưa làm]**
+## A5 bổ sung: Hỏi đáp với AI trong nhà (PIS 2.0) **[Mới 23/12/2026, luật đã chốt, chưa làm]**
 
 Nguyên tắc: Java tính, AI diễn giải, không bịa. Mô hình 4B đọc câu hỏi và điền một **phiếu**; Java kiểm phiếu, chạy và in kết quả. Các số ghi "đề xuất" chốt lại sau Spike (bước 3 của tài liệu tổng quan phần AI).
 
-**H1. Phiếu.** 4B trả một phiếu JSON theo khuôn cố định, gồm một hoặc hai lời gọi (hai lời gọi dành cho câu cần cả dữ liệu công việc lẫn Memory). Mỗi lời gọi có: hàm (H2), khoảng thời gian (H3), Project và từ khóa (tùy chọn). Tên Project chọn từ danh sách Java đưa vào khuôn, không gõ tự do. Java kiểm lại phiếu; sai khuôn thì xử lý như `NONE`.
+**H1. Phiếu.** 4B trả một phiếu JSON theo khuôn cố định, gồm một hoặc hai lời gọi (hai lời gọi dành cho câu cần cả dữ liệu công việc lẫn Memory). Mỗi lời gọi có: hàm (H2), khoảng thời gian (H3), Project và từ khóa (tùy chọn). Tên Project chọn từ danh sách Java đưa vào khuôn, không gõ tự do. Java kiểm lại phiếu; sai khuôn thì xử lý như `NONE`. Ví dụ: `{"calls":[{"fn":"AGENDA","period":"THIS_WEEK","project":"Nhà trọ"},{"fn":"SEARCH","keyword":"bác Sơn thu tiền ngày nào"}]}`.
 
 **H2. Hàm đọc.** Chỉ đọc, và gọi lại service có sẵn để web, Telegram và AI dùng chung một luật:
 
@@ -378,7 +379,12 @@ Nguyên tắc: Java tính, AI diễn giải, không bịa. Mô hình 4B đọc c
 | `SEARCH` | tìm theo nghĩa (H5, H6) | "Cô hướng dẫn thích nhận báo cáo kiểu gì?" |
 | `NONE` | không gọi gì | câu nằm ngoài dữ liệu của PIS |
 
-**H3. Khoảng thời gian.** 4B không tính ngày. Phiếu ghi tên khoảng (`TODAY`, `TOMORROW`, `THIS_WEEK`, `LAST_WEEK`, `NEXT_7_DAYS`, `LAST_7_DAYS`, `THIS_MONTH`, `LAST_MONTH`) hoặc đúng ngày có viết trong câu hỏi; Java đổi ra `from`, `to` theo `app_user.timezone` (như S1, E6). Tuần bắt đầu thứ Hai, như trang Lịch.
+Trường mỗi hàm dùng: `STATS` dùng khoảng thời gian; `AGENDA` dùng khoảng thời gian và Project; `TASKS` dùng Project; `SEARCH` dùng từ khóa; `TODAY` và `NONE` không dùng trường nào. Trường thừa thì Java bỏ qua.
+
+**H3. Khoảng thời gian.** 4B không tính ngày. Phiếu ghi tên khoảng vào `period`, hoặc chép đúng chữ chỉ ngày trong câu hỏi vào `date`; Java đổi ra `from`, `to` theo `app_user.timezone` (như S1, E6).
+* Tên khoảng: `YESTERDAY`, `TODAY`, `TOMORROW`; `LAST_WEEK`, `THIS_WEEK`, `NEXT_WEEK` (thứ Hai đến Chủ nhật, như trang Lịch); `LAST_MONTH`, `THIS_MONTH`, `NEXT_MONTH` (cả tháng); `LAST_7_DAYS` (`today - 6` đến `today`, như S1, T7); `NEXT_7_DAYS` (`today + 1` đến `today + 7`, như T5).
+* `date`: ví dụ `22/12` hoặc `thứ Sáu này`. Thiếu năm thì Java chọn năm gần hôm nay nhất. Tên thứ không kèm tuần nào thì là ngày gần nhất từ hôm nay trở đi.
+* Câu hỏi không nói khoảng nào: `AGENDA` lấy hôm nay đến 30 ngày sau (mặc định của E6), `STATS` lấy 7 ngày đến hôm nay (mặc định của S1).
 
 **H4. Câu trả lời.**
 * Số và danh sách do Java in theo khuôn có sẵn, không do 4B viết.
@@ -399,13 +405,31 @@ Nguyên tắc: Java tính, AI diễn giải, không bịa. Mô hình 4B đọc c
 
 `SEARCH` nhận danh sách nguồn được phép, nên C2 và C3 chạy trên cùng một mã.
 
+Dữ liệu, câu hỏi và cách chấm nằm trong thư mục `experiment/`, khóa bằng commit trước Spike (bước 3) và không sửa nữa. Tất cả là dữ liệu tự bịa, không bao giờ dùng dữ liệu thật của chủ. Đồng hồ của bản chạy thực nghiệm đặt cố định theo `now` trong `experiment/data/work.json`, để đáp án không đổi theo ngày chạy.
+
+**H9. Nút Hỏi Claude và dữ liệu được gửi** (chốt 23/12/2026; phần mở rộng, không có trong đề cương). Claude chỉ được gọi khi chủ bấm nút, và chỉ nhận đúng bản chủ vừa xem trước rồi đồng ý (BR-24). Bản xem trước quá 15 phút phải tạo lại. Trần: 10 lần gửi mỗi ngày, 8.000 token gửi đi mỗi lần, 5 USD mỗi tháng (đặt ở Claude Console). Không tự thử lại khi lỗi.
+
+| Dữ liệu | AI trong nhà | Claude |
+|---|---|---|
+| Task: tiêu đề, trạng thái, tiến độ, ưu tiên, hạn, task cha, task chặn | Có | Gửi |
+| Task: Project, Goal, Tag, phút ước tính, phút thực tế | Có | Gửi |
+| Số lần dời hạn và số liệu Thống kê (gồm nhóm đúng hạn, xong trễ của S7) | Có | Gửi |
+| Sự kiện: tên, ngày, giờ | Có | Gửi |
+| Task: mô tả | Có | Không gửi |
+| Sự kiện: địa điểm, mô tả | Có | Không gửi |
+| Lý do dời hạn | Có | Không gửi |
+| Memory đã duyệt | Có | Không gửi |
+| Tài khoản, mật khẩu băm, `chat_id`, token, nhật ký gửi tin | Không | Không bao giờ |
+
+Dòng "Không gửi" chỉ mở được khi chủ tích chọn thêm ở màn xem trước, cho đúng lần gửi đó. Dòng "Không bao giờ" không mở được. Java lọc ở một chỗ (Context Builder), dùng chung cho nút này và đường MCP (C1). Khóa Claude nằm trong `worker.env`, tách khỏi `app.env`.
+
 ---
 
 ## A5 bổ sung: Claude xem dữ liệu và báo cáo vào PIS (PIS 2.0) **[Mới 23/12/2026, chưa làm; làm sau khi nộp khóa luận]**
 
 Claude là AI bên ngoài, gọi vào PIS qua MCP (FR-MCP-01). Claude chỉ đề nghị, chủ quyết định.
 
-**C1. Quyền xem mặc định đóng.** Claude không xem được gì cho tới khi chủ mở quyền cho đúng một task hoặc một Project, sau khi xem trước nội dung (BR-24). Quyền tự hết hạn sau 2 giờ hoặc khi chủ bấm Đóng. Java giữ quyền này; AI của PIS không tự mở được. Tài khoản, mật khẩu băm, `chat_id` và token không bao giờ mở được. Mỗi lần Claude xem đều ghi nhật ký. Nội dung đi qua **cùng** bộ lọc mức Claude và cùng trần 8.000 token với nút Hỏi Claude, không có đường lọc thứ hai.
+**C1. Quyền xem mặc định đóng.** Claude không xem được gì cho tới khi chủ mở quyền cho đúng một task hoặc một Project, sau khi xem trước nội dung (BR-24). Quyền tự hết hạn sau 2 giờ hoặc khi chủ bấm Đóng. Java giữ quyền này; AI của PIS không tự mở được. Tài khoản, mật khẩu băm, `chat_id` và token không bao giờ mở được. Mỗi lần Claude xem đều ghi nhật ký. Nội dung đi qua **cùng** bộ lọc mức Claude và cùng trần 8.000 token với nút Hỏi Claude (H9), không có đường lọc thứ hai.
 
 **C2. Token riêng.** Claude dùng token MCP riêng, thu hồi được (BR-26), chỉ làm được hai việc: đọc phần đang mở và gửi báo cáo cho task đang mở. Không xóa, không sửa, không đổi trạng thái. Đường dẫn đặt dưới `/api`.
 

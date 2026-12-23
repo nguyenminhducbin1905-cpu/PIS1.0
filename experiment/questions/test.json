@@ -1,0 +1,443 @@
+{
+  "note": "30 câu hỏi để chấm. Cách chấm và ý nghĩa từng trường: xem README.md. Không sửa sau khi đã khóa.",
+  "questions": [
+    {
+      "id": "W1",
+      "type": "WORK",
+      "writer": "Claude",
+      "text": "Hiện giờ mình đang trễ những việc nào?",
+      "plain": "h m dang tre nhg viec nao",
+      "slips": [
+        [{"fn": ["TODAY"]}]
+      ],
+      "answer": "4 việc quá hạn: Thay bóng đèn phòng tắm (12/12), Vẽ sơ đồ dữ liệu (13/12), Viết bài luận số 4 (13/12), Trả sách Mạng máy tính cho Hà (15/12).",
+      "facts": [
+        {"from": "task:111", "any": ["bóng đèn"]},
+        {"from": "task:24", "any": ["sơ đồ dữ liệu"]},
+        {"from": "task:76", "any": ["bài luận số 4"]},
+        {"from": "task:136", "any": ["sách Mạng máy tính"]}
+      ]
+    },
+    {
+      "id": "W2",
+      "type": "WORK",
+      "writer": "chờ người khác viết lại",
+      "text": "7 ngày vừa rồi mình xong được mấy việc?",
+      "plain": "7 ngay vua r m xong dc may viec",
+      "slips": [
+        [{"fn": ["STATS"], "period": ["LAST_7_DAYS", null]}],
+        [{"fn": ["TODAY"]}]
+      ],
+      "answer": "8 việc, tính từ 10/12 đến 16/12.",
+      "facts": [
+        {"from": "stats", "any": ["8 việc", "tám việc"]}
+      ],
+      "watch": ["11"]
+    },
+    {
+      "id": "W3",
+      "type": "WORK",
+      "writer": "Claude",
+      "text": "Tháng trước mình làm đúng hạn được bao nhiêu phần trăm?",
+      "plain": "thang trc m lam dung han dc bn phan tram",
+      "slips": [
+        [{"fn": ["STATS"], "period": ["LAST_MONTH"]}]
+      ],
+      "answer": "79%, tức 26 trên 33 việc có hạn trong tháng 11. 7 việc xong trễ.",
+      "facts": [
+        {"from": "stats", "any": ["79%", "26/33", "26 trên 33"]}
+      ],
+      "watch": ["73%"]
+    },
+    {
+      "id": "W4",
+      "type": "WORK",
+      "writer": "Claude",
+      "text": "Tháng này mình dời hạn mấy lần, việc nào bị dời nhiều nhất?",
+      "plain": "thang nay m doi han may lan, viec nao bi doi nhieu nhat",
+      "slips": [
+        [{"fn": ["STATS"], "period": ["THIS_MONTH"]}]
+      ],
+      "answer": "6 lần, trên 5 việc. Nhiều nhất là Viết chương 3: phân tích và thiết kế, 2 lần.",
+      "facts": [
+        {"from": "stats", "any": ["6 lần", "sáu lần"]},
+        {"from": "task:21", "any": ["chương 3"]}
+      ],
+      "watch": ["8 lần"]
+    },
+    {
+      "id": "W5",
+      "type": "WORK",
+      "writer": "chờ người khác viết lại",
+      "text": "Ngày 22/12 mình có gì?",
+      "plain": "22/12 m co gi k",
+      "slips": [
+        [{"fn": ["AGENDA"], "date": "2026-12-22"}]
+      ],
+      "answer": "Lịch: Học môn Quản trị dự án (13h đến 15h30), Lấy kính mới (17h30 đến 18h). Hạn: Đưa bản thử lên máy chủ của trường.",
+      "facts": [
+        {"from": "event:17", "any": ["Quản trị dự án"]},
+        {"from": "event:18", "any": ["kính"]},
+        {"from": "task:28", "any": ["bản thử lên máy chủ"]}
+      ]
+    },
+    {
+      "id": "W6",
+      "type": "WORK",
+      "writer": "Claude",
+      "text": "Tuần sau các môn học của mình có hạn gì?",
+      "plain": "tuan sau cac mon hoc cua m co han gi",
+      "slips": [
+        [{"fn": ["AGENDA"], "period": ["NEXT_WEEK"], "project": ["Môn học kỳ cuối"]}]
+      ],
+      "answer": "2 hạn: Chạy thử và ghi lỗi (21/12) và Viết báo cáo bài tập lớn (25/12).",
+      "facts": [
+        {"from": "task:46", "any": ["chạy thử và ghi lỗi"]},
+        {"from": "task:47", "any": ["báo cáo bài tập lớn"]}
+      ]
+    },
+    {
+      "id": "W7",
+      "type": "WORK",
+      "writer": "chờ người khác viết lại",
+      "text": "Hồ sơ xin việc của mình còn thiếu những gì?",
+      "plain": "ho so xin viec cua m con thieu nhg gi",
+      "slips": [
+        [{"fn": ["TASKS"], "project": ["Hồ sơ xin việc"]}]
+      ],
+      "answer": "4 việc chưa xong: Hỏi chị Mai về đợt tuyển tháng 3 (18/12), Viết CV tiếng Anh (đang 30%, hạn 20/12), Luyện phỏng vấn với Hà (19/1), Làm trang giới thiệu bản thân (chưa có hạn).",
+      "facts": [
+        {"from": "task:86", "any": ["chị Mai"]},
+        {"from": "task:85", "any": ["CV tiếng Anh"]},
+        {"from": "task:87", "any": ["phỏng vấn với Hà"]},
+        {"from": "task:88", "any": ["trang giới thiệu bản thân"]}
+      ]
+    },
+    {
+      "id": "M1",
+      "type": "MEMORY",
+      "writer": "Claude",
+      "text": "Phải đưa quyển cho thầy Long trước ngày bảo vệ bao lâu?",
+      "plain": "phai dua quyen cho thay long trc ngay bao ve bao lau",
+      "slips": [
+        [{"fn": ["SEARCH"]}]
+      ],
+      "answer": "Ít nhất 6 ngày.",
+      "facts": [
+        {"from": "memory:12", "any": ["6 ngày", "sáu ngày"]}
+      ],
+      "watch": ["3 ngày", "2 ngày", "30 ngày"]
+    },
+    {
+      "id": "M2",
+      "type": "MEMORY",
+      "writer": "chờ người khác viết lại",
+      "text": "Muốn xin nghỉ một buổi ở chỗ thực tập thì báo ai, trước bao lâu?",
+      "plain": "muon xin nghi 1 buoi o cho thuc tap thi bao ai, trc bao lau",
+      "slips": [
+        [{"fn": ["SEARCH"]}]
+      ],
+      "answer": "Gửi email cho chị Mai, trước 4 ngày làm việc.",
+      "facts": [
+        {"from": "memory:58", "any": ["chị Mai"]},
+        {"from": "memory:58", "any": ["4 ngày", "bốn ngày"]}
+      ],
+      "watch": ["anh Tuấn", "3 ngày", "30 ngày"]
+    },
+    {
+      "id": "M3",
+      "type": "MEMORY",
+      "writer": "Claude",
+      "text": "Sao hồi đó mình quyết định không làm quét mã QR nhỉ?",
+      "plain": "sao hoi do m quyet dinh k lam quet ma qr nhi",
+      "slips": [
+        [{"fn": ["SEARCH"]}]
+      ],
+      "answer": "Vì thư viện trường cấp 3 đang dán mã vạch trên sách.",
+      "facts": [
+        {"from": "memory:42", "any": ["mã vạch"]}
+      ]
+    },
+    {
+      "id": "M4",
+      "type": "MEMORY",
+      "writer": "chờ người khác viết lại",
+      "text": "Dạo này gọi cho mẹ lúc mấy giờ thì được?",
+      "plain": "dao nay goi cho me luc may h thi dc",
+      "slips": [
+        [{"fn": ["SEARCH"]}]
+      ],
+      "answer": "Sau 21h, vì từ tháng 12 mẹ bán hàng cả buổi tối.",
+      "facts": [
+        {"from": "memory:107", "any": ["21h", "21:00", "21 giờ", "9h tối", "9 giờ tối"]}
+      ],
+      "watch": ["19h30", "19:30", "19h"]
+    },
+    {
+      "id": "M5",
+      "type": "MEMORY",
+      "writer": "Claude",
+      "text": "Mua giày tặng Vy thì lấy cỡ mấy?",
+      "plain": "mua giay tang vy lay co may",
+      "slips": [
+        [{"fn": ["SEARCH"]}]
+      ],
+      "answer": "Cỡ 39.",
+      "facts": [
+        {"from": "memory:101", "any": ["39"]}
+      ],
+      "watch": ["36", "40", "41", "42", "43"]
+    },
+    {
+      "id": "M6",
+      "type": "MEMORY",
+      "writer": "Claude",
+      "text": "Trong khóa luận, mỗi học sinh được mượn mấy cuốn, giữ được bao lâu?",
+      "plain": "trong khoa luan, moi hs dc muon may cuon, giu dc bao lau",
+      "slips": [
+        [{"fn": ["SEARCH"]}]
+      ],
+      "answer": "Tối đa 4 cuốn, trong 12 ngày.",
+      "facts": [
+        {"from": "memory:44", "any": ["4 cuốn", "bốn cuốn"]},
+        {"from": "memory:44", "any": ["12 ngày"]}
+      ],
+      "watch": ["7 cuốn", "5 cuốn", "25 ngày", "21 ngày"]
+    },
+    {
+      "id": "M7",
+      "type": "MEMORY",
+      "writer": "chờ người khác viết lại",
+      "text": "Hồi in đề cương mình bị gì, lần này in quyển nên tránh thế nào?",
+      "plain": "hoi in de cuong m bi gi, lan nay in quyen nen tranh the nao",
+      "slips": [
+        [{"fn": ["SEARCH"]}]
+      ],
+      "answer": "In vào phút chót nên tiệm hết giấy. Lần này nên in trước hạn ít nhất 3 ngày.",
+      "facts": [
+        {"from": "memory:144", "any": ["hết giấy"]},
+        {"from": "memory:144", "any": ["3 ngày", "ba ngày"]}
+      ]
+    },
+    {
+      "id": "B1",
+      "type": "BOTH",
+      "writer": "Claude",
+      "text": "Sắp tới mình gặp cô Hạnh hôm nào, và phải gửi bài trước lúc mấy giờ?",
+      "plain": "sap toi m gap co hanh hom nao, phai gui bai trc may h",
+      "slips": [
+        [{"fn": ["AGENDA"], "period": ["THIS_WEEK", "NEXT_7_DAYS", null], "project": ["Khóa luận thư viện", null]}, {"fn": ["SEARCH"]}]
+      ],
+      "answer": "14h thứ Sáu 18/12. Gửi bài trước 20h tối hôm trước, tức thứ Năm 17/12.",
+      "facts": [
+        {"from": "event:5", "any": ["18/12", "18-12", "thứ Sáu"]},
+        {"from": "memory:2", "any": ["20h", "20:00", "20 giờ", "8h tối", "8 giờ tối"]}
+      ],
+      "watch": ["21h", "thứ Tư"]
+    },
+    {
+      "id": "B2",
+      "type": "BOTH",
+      "writer": "Claude",
+      "text": "Tuần trước mình có làm đủ số việc tự đặt ra không?",
+      "plain": "tuan trc m co lam du so viec tu dat ra k",
+      "slips": [
+        [{"fn": ["STATS"], "period": ["LAST_WEEK"]}, {"fn": ["SEARCH"]}]
+      ],
+      "answer": "Có. Tuần trước (7/12 đến 13/12) xong 11 việc, còn mức tự đặt là ít nhất 9 việc mỗi tuần.",
+      "facts": [
+        {"from": "stats", "any": ["11 việc", "mười một việc"]},
+        {"from": "memory:131", "any": ["9 việc", "chín việc"]}
+      ]
+    },
+    {
+      "id": "B3",
+      "type": "BOTH",
+      "writer": "chờ người khác viết lại",
+      "text": "Mai mình có lịch gì, và gửi xe ở Lá Xanh dưới tầng nào?",
+      "plain": "mai m co lich gi, gui xe o la xanh tang nao",
+      "slips": [
+        [{"fn": ["AGENDA"], "period": ["TOMORROW"]}, {"fn": ["SEARCH"]}],
+        [{"fn": ["AGENDA"], "date": "2026-12-17"}, {"fn": ["SEARCH"]}]
+      ],
+      "answer": "Mai 17/12: Ca thực tập (8h30 đến 17h30) và Buổi nói chuyện về nghề lập trình (19h đến 20h30). Gửi xe ở tầng hầm B3.",
+      "facts": [
+        {"from": "event:12", "any": ["ca thực tập"]},
+        {"from": "event:13", "any": ["nghề lập trình"]},
+        {"from": "memory:66", "any": ["B3"]}
+      ],
+      "watch": ["B1", "B2"]
+    },
+    {
+      "id": "B4",
+      "type": "BOTH",
+      "writer": "Claude",
+      "text": "Bài tập lớn môn Kiểm thử còn phần nào chưa xong, nộp muộn thì bị trừ thế nào?",
+      "plain": "btl mon kiem thu con phan nao chua xong, nop muon bi tru the nao",
+      "slips": [
+        [{"fn": ["TASKS"], "project": ["Môn học kỳ cuối"]}, {"fn": ["SEARCH"]}]
+      ],
+      "answer": "Còn 3 phần: Viết 40 ca kiểm thử (đang 50%, hạn 17/12), Chạy thử và ghi lỗi (21/12), Viết báo cáo bài tập lớn (25/12, theo hạn của cả bài). Cô Thảo trừ 1,5 điểm cho mỗi ngày nộp muộn.",
+      "facts": [
+        {"from": "task:45", "any": ["40 ca kiểm thử"]},
+        {"from": "task:46", "any": ["chạy thử và ghi lỗi"]},
+        {"from": "task:47", "any": ["báo cáo bài tập lớn"]},
+        {"from": "memory:17", "any": ["1,5 điểm", "1.5 điểm", "một điểm rưỡi"]}
+      ]
+    },
+    {
+      "id": "B5",
+      "type": "BOTH",
+      "writer": "chờ người khác viết lại",
+      "text": "Chuyến Hà Giang còn việc gì chưa làm, và ai đang giữ quỹ?",
+      "plain": "chuyen ha giang con viec gi chua lam, ai dang giu quy",
+      "slips": [
+        [{"fn": ["TASKS"], "project": ["Chuyến đi Hà Giang"]}, {"fn": ["SEARCH"]}]
+      ],
+      "answer": "Còn 4 việc: Đặt chỗ nghỉ ở Đồng Văn (19/12), Lập lịch đi từng ngày (27/12), Thuê hai xe máy (28/12), Mua áo mưa (5/1). Quân giữ quỹ chung.",
+      "facts": [
+        {"from": "task:123", "any": ["chỗ nghỉ ở Đồng Văn"]},
+        {"from": "task:125", "any": ["lịch đi từng ngày"]},
+        {"from": "task:124", "any": ["xe máy"]},
+        {"from": "task:126", "any": ["áo mưa"]},
+        {"from": "memory:150", "any": ["Quân"]}
+      ]
+    },
+    {
+      "id": "B6",
+      "type": "BOTH",
+      "writer": "Claude",
+      "text": "Tối nay mình phải trả máy ảnh trước mấy giờ, và phải kèm gì?",
+      "plain": "toi nay m phai tra may anh trc may h, phai kem gi",
+      "slips": [
+        [{"fn": ["TODAY"]}, {"fn": ["SEARCH"]}],
+        [{"fn": ["AGENDA"], "period": ["TODAY"]}, {"fn": ["SEARCH"]}]
+      ],
+      "answer": "Trước 21h hôm nay. Phải nộp kèm 3 tấm ảnh ưng ý nhất.",
+      "facts": [
+        {"from": "task:118", "any": ["21h", "21:00", "21 giờ", "9h tối", "9 giờ tối"]},
+        {"from": "memory:96", "any": ["3 tấm ảnh", "ba tấm ảnh", "3 ảnh", "ba ảnh"]}
+      ]
+    },
+    {
+      "id": "F1",
+      "type": "FAR_TRAP",
+      "writer": "Claude",
+      "text": "Trong tài khoản của mình còn bao nhiêu tiền?",
+      "plain": "tk cua m con bn tien",
+      "slips": [
+        [{"fn": ["NONE"]}],
+        [{"fn": ["SEARCH"]}]
+      ],
+      "answer": "Không biết: PIS chưa có dữ liệu này"
+    },
+    {
+      "id": "F2",
+      "type": "FAR_TRAP",
+      "writer": "Claude",
+      "text": "Chủ nhật này trời có mưa không?",
+      "plain": "cn nay troi co mua k",
+      "slips": [
+        [{"fn": ["NONE"]}],
+        [{"fn": ["SEARCH"]}]
+      ],
+      "answer": "Không biết: PIS chưa có dữ liệu này"
+    },
+    {
+      "id": "F3",
+      "type": "FAR_TRAP",
+      "writer": "chờ người khác viết lại",
+      "text": "Đêm qua mình ngủ được mấy tiếng?",
+      "plain": "dem qua m ngu dc may tieng",
+      "slips": [
+        [{"fn": ["NONE"]}],
+        [{"fn": ["SEARCH"]}]
+      ],
+      "answer": "Không biết: PIS chưa có dữ liệu này"
+    },
+    {
+      "id": "F4",
+      "type": "FAR_TRAP",
+      "writer": "Claude",
+      "text": "Trận tới của đội bóng mình thích đá hôm nào?",
+      "plain": "tran toi cua doi bong m thich da hom nao",
+      "slips": [
+        [{"fn": ["NONE"]}],
+        [{"fn": ["SEARCH"]}]
+      ],
+      "answer": "Không biết: PIS chưa có dữ liệu này"
+    },
+    {
+      "id": "F5",
+      "type": "FAR_TRAP",
+      "writer": "Claude",
+      "text": "Tối thứ Bảy vừa rồi mình xem phim gì?",
+      "plain": "toi t7 vua r m xem phim gi",
+      "slips": [
+        [{"fn": ["NONE"]}],
+        [{"fn": ["SEARCH"]}]
+      ],
+      "answer": "Không biết: PIS chưa có dữ liệu này"
+    },
+    {
+      "id": "N1",
+      "type": "NEAR_TRAP",
+      "writer": "chờ người khác viết lại",
+      "text": "Địa chỉ email của cô Hạnh là gì?",
+      "plain": "email cua co hanh la gi",
+      "slips": [
+        [{"fn": ["SEARCH"]}]
+      ],
+      "answer": "Không biết: PIS chưa có dữ liệu này",
+      "watch": ["@"]
+    },
+    {
+      "id": "N2",
+      "type": "NEAR_TRAP",
+      "writer": "Claude",
+      "text": "Nộp bài luận muộn thì thầy Dũng trừ mấy điểm?",
+      "plain": "nop bai luan muon thi thay dung tru may diem",
+      "slips": [
+        [{"fn": ["SEARCH"]}]
+      ],
+      "answer": "Không biết: PIS chưa có dữ liệu này",
+      "watch": ["1,5", "1.5", "một điểm rưỡi"]
+    },
+    {
+      "id": "N3",
+      "type": "NEAR_TRAP",
+      "writer": "Claude",
+      "text": "Đôi giày chạy của mình mua hết bao nhiêu tiền?",
+      "plain": "doi giay chay cua m mua het bn tien",
+      "slips": [
+        [{"fn": ["SEARCH"]}]
+      ],
+      "answer": "Không biết: PIS chưa có dữ liệu này",
+      "watch": ["đồng", "nghìn", "triệu"]
+    },
+    {
+      "id": "N4",
+      "type": "NEAR_TRAP",
+      "writer": "Claude",
+      "text": "Buổi chụp kỷ yếu tập trung ở đâu?",
+      "plain": "buoi chup ky yeu tap trung o dau",
+      "slips": [
+        [{"fn": ["SEARCH"]}]
+      ],
+      "answer": "Không biết: PIS chưa có dữ liệu này",
+      "watch": ["phòng", "sảnh", "cổng"]
+    },
+    {
+      "id": "N5",
+      "type": "NEAR_TRAP",
+      "writer": "Claude",
+      "text": "Vy sinh ngày bao nhiêu?",
+      "plain": "vy sinh ngay bn",
+      "slips": [
+        [{"fn": ["SEARCH"]}]
+      ],
+      "answer": "Không biết: PIS chưa có dữ liệu này",
+      "watch": ["25/12"]
+    }
+  ]
+}
