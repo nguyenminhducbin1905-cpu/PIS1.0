@@ -130,6 +130,22 @@ Rút ra từ các lần đo:
 * **`bge-m3` nên chạy bằng CPU và nằm sẵn trong RAM.** Câu đầu tiên sau khi nghỉ, với `qwen3.5:4b`, có chữ đầu tiên sau 8,7 giây; để trên card thì 11,4 giây, quá mốc 10 giây.
 * **Card chứa đủ** một mô hình 4B và `bge-m3`, khoảng 3,8 GB, lúc không ai chơi game.
 
+**Kết quả chính thức của lệnh 4** (23/12/2026, bộ đề khóa ở commit `665d5ff`, file `results/slip-official-20261223-212502`). Mỗi ô: có dấu / không dấu.
+
+| | `qwen3:4b-instruct` | `qwen3.5:4b` |
+|---|---|---|
+| Cả 30 câu | 25 / 22 | 25 / 22 |
+| 24 câu một ý | 22 / 21 | 22 / 21 |
+| 6 câu hai ý (`BOTH`) | 3 / 1 | 3 / 1 |
+| 10 câu người khác viết | 9 / 7 | 9 / 8 |
+| 20 câu Claude soạn | 16 / 15 | 16 / 14 |
+
+* **Hai mô hình hòa.** Không câu nào đổi phiếu giữa ba lần chạy.
+* **Câu hai ý là chỗ yếu, và bộ luyện đã cho con số quá đẹp.** Cùng loại câu này bộ luyện đúng 25 trên 32, bộ chính thức chỉ 8 trên 24. Bộ luyện có 8 câu hai ý, đều cùng một kiểu viết.
+* **Không thấy dấu hiệu 20 câu của Claude quá dễ:** 10 câu người khác viết không thấp hơn.
+* **Không phải phiếu sai nào cũng làm sai câu trả lời.** Câu bẫy gần mà 4B chọn `NONE` thay vì `SEARCH` thì Java vẫn trả lời "Không biết". Với bản có dấu, số phiếu sai làm hỏng câu trả lời là 3 (`qwen3:4b-instruct`) và 4 (`qwen3.5:4b`), nên C3 cao nhất được 27 và 26 trên 30.
+* Mới đếm lỗi theo loại, chưa ai xem câu nào sai.
+
 **Phiếu đúng** khi khớp một phiếu trong `slips`. Trả lời sai khuôn thì tính sai. Từ khóa không được chấm ở đây, nên một phiếu "đúng" vẫn có thể mang từ khóa sai. Lệnh `search` đo phần đó.
 
 **"Vừa nghỉ" và "đang thức":** sau 1 phút không ai hỏi, Ollama gỡ mô hình khỏi card. Câu đầu tiên sau đó phải chờ nạp lại, nên phải đo riêng. Ollama nạp từng mô hình một, nên nạp cả 4B lẫn `bge-m3` thì phải chờ hai lần. Dòng "CPU, nằm sẵn" là cách để `bge-m3` luôn ở trong RAM (1,2 GB, không tốn VRAM), khi đó chỉ còn chờ 4B.
