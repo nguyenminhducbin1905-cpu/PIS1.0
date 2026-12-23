@@ -11,7 +11,8 @@ import java.util.Optional;
 
 /**
  * Luat gui nhac viec (SRS R12), lop thuan: khong phu thuoc Spring hay DB. Day la NOI DUY NHAT quyet dinh khi nao
- * gui, bo qua hay cho; trang thai sau moi lan thu; Gui lai; va cach doi gio nhac khi doi han task hay doi gio su kien.
+ * gui, bo qua hay cho; trang thai sau moi lan thu; Gui lai; cach doi gio nhac khi doi han task hay doi gio su kien; va
+ * gio cua nhac tu dong truoc han.
  * Moi trang thai tra ve phai thoa cac CHECK cua V6: finishedAt rong khi va chi khi PENDING; skipReason co khi va chi
  * khi SKIPPED; attempts khong am.
  */
@@ -25,6 +26,9 @@ public final class ReminderRules {
 
     /** Tong so lan thu toi da cho loi tam thoi va loi bat ngo (lan dau cong so lan thu lai). */
     public static final int MAX_ATTEMPTS = RETRY_DELAYS.size() + 1;
+
+    /** Nhac tu dong cua task: truoc han bay nhieu phut. */
+    public static final int AUTO_MINUTES_BEFORE_DUE = 60;
 
     /** Nam truong trang thai gui do luat quan ly. */
     public record State(
@@ -141,6 +145,15 @@ public final class ReminderRules {
      */
     public static boolean inBulkResendWindow(Instant remindAt, Instant now, Duration catchUpWindow) {
         return Duration.between(remindAt, now).compareTo(catchUpWindow) <= 0;
+    }
+
+    // ---- Nhac tu dong truoc han ----
+
+    /** Gio cua nhac tu dong; rong khi task khong co han, hoac gio do da qua (con khong qua 60 phut toi han). */
+    public static Optional<Instant> autoRemindAt(Instant dueAt, Instant now) {
+        return Optional.ofNullable(dueAt)
+                .map(due -> due.minus(Duration.ofMinutes(AUTO_MINUTES_BEFORE_DUE)))
+                .filter(remindAt -> remindAt.isAfter(now));
     }
 
     // ---- Doi gio nhac theo dich (chi ap cho nhac PENDING; noi goi loc trang thai) ----

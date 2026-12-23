@@ -22,6 +22,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -130,7 +131,7 @@ class ReminderControllerTest {
                 .andExpect(status().isBadRequest());
         api.post("/api/tasks/" + taskId + "/reminders", "{\"date\":\"2031-03-20\",\"time\":null}")
                 .andExpect(status().isBadRequest());
-        assertThat(reminders.findByTaskIdAndStatus(taskId, ReminderStatus.PENDING)).isEmpty();
+        assertThat(remindersOf(taskId)).isEmpty();
     }
 
     @Test
@@ -249,6 +250,105 @@ class ReminderControllerTest {
         assertThat(remindAt(pending)).isEqualTo(local("2031-03-22", "07:00"));
     }
 
+    // ---- Nhac tu dong truoc han: task tao va doi han qua API nhu nguoi dung ----
+
+    @Test
+    void aTaskWithADueDateGetsOneAutoReminderAnHourBefore() throws Exception {
+        long taskId = createTask(null, local("2031-03-20", "23:59"));
+
+        api.get("/api/tasks/" + taskId + "/reminders")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].date").value("2031-03-20"))
+                .andExpect(jsonPath("$[0].time").value(startsWith("22:59")))
+                .andExpect(jsonPath("$[0].status").value("PENDING"))
+                .andExpect(jsonPath("$[0].minutesBeforeDue").value(60));
+
+        // Nhac nguoi dung tu them la nhac thuong: khong co minutesBeforeDue.
+        api.post("/api/tasks/" + taskId + "/reminders", reminderJson("2031-03-20", "07:00"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.minutesBeforeDue").doesNotExist());
+    }
+
+    @Test
+    void noAutoReminderWithoutAnOwnDueDateOrWithLessThanAnHourLeft() throws Exception {
+        long parentId = createTask(null, local("2031-03-20", "23:59"));
+        long subtaskWithoutDue = createTask(parentId, null);
+        long dueTooSoon = createTask(null, Instant.now().plus(Duration.ofMinutes(30)));
+
+        assertThat(remindersOf(subtaskWithoutDue)).isEmpty();
+        assertThat(remindersOf(dueTooSoon)).isEmpty();
+    }
+
+    @Test
+    void reschedulingMovesTheAutoReminderByTheHourAndTheOthersByTheDay() throws Exception {
+        long taskId = createTask(null, local("2031-03-20", "23:59"));
+        long morning = savePending(taskId, null, local("2031-03-20", "07:00"));
+
+        // Cung ngay, 23:59 thanh 10:00: nhac tu dong ve 09:00, nhac 07:00 giu nguyen.
+        api.put("/api/tasks/" + taskId + "/due-at", dueJson(local("2031-03-20", "10:00"))).andExpect(status().isOk());
+        assertThat(autoRemindAt(taskId)).isEqualTo(local("2031-03-20", "09:00"));
+        assertThat(remindAt(morning)).isEqualTo(local("2031-03-20", "07:00"));
+
+        api.put("/api/tasks/" + taskId + "/due-at", dueJson(local("2031-03-22", "18:30"))).andExpect(status().isOk());
+        assertThat(autoRemindAt(taskId)).isEqualTo(local("2031-03-22", "17:30"));
+        assertThat(remindAt(morning)).isEqualTo(local("2031-03-22", "07:00"));
+
+        // Han moi con duoi 60 phut, roi bo han: khong con nhac tu dong, nhac 07:00 van con.
+        api.put("/api/tasks/" + taskId + "/due-at", dueJson(Instant.now().plus(Duration.ofMinutes(30))))
+                .andExpect(status().isOk());
+        assertThat(remindersOf(taskId)).extracting(Reminder::getId).containsExactly(morning);
+        api.put("/api/tasks/" + taskId + "/due-at", dueJson(local("2031-03-22", "18:30"))).andExpect(status().isOk());
+        api.put("/api/tasks/" + taskId + "/due-at", "{\"dueAt\":null}").andExpect(status().isOk());
+        assertThat(remindersOf(taskId)).extracting(Reminder::getId).containsExactly(morning);
+    }
+
+    @Test
+    void settingTheFirstDueDateCreatesTheAutoReminder() throws Exception {
+        long taskId = createTask(null, null);
+
+        api.put("/api/tasks/" + taskId + "/due-at", dueJson(local("2031-03-20", "23:59"))).andExpect(status().isOk());
+
+        assertThat(autoRemindAt(taskId)).isEqualTo(local("2031-03-20", "22:59"));
+    }
+
+    @Test
+    void aNewDueDateGetsANewAutoReminderEvenAfterTheOldOneWasSentOrFailed() throws Exception {
+        long taskId = createTask(null, local("2031-03-20", "23:59"));
+        long old = finishAutoReminder(taskId, ReminderStatus.FAILED);
+
+        api.put("/api/tasks/" + taskId + "/due-at", dueJson(local("2031-03-21", "23:59"))).andExpect(status().isOk());
+
+        // Nhac cu giu lam lich su nhu nhac thuong; nhac moi gan voi han moi.
+        Reminder kept = reminders.findById(old).orElseThrow();
+        assertThat(kept.getStatus()).isEqualTo(ReminderStatus.FAILED);
+        assertThat(kept.getRemindAt()).isEqualTo(local("2031-03-20", "22:59"));
+        assertThat(kept.getMinutesBeforeDue()).isNull();
+        assertThat(autoRemindAt(taskId)).isEqualTo(local("2031-03-21", "22:59"));
+
+        // Gui lai nhac cu van duoc khi task da co nhac tu dong moi.
+        api.post("/api/reminders/" + old + "/resend", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING"));
+        assertThat(autoRemindAt(taskId)).isEqualTo(local("2031-03-21", "22:59"));
+    }
+
+    @Test
+    void aDeletedAutoReminderComesBackOnlyWithANewDueDate() throws Exception {
+        long taskId = createTask(null, local("2031-03-20", "23:59"));
+        api.delete("/api/reminders/" + autoReminderOf(taskId).getId()).andExpect(status().isNoContent());
+
+        api.put("/api/tasks/" + taskId, "{\"title\":\"zz-test-task sua\",\"priority\":\"HIGH\"}")
+                .andExpect(status().isOk());
+        api.put("/api/tasks/" + taskId + "/due-at", dueJson(local("2031-03-20", "23:59"))).andExpect(status().isOk());
+        assertThat(remindersOf(taskId)).isEmpty();
+
+        api.put("/api/tasks/" + taskId + "/due-at", dueJson(local("2031-03-21", "23:59"))).andExpect(status().isOk());
+        assertThat(autoRemindAt(taskId)).isEqualTo(local("2031-03-21", "22:59"));
+    }
+
+    // ---- Doi gio nhac theo su kien ----
+
     @Test
     void movingATimedEventMovesItsRemindersByTheExactOffset() throws Exception {
         long eventId = saveEvent(false, "2031-03-20", "05:00", "2031-03-20", "06:00");
@@ -292,6 +392,34 @@ class ReminderControllerTest {
 
     private Instant local(String date, String time) {
         return ZonedDateTime.of(LocalDate.parse(date), LocalTime.parse(time), zone).toInstant();
+    }
+
+    /** Tao task qua API (duong that, co nhac tu dong); {@link #saveTask} ghi thang DB nen khong co. */
+    private long createTask(Long parentTaskId, Instant dueAt) throws Exception {
+        String body = api.post("/api/tasks", "{\"title\":\"zz-test-task\",\"parentTaskId\":" + parentTaskId
+                        + ",\"dueAt\":" + (dueAt == null ? "null" : quoted(dueAt.toString())) + "}")
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.<Number>read(body, "$.id").longValue();
+    }
+
+    private List<Reminder> remindersOf(long taskId) {
+        return reminders.findByTaskIdInOrderByRemindAtAscIdAsc(List.of(taskId));
+    }
+
+    private Reminder autoReminderOf(long taskId) {
+        return reminders.findByTaskIdAndMinutesBeforeDueIsNotNull(taskId).orElseThrow();
+    }
+
+    private Instant autoRemindAt(long taskId) {
+        return autoReminderOf(taskId).getRemindAt();
+    }
+
+    /** Nhac tu dong cua task da roi PENDING, nhu sau khi bo lap lich xu ly. */
+    private long finishAutoReminder(long taskId, ReminderStatus status) {
+        Reminder auto = autoReminderOf(taskId);
+        auto.apply(new ReminderRules.State(status, 1, null, auto.getRemindAt(), null));
+        return reminders.saveAndFlush(auto).getId();
     }
 
     private long saveTask(Long parentTaskId, Instant dueAt) {

@@ -11,7 +11,8 @@ import java.time.ZoneId;
 
 /**
  * Du lieu tra ve cua nhac viec. date, time la gio nhac goc theo mui gio tai khoan; remindAt la moc tuyet doi luu trong
- * DB, de tham chieu. taskId hoac eventId: dung mot trong hai. Truong tuy chon de trong thi khong xuat hien.
+ * DB, de tham chieu. taskId hoac eventId: dung mot trong hai. minutesBeforeDue chi co o nhac tu dong truoc han cua task.
+ * Truong tuy chon de trong thi khong xuat hien.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ReminderResponse(
@@ -25,7 +26,8 @@ public record ReminderResponse(
         @NotNull Integer attempts,
         Instant nextAttemptAt,
         Instant finishedAt,
-        SkipReason skipReason) {
+        SkipReason skipReason,
+        Integer minutesBeforeDue) {
 
     static ReminderResponse from(Reminder reminder, ZoneId zone) {
         LocalDateTime local = EventTimes.toLocalDateTime(reminder.getRemindAt(), zone);
@@ -40,6 +42,7 @@ public record ReminderResponse(
                 reminder.getAttempts(),
                 reminder.getNextAttemptAt(),
                 reminder.getFinishedAt(),
-                reminder.getSkipReason());
+                reminder.getSkipReason(),
+                reminder.getMinutesBeforeDue());
     }
 }

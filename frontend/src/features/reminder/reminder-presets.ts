@@ -9,7 +9,7 @@ export type LocalMoment = { date: string; time: string }
 
 export type ReminderPreset = { key: string; label: string; at: LocalMoment }
 
-/** Gio nhac buoi sang (han task dang nhap 23:59 nen "truoc han N gio" vo nghia). */
+/** Gio nhac buoi sang. Nhac truoc han 1 gio cua task do may chu tu tao (SRS R12), khong phai nut chon nhanh. */
 const MORNING = "07:00"
 
 /** Task: "07:00 ngay han" va "07:00 hom truoc"; khong co han thi khong co nut nao. */

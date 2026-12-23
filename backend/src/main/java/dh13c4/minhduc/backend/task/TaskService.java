@@ -135,6 +135,7 @@ public class TaskService {
         task.getTagIds().addAll(resolveTags(request.tagIds()));
 
         Task saved = tasks.saveAndFlush(task);
+        reminders.syncAutoReminder(saved.getId(), saved.getDueAt());
         // Them subtask mo vao cha da DONE thi cha tu mo lai (R4).
         recomputeParent(saved.getParentTaskId());
         return toResponse(saved);
@@ -302,7 +303,7 @@ public class TaskService {
     /**
      * Doi han (duong DUY NHAT doi due_at sau luc tao, R10): ghi mot dong lich su cung transaction. Han moi rong
      * la bo han. Han khong doi thi khong ghi gi (V4 cam dong khong doi). Cung transaction, cac nhac PENDING cua task
-     * doi theo so ngay chenh lech va giu gio trong ngay (R12).
+     * doi theo so ngay chenh lech va giu gio trong ngay, nhac tu dong truoc han tinh lai theo han moi (R12).
      */
     @Transactional
     public TaskResponse reschedule(Long id, Instant requestedDueAt, String reason) {

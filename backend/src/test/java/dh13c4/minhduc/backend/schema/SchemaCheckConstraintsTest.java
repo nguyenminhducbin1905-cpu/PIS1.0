@@ -20,7 +20,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Dac ta chay duoc cua cac rang buoc CHECK va UNIQUE trong DB (V1 den V6). Ghi thang bang SQL, KHONG qua service:
+ * Dac ta chay duoc cua cac rang buoc CHECK va UNIQUE trong DB (V1 den V7). Ghi thang bang SQL, KHONG qua service:
  * day la luoi an toan cuoi cung, phai dung duoc ca khi Java co loi. Moi ca sai kiem ma loi PostgreSQL (23514 CHECK,
  * 23505 UNIQUE) VA ten rang buoc, de chac dung rang buoc do da chan. Chay tren pis_test, rollback sau moi ca.
  *
@@ -43,11 +43,15 @@ class SchemaCheckConstraintsTest {
             "ck_event_time", "ck_event_all_day_length",
             "ck_reminder_target", "ck_reminder_status",
             "ck_reminder_attempts", "ck_reminder_finished_at", "ck_reminder_skip_reason", "ck_reminder_skipped",
+            "ck_reminder_minutes_before_due",
             "ck_notification_status",
             "ck_reschedule_source", "ck_reschedule_changed");
 
     private static final Set<String> SPECIFIED_UNIQUES = Set.of(
             "app_user_username_key", "app_user_telegram_chat_id_key", "tag_name_key");
+
+    /** Chi muc duy nhat co dieu kien (WHERE): khong nam trong pg_constraint nen danh muc doc rieng. */
+    private static final Set<String> SPECIFIED_UNIQUE_INDEXES = Set.of("uq_reminder_before_due_task");
 
     private static final String T1 = "'2031-03-20 09:00:00+00'";
     private static final String T2 = "'2031-03-20 10:00:00+00'";
@@ -64,6 +68,7 @@ class SchemaCheckConstraintsTest {
 
         assertThat(checks).containsExactlyInAnyOrderElementsOf(SPECIFIED_CHECKS);
         assertThat(uniques).containsExactlyInAnyOrderElementsOf(SPECIFIED_UNIQUES);
+        assertThat(standaloneUniqueIndexNames()).containsExactlyInAnyOrderElementsOf(SPECIFIED_UNIQUE_INDEXES);
     }
 
     // ---- CHECK tren mot dong (khong can dong khac) ----
@@ -228,6 +233,36 @@ class SchemaCheckConstraintsTest {
                         + "values (?, " + T1 + ", 'SENT', " + T1 + ", 'LATE')", task));
     }
 
+    // ---- reminder (V7): nhac tu dong truoc han ----
+
+    @Test
+    void anAutoReminderIsAtLeastOneMinuteBeforeTheDueDate() {
+        long task = insertTask();
+
+        assertViolates(CHECK_VIOLATION, "ck_reminder_minutes_before_due",
+                () -> jdbc.update("insert into core.reminder (task_id, remind_at, minutes_before_due) values (?, " + T1
+                        + ", 0)", task));
+    }
+
+    @Test
+    void anEventHasNoAutoReminder() {
+        long event = insertEvent();
+
+        assertViolates(CHECK_VIOLATION, "ck_reminder_minutes_before_due",
+                () -> jdbc.update("insert into core.reminder (event_id, remind_at, minutes_before_due) values (?, " + T1
+                        + ", 60)", event));
+    }
+
+    @Test
+    void aTaskHasAtMostOneAutoReminder() {
+        long task = insertTask();
+        jdbc.update("insert into core.reminder (task_id, remind_at, minutes_before_due) values (?, " + T1 + ", 60)", task);
+
+        assertViolates(UNIQUE_VIOLATION, "uq_reminder_before_due_task",
+                () -> jdbc.update("insert into core.reminder (task_id, remind_at, minutes_before_due) values (?, " + T2
+                        + ", 60)", task));
+    }
+
     @Test
     void aRescheduleSourceOutsideTheListIsRejected() {
         long task = insertTask();
@@ -331,6 +366,10 @@ class SchemaCheckConstraintsTest {
                     + ", 'SKIPPED', " + T2 + ", 'LATE')", task);
             jdbc.update("insert into core.reminder (event_id, remind_at, status, finished_at, skip_reason) values (?, " + T1
                     + ", 'SKIPPED', " + T2 + ", 'TARGET_CLOSED')", event);
+            // Nhac tu dong truoc han (V7) cung cac nhac thuong o tren cua cung task; task khac cung co nhac tu dong rieng.
+            jdbc.update("insert into core.reminder (task_id, remind_at, minutes_before_due) values (?, " + T1 + ", 60)", task);
+            jdbc.update("insert into core.reminder (task_id, remind_at, minutes_before_due) values (?, " + T1 + ", 60)",
+                    insertTask());
             jdbc.update("insert into core.notification_log (message, status) values ('zz-test', 'SENT')");
             jdbc.update("insert into core.notification_log (message, status) values ('zz-test', 'FAILED')");
             jdbc.update("insert into core.notification_log (message, status) values ('zz-test', 'SKIPPED')");
@@ -359,6 +398,18 @@ class SchemaCheckConstraintsTest {
                 join pg_namespace n on n.oid = c.connamespace
                 where n.nspname = 'core' and c.contype = ?
                 """, String.class, type);
+    }
+
+    /** Chi muc duy nhat cua schema core khong thuoc rang buoc nao (khoa chinh, UNIQUE deu co dong trong pg_constraint). */
+    private List<String> standaloneUniqueIndexNames() {
+        return jdbc.queryForList("""
+                select c.relname
+                from pg_index i
+                join pg_class c on c.oid = i.indexrelid
+                join pg_namespace n on n.oid = c.relnamespace
+                where n.nspname = 'core' and i.indisunique
+                  and not exists (select 1 from pg_constraint k where k.conindid = i.indexrelid)
+                """, String.class);
     }
 
     /** Cau lenh phai bi DB tu choi voi dung ma loi PostgreSQL va dung ten rang buoc. */

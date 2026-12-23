@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * API nhac viec (SRS R12). Nhac duoc tao qua API rieng nay SAU KHI task hoac su kien da luu, nen hop dong API cua
- * task va su kien khong doi. Khong co thao tac sua nhac: xoa roi tao lai.
+ * task va su kien khong doi. Khong co thao tac sua nhac: xoa roi tao lai. Nhac tu dong truoc han do TaskService tao.
  */
 @RestController
 @RequestMapping("/api")

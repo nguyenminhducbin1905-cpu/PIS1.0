@@ -11,6 +11,7 @@ import {
 import { CustomMomentInput } from "./reminder-draft"
 import { useAccountNow } from "./reminder-hooks"
 import {
+  autoReminderLabel,
   REMINDER_CONFLICTS,
   REMINDER_ERRORS,
   reminderStatusLabel,
@@ -63,6 +64,8 @@ export function ReminderManager({
       <p className="text-xs text-muted-foreground">
         Thêm, xóa nhắc có hiệu lực ngay, không cần bấm Lưu. Đổi hạn hoặc giờ bắt
         đầu thì nhắc đang chờ tự dời theo.
+        {target.kind === "task" &&
+          " Nhắc tự động trước hạn đã xóa thì chỉ có lại khi đổi hạn."}
       </p>
 
       {isPending && (
@@ -86,6 +89,11 @@ export function ReminderManager({
               <span className="tabular-nums">
                 {momentLabel({ date: reminder.date, time: reminder.time })}
               </span>
+              {reminder.minutesBeforeDue !== undefined && (
+                <span className="text-xs text-muted-foreground">
+                  {autoReminderLabel(reminder.minutesBeforeDue)}
+                </span>
+              )}
               <span
                 className={cn(
                   "rounded-full px-2 py-0.5 text-xs",

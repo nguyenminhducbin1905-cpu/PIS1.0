@@ -1,3 +1,4 @@
+import { countdownLabel } from "@/features/today/week-view"
 import type { Reminder } from "./reminder-api"
 
 /** Trang thai nhac bang tieng Viet (SRS R12). */
@@ -14,6 +15,11 @@ export function reminderStatusLabel(reminder: Reminder): string {
         ? "Bỏ qua (quá giờ)"
         : "Bỏ qua (việc đã đóng)"
   }
+}
+
+/** Nhan cua nhac tu dong truoc han cua task (SRS R12), vi du "Tự động, trước hạn 1 giờ". */
+export function autoReminderLabel(minutesBeforeDue: number): string {
+  return `Tự động, trước hạn ${countdownLabel(minutesBeforeDue)}`
 }
 
 /** Loi cua cac thao tac nhac viec. */

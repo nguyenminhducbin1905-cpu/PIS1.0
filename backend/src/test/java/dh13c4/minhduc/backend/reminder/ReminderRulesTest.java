@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -220,6 +221,30 @@ class ReminderRulesTest {
 
         assertThat(ReminderRules.shiftForTaskDue(remindAt, null, at("2026-12-25T23:59"), ZONE)).isEqualTo(remindAt);
         assertThat(ReminderRules.shiftForTaskDue(remindAt, at("2026-12-21T23:59"), null, ZONE)).isEqualTo(remindAt);
+    }
+
+    // ---- Nhac tu dong truoc han (NOW la 07:00 ngay 21/12) ----
+
+    static Stream<Arguments> autoRemindAtCases() {
+        return Stream.of(
+                Arguments.of("han 23:59: nhac luc 22:59", "2026-12-21T23:59", "2026-12-21T22:59"),
+                Arguments.of("han 00:30: nhac luc 23:30 hom truoc", "2026-12-22T00:30", "2026-12-21T23:30"),
+                Arguments.of("con 61 phut toi han: van tao", "2026-12-21T08:01", "2026-12-21T07:01"),
+                Arguments.of("con dung 60 phut: gio nhac la bay gio, khong tao", "2026-12-21T08:00", null),
+                Arguments.of("con duoi 60 phut: khong tao", "2026-12-21T07:59", null),
+                Arguments.of("han da qua: khong tao", "2026-12-20T23:59", null));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("autoRemindAtCases")
+    void autoRemindAt(String description, String dueAt, String expected) {
+        assertThat(ReminderRules.autoRemindAt(at(dueAt), NOW))
+                .isEqualTo(Optional.ofNullable(expected).map(ReminderRulesTest::at));
+    }
+
+    @Test
+    void aTaskWithoutADueDateHasNoAutoReminder() {
+        assertThat(ReminderRules.autoRemindAt(null, NOW)).isEmpty();
     }
 
     // ---- Doi gio su kien ----

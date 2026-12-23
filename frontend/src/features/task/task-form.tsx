@@ -276,7 +276,8 @@ export function TaskForm({
             onChange={(event) => setDueAt(event.target.value)}
           />
           <p className="text-xs text-muted-foreground">
-            Sau khi tạo, hạn chỉ đổi được bằng nút Đổi hạn (có ghi lịch sử).
+            Có hạn thì PIS tự nhắc trước 1 giờ. Sau khi tạo, hạn chỉ đổi được
+            bằng nút Đổi hạn (có ghi lịch sử).
           </p>
         </div>
       )}

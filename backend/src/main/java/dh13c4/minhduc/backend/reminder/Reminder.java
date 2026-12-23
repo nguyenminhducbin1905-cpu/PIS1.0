@@ -34,6 +34,9 @@ public class Reminder {
 
     private Instant remindAt;
 
+    /** Co gia tri: nhac tu dong cua task, remindAt = han hien tai tru so phut nay. Rong: nhac gio tuyet doi. */
+    private Integer minutesBeforeDue;
+
     private String channel = "TELEGRAM";
 
     @Enumerated(EnumType.STRING)

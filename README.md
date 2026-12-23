@@ -41,7 +41,7 @@ Cấu trúc 10 bảng dữ liệu, đầy đủ khóa chính, khóa ngoại, quy
 | `tag`, `task_tag` | Nhãn và quan hệ nhiều-nhiều với task |
 | `task_reschedule_history` | Lịch sử mỗi lần đổi hạn (hạn cũ, hạn mới, lý do, nguồn USER hoặc AI) |
 | `calendar_event` | Sự kiện lịch đơn lẻ; `project_id`, `task_id` tùy chọn và độc lập; cả ngày neo nửa đêm theo múi giờ tài khoản (luật E1 đến E8) |
-| `reminder` | Nhắc việc (cho task hoặc sự kiện, đúng một trong hai); `remind_at` là giờ nhắc gốc; trạng thái gửi `PENDING`, `SENT`, `FAILED`, `SKIPPED` kèm `attempts`, `next_attempt_at`, `finished_at`, `skip_reason` (luật R12) |
+| `reminder` | Nhắc việc (cho task hoặc sự kiện, đúng một trong hai); `remind_at` là giờ nhắc gốc; `minutes_before_due` có giá trị là nhắc tự động trước hạn của task; trạng thái gửi `PENDING`, `SENT`, `FAILED`, `SKIPPED` kèm `attempts`, `next_attempt_at`, `finished_at`, `skip_reason` (luật R12) |
 | `notification_log` | Nhật ký gửi: mỗi lần thử gửi hoặc bỏ qua một nhắc ghi một dòng (`SENT`, `FAILED`, `SKIPPED`) |
 
 Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`): xóa `goal` thì `project.goal_id` về `NULL`; xóa `project` thì `task.project_id` về `NULL` (task về Inbox) và `calendar_event.project_id` về `NULL`; xóa `task` thì `blocked_by_task_id` và `calendar_event.task_id` của các dòng khác về `NULL`, còn `task_reschedule_history`, `reminder`, `task_tag` và subtask bị xóa theo (`CASCADE`); xóa `tag` thì gỡ khỏi mọi task; xóa `calendar_event` thì xóa nhắc việc của nó; xóa `reminder` thì `notification_log.reminder_id` về `NULL` (nhật ký vẫn giữ). **Luật nghiệp vụ** (trạng thái, tiến độ, dời hạn, đóng và mở lại Project, Goal) nằm ở cùng file SRS, mục R1 đến R12; luật của lịch ở mục E1 đến E8.
@@ -60,7 +60,7 @@ Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestData
   * `docs/OpenApiConfig.java`: thông tin tài liệu API và nút Authorize (bearer JWT) của Swagger UI.
   * `backend/src/main/resources/application-dev.properties`: chỉ nạp ở profile `dev`, bật tài liệu API.
   * `backend/src/main/resources/application.properties`: cấu hình datasource, Flyway, xác thực.
-  * `backend/src/main/resources/db/migration/`: **nguồn chuẩn** của cấu trúc CSDL. `V1__init.sql` (10 bảng, khóa ngoại, chỉ mục, `CHECK`), `V2__task_state_guards.sql` (`task.cancelled_at` và `CHECK` nối trạng thái với mốc thời gian), `V3__goal_project_completed_at.sql` (`completed_at` của Goal và Project), `V4__reschedule_history_changed.sql` (không ghi dòng dời hạn không đổi gì), `V5__calendar_event_all_day_check.sql` (sự kiện cả ngày dài ít nhất một ngày), `V6__reminder_delivery.sql` (trạng thái gửi của nhắc việc: `SKIPPED`, số lần thử, lúc thử tiếp, lúc xong, lý do bỏ qua).
+  * `backend/src/main/resources/db/migration/`: **nguồn chuẩn** của cấu trúc CSDL. `V1__init.sql` (10 bảng, khóa ngoại, chỉ mục, `CHECK`), `V2__task_state_guards.sql` (`task.cancelled_at` và `CHECK` nối trạng thái với mốc thời gian), `V3__goal_project_completed_at.sql` (`completed_at` của Goal và Project), `V4__reschedule_history_changed.sql` (không ghi dòng dời hạn không đổi gì), `V5__calendar_event_all_day_check.sql` (sự kiện cả ngày dài ít nhất một ngày), `V6__reminder_delivery.sql` (trạng thái gửi của nhắc việc: `SKIPPED`, số lần thử, lúc thử tiếp, lúc xong, lý do bỏ qua), `V7__reminder_before_due.sql` (nhắc tự động trước hạn: `minutes_before_due`, mỗi task tối đa một; tạo sẵn cho task đang mở có hạn còn hơn 60 phút).
 * `frontend/`: giao diện React (Vite, TypeScript, Tailwind, shadcn).
   * `vite.config.ts`: cấu hình Vite, gồm proxy `/api` sang backend khi chạy dev.
   * `src/lib/api/schema.d.ts`: kiểu dữ liệu API **do máy sinh** (`npm run gen:api`), không sửa tay.
@@ -74,7 +74,7 @@ Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestData
 * `.gitattributes`: file `.sh`, `.service`, `.timer` và mọi file trong `deploy/backup/` luôn xuống dòng LF (CRLF làm bash và systemd đọc sai).
 * `.env.example`: mẫu biến môi trường; sao chép thành `.env` (file `.env` không được commit).
 * `DocumentTestDatabase/`: tài liệu thiết kế.
-  * `PIS_Logical_ERD.dbml`: mã nguồn sơ đồ DBML dùng trên dbdiagram.io (khớp các migration V1 đến V5).
+  * `PIS_Logical_ERD.dbml`: mã nguồn sơ đồ DBML dùng trên dbdiagram.io (khớp các migration V1 đến V7).
   * `SRS_A3-A5_cap_nhat.md`: bản chữ cập nhật SRS (A2 đến A5): quy tắc xóa đủ 12 khóa ngoại, Inbox, luật trạng thái, tiến độ, dời hạn (R1 đến R12) để dán vào `PIS.docx` và file xlsx.
   * `Init.sql`: bản SQL xuất ban đầu từ dbdiagram.io (thiết kế cũ, 13 bảng, tên bảng viết hoa, chưa tách schema). Đã ghi chú lỗi thời ở đầu file; chỉ để tham khảo, **không chạy tay**.
 
@@ -92,7 +92,7 @@ Các lệnh dưới đây dùng PowerShell trên Windows. Cần cài sẵn Docke
    docker ps
    ```
    Đợi container `pis_postgres` hiện `(healthy)`. Lần đầu tiên, Docker tự tạo database `pis_db`, schema `core`, `ai` và extension `vector`.
-3. **Chạy backend** (Flyway tự chạy các migration `V1` đến `V5` khi khởi động; nếu CSDL đã có dữ liệu thì xem mục [Áp dụng migration có CHECK mới](#áp-dụng-migration-có-check-mới) trước):
+3. **Chạy backend** (Flyway tự chạy các migration `V1` đến `V7` khi khởi động; nếu CSDL đã có dữ liệu thì xem mục [Áp dụng migration có CHECK mới](#áp-dụng-migration-có-check-mới) trước):
    ```powershell
    cd backend
    .\mvnw.cmd spring-boot:run
@@ -205,13 +205,13 @@ Tất cả endpoint cần token. Luật đầy đủ (R1 đến R12) ở `Docume
 |---|---|---|
 | `GET` | `/` với lọc `projectId`, `inbox=true`, `parentTaskId`, `status` | 200, xếp ưu tiên cao trước, hạn gần trước |
 | `GET` | `/{id}` | 200, hoặc 404 |
-| `POST` | `/` | 201, task mới luôn TODO và progress 0; `dueAt` chỉ đặt được lúc tạo. 400 nếu dữ liệu sai (tiêu đề rỗng hoặc quá 255 ký tự, số phút âm, tag/project/cha không tồn tại); 409 nếu tạo việc mở trong khối đã đóng hoặc subtask của subtask |
+| `POST` | `/` | 201, task mới luôn TODO và progress 0; `dueAt` chỉ đặt được lúc tạo, có `dueAt` thì máy chủ tạo luôn nhắc tự động trước hạn 60 phút (R12). 400 nếu dữ liệu sai (tiêu đề rỗng hoặc quá 255 ký tự, số phút âm, tag/project/cha không tồn tại); 409 nếu tạo việc mở trong khối đã đóng hoặc subtask của subtask |
 | `PUT` | `/{id}` | 200. Sửa nội dung, tag (thay toàn bộ), đổi Project, cha hoặc task chặn (`blockedByTaskId`, bỏ trống là gỡ chặn); **không** có `status`, `progress`, `dueAt` |
 | `PUT` | `/{id}/progress` | 200. Đặt 0 đến 100 cho task lá (R3) |
 | `PUT` | `/{id}/status` | 200. Đặt `TODO`, `IN_PROGRESS` hoặc `DONE` cho task lá |
 | `POST` | `/{id}/reopen` | 200. Mở lại task DONE hoặc CANCELLED (task lá về TODO, 0) |
 | `POST` | `/{id}/cancel` | 200. Hủy task đang mở (task DONE trả 409, phải Mở lại trước). Task cha hủy luôn các subtask đang mở với cùng một `cancelledAt`; subtask DONE giữ nguyên (R6) |
-| `PUT` | `/{id}/due-at` | 200. Đổi hạn, **đường duy nhất** đổi `dueAt` sau lúc tạo: ghi một dòng lịch sử cùng transaction (kể cả đặt hạn lần đầu và bỏ hạn); `dueAt` rỗng là bỏ hạn; `reason` tùy chọn tối đa 255 ký tự; hạn không đổi thì không ghi gì. Cùng transaction, các nhắc `PENDING` của task dời theo **số ngày** chênh lệch và giữ giờ trong ngày (R12) |
+| `PUT` | `/{id}/due-at` | 200. Đổi hạn, **đường duy nhất** đổi `dueAt` sau lúc tạo: ghi một dòng lịch sử cùng transaction (kể cả đặt hạn lần đầu và bỏ hạn); `dueAt` rỗng là bỏ hạn; `reason` tùy chọn tối đa 255 ký tự; hạn không đổi thì không ghi gì. Cùng transaction, các nhắc `PENDING` của task dời theo **số ngày** chênh lệch và giữ giờ trong ngày, nhắc tự động trước hạn thì tính lại theo hạn mới (R12) |
 | `GET` | `/{id}/reschedules` | 200, lịch sử dời hạn, mới nhất trước (`oldDueAt` vắng mặt = lần đặt đầu, `newDueAt` vắng mặt = bỏ hạn) |
 | `DELETE` | `/{id}` | 204. Xóa luôn subtask, nhắc việc, liên kết Tag, lịch sử dời hạn; tính lại task cha nếu là subtask |
 
@@ -236,7 +236,7 @@ Tất cả endpoint cần token. Luật đầy đủ (E1 đến E8) ở `Documen
 Phản hồi của sự kiện có cả giờ địa phương (`startDate` đến `endTime`) và mốc tuyệt đối trong DB (`startAt`, `endAt`, trong đó `endAt` **loại trừ**: cả ngày "20 đến 22" có `endAt` là 00:00 ngày 23 theo giờ địa phương). Ghi chú hành vi: có `taskId` mà `projectId` trống thì máy chủ tự điền Project của task; sau khi lưu, task đổi Project hay bị xóa thì sự kiện vẫn giữ Project đã lưu; xóa task hoặc Project chỉ gỡ liên kết (`SET NULL`); đổi trạng thái task không đổi sự kiện. Trong agenda, sự kiện qua nửa đêm hoặc nhiều ngày hiện ở mỗi ngày nó phủ (`startTime` vắng mặt nếu bắt đầu từ hôm trước, `endTime` vắng mặt nếu kéo sang hôm sau), sự kiện cả ngày nằm đầu ngày.
 
 ### API Nhắc việc
-Tất cả endpoint cần token. Luật đầy đủ ở mục R12 của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`; mọi luật (gửi, bỏ qua, thử lại, Gửi lại, dời giờ) nằm ở `reminder/ReminderRules.java` (lớp thuần). **Ngày giờ nhắc là giờ địa phương theo `app_user.timezone`** như sự kiện; quy đổi qua `event/EventTimes.java`. Nhắc tạo qua API riêng này **sau khi** task hoặc sự kiện đã lưu, nên hợp đồng API của task và sự kiện không đổi. Việc **gửi** nhắc do bộ lập lịch làm (mục **Bộ lập lịch** bên dưới).
+Tất cả endpoint cần token. Luật đầy đủ ở mục R12 của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`; mọi luật (gửi, bỏ qua, thử lại, Gửi lại, dời giờ) nằm ở `reminder/ReminderRules.java` (lớp thuần). **Ngày giờ nhắc là giờ địa phương theo `app_user.timezone`** như sự kiện; quy đổi qua `event/EventTimes.java`. Nhắc tạo qua API riêng này **sau khi** task hoặc sự kiện đã lưu, nên hợp đồng API của task và sự kiện không đổi. Riêng **nhắc tự động trước hạn 60 phút** của task do máy chủ tạo cùng transaction với việc tạo task có hạn hoặc đổi hạn (`ReminderService.syncAutoReminder`), không cần gọi API: mỗi task tối đa một, xóa được, và chỉ có lại khi đổi hạn. Việc **gửi** nhắc do bộ lập lịch làm (mục **Bộ lập lịch** bên dưới).
 
 | Method | Đường dẫn | Kết quả |
 |---|---|---|
@@ -249,9 +249,9 @@ Tất cả endpoint cần token. Luật đầy đủ ở mục R12 của `Docume
 | `POST` | `/api/reminders/delete-stale-failed` | 200 `{count}`. Xóa hàng loạt các nhắc `FAILED` đã quá cửa sổ gửi bù (giao diện hỏi xác nhận kèm số lượng trước) |
 | `GET` | `/api/reminders/attention` | 200 `{failed, skippedLate}` cho hai banner: mọi nhắc `FAILED` (mới nhất trước) và nhắc `SKIPPED` vì `LATE` trong 48 giờ qua. Mỗi mục có `reminder`, `targetTitle`, `lastMessage` (lý do lỗi cuối, nếu có), `resendableInBulk` |
 
-Phản hồi của nhắc có giờ địa phương (`date`, `time`) và mốc tuyệt đối (`remindAt`), cùng trạng thái gửi (`status`, `attempts`, `nextAttemptAt`, `finishedAt`, `skipReason`). Cửa sổ gửi bù đặt ở `app.reminder.catch-up-window` (mặc định trong `application.properties`: `12h`).
+Phản hồi của nhắc có giờ địa phương (`date`, `time`) và mốc tuyệt đối (`remindAt`), cùng trạng thái gửi (`status`, `attempts`, `nextAttemptAt`, `finishedAt`, `skipReason`); nhắc tự động trước hạn có thêm `minutesBeforeDue`. Cửa sổ gửi bù đặt ở `app.reminder.catch-up-window` (mặc định trong `application.properties`: `12h`).
 
-**Giao diện nhắc việc** (`frontend/src/features/reminder/`): form **tạo** task, subtask và sự kiện có khối "Nhắc việc" (nút chọn nhanh và giờ tự nhập); nhắc được gửi lên **sau khi** bản ghi lưu xong, nhắc nào lỗi thì đầu trang hiện thông báo có nút "Thử lại" (chỉ gửi phần còn lại; bản ghi giữ nguyên). Panel **Sửa** của task và sự kiện có danh sách nhắc (thêm, xóa, gửi lại có hiệu lực ngay, không cần bấm Lưu). Nút chọn nhanh ở `reminder-presets.ts` (hàm thuần, có test); nút nào đã qua giờ thì bị tắt theo giờ máy chủ (`GET /api/clock`), không theo đồng hồ trình duyệt. Hai banner ở `reminder-banner.tsx` (trong khung chung `app-layout.tsx`) tự làm mới mỗi phút và khi quay lại tab. Hộp xóa task đếm nhắc của task và subtask, hộp xóa sự kiện đếm nhắc của sự kiện (đọc thẳng từ API ngay trước khi hỏi).
+**Giao diện nhắc việc** (`frontend/src/features/reminder/`): form **tạo** task, subtask và sự kiện có khối "Nhắc việc" (nút chọn nhanh và giờ tự nhập); nhắc được gửi lên **sau khi** bản ghi lưu xong, nhắc nào lỗi thì đầu trang hiện thông báo có nút "Thử lại" (chỉ gửi phần còn lại; bản ghi giữ nguyên). Panel **Sửa** của task và sự kiện có danh sách nhắc (thêm, xóa, gửi lại có hiệu lực ngay, không cần bấm Lưu); nhắc tự động ghi "Tự động, trước hạn 1 giờ". Nút chọn nhanh ở `reminder-presets.ts` (hàm thuần, có test); nút nào đã qua giờ thì bị tắt theo giờ máy chủ (`GET /api/clock`), không theo đồng hồ trình duyệt. Hai banner ở `reminder-banner.tsx` (trong khung chung `app-layout.tsx`) tự làm mới mỗi phút và khi quay lại tab. Hộp xóa task đếm nhắc của task và subtask, hộp xóa sự kiện đếm nhắc của sự kiện (đọc thẳng từ API ngay trước khi hỏi).
 
 **Bộ lập lịch** (`reminder/ReminderScheduler.java`, `ReminderDispatcher.java`, `ReminderStore.java`): một luồng quét mỗi phút, lần sau bắt đầu khi lần trước xong. Mỗi vòng lấy tối đa 50 nhắc `PENDING` đã tới lúc xét (lần thử tiếp nếu có, không thì giờ nhắc), sớm nhất trước. Mỗi nhắc xử lý và bắt lỗi riêng, mỗi bước CSDL một transaction riêng, gọi kênh gửi **ngoài** transaction; lỗi bất ngờ ở một nhắc tính là một lần thử (theo lịch 1, 4, 10 phút) và không chặn nhắc sau. Mỗi lần thử hoặc bỏ qua ghi một dòng `notification_log`. Hết vòng ghi mốc "quét thành công" (`ReminderScanStatus`). **Giám sát:** `ReminderSchedulerHealthIndicator` đưa mốc này ra `/actuator/health` thành thành phần `reminderScheduler`: `DOWN` (cả health trả 503) khi mốc cũ hơn 5 phút; 5 phút đầu sau khi khởi động vẫn `UP`; bộ lập lịch tắt thì không có thành phần này. Health gồm thêm `db` và `diskSpace` (mặc định của Spring Boot). Một vòng gặp nhiều lỗi mạng có thể chạy vài phút (mỗi lần gửi chờ tối đa 15 giây), nên health có thể `DOWN` thoáng qua; heartbeat có 30 phút ân hạn nên không báo. Tin nhắn là chữ thường, giờ theo múi giờ tài khoản, ví dụ `Nhắc việc: Nộp CV` / `Hạn: 23:59 27/12/2026` / `(Trễ 3 giờ)`.
 
@@ -389,12 +389,12 @@ Test dùng **database riêng `pis_test`** trong cùng container, không bao gi�
   docker exec -it pis_postgres psql -U pis_user -d pis_db -c "CREATE DATABASE pis_test;"
   docker exec -it pis_postgres psql -U pis_user -d pis_test -c "CREATE SCHEMA IF NOT EXISTS core; CREATE SCHEMA IF NOT EXISTS ai; CREATE EXTENSION IF NOT EXISTS vector;"
   ```
-  Lần test đầu tiên, Flyway tự chạy `V1` đến `V5` trên `pis_test` và `AdminSeeder` tạo tài khoản chủ trong đó. Muốn làm sạch thì `DROP DATABASE pis_test;` rồi tạo lại; việc này không đụng `pis_db`.
+  Lần test đầu tiên, Flyway tự chạy `V1` đến `V7` trên `pis_test` và `AdminSeeder` tạo tài khoản chủ trong đó. Muốn làm sạch thì `DROP DATABASE pis_test;` rồi tạo lại; việc này không đụng `pis_db`.
 * Docker Postgres phải chạy trước khi test (container `pis_postgres` ở trạng thái `healthy`).
 * `.env` phải có đủ ba biến xác thực (tên và mật khẩu không được trống). Test đăng nhập dùng chính tên và mật khẩu đó trên `pis_test`.
 * `TagControllerTest` chạy trong một transaction của test và tự rollback sau mỗi ca. Test dùng chung hàm đăng nhập ở `src/test/.../support/TestAuth.java`; test controller mới sau này dùng lại nó. `GoalControllerTest` và `ProjectControllerTest` cũng chạy trong transaction và rollback; `ProgressCalculatorTest`, `WorkStatusRulesTest`, `TaskStateRulesTest`, `BlockingRulesTest` và `EventTimesTest` (bộ test biên múi giờ của lịch) là test thuần, không dùng Spring hay CSDL; `TaskControllerTest`, `TaskBlockingControllerTest` và `EventControllerTest` chạy trong transaction và rollback như các test controller khác (hàm gọi API dùng chung ở `support/ApiCalls.java`).
 * **Frontend:** `cd frontend; npm test` (Vitest). Test chạy với múi giờ cố ý "khó" `Pacific/Kiritimati` (UTC+14, đặt trong `vite.config.ts`), để hàm ngày nào lỡ dùng múi giờ trình duyệt sẽ lệch ngày và đỏ. `src/features/event/event-values.ts` (kiểm tra và chuyển dữ liệu form sự kiện) và `src/features/reminder/reminder-presets.ts` (nút chọn nhanh giờ nhắc) cũng có test. `src/lib/local-date.ts` là nơi **duy nhất** ở giao diện cộng trừ ngày (chuỗi `YYYY-MM-DD`, qua `Date.UTC`) và đặt nhãn giờ của lịch; trang lịch không dùng các hàm theo múi giờ trình duyệt trong `lib/format.ts`.
-* **Đặc tả chạy được của schema:** `schema/SchemaCheckConstraintsTest` ghi thẳng bằng SQL (không qua service) để chứng minh DB tự từ chối dữ liệu sai: mỗi CHECK và UNIQUE có một ca sai (kiểm mã lỗi PostgreSQL và **tên** ràng buộc) và các dòng hợp lệ ở biên. Một ca đọc danh mục `pg_constraint`: thêm CHECK hoặc UNIQUE mới trong migration mà chưa viết đặc tả thì test đỏ. `schema/ForeignKeyDeleteRulesTest` làm tương tự cho **12 quy tắc `ON DELETE`**: mỗi quy tắc một ca (xóa dòng cha bằng SQL rồi kiểm dòng con bị xóa theo hay chỉ mất liên kết), một ca dây chuyền (xóa task cha kéo theo subtask và nhắc việc của nó, nhật ký gửi vẫn còn), và một ca so kiểu xóa thật của từng khóa ngoại trong danh mục với bản đã chốt.
+* **Đặc tả chạy được của schema:** `schema/SchemaCheckConstraintsTest` ghi thẳng bằng SQL (không qua service) để chứng minh DB tự từ chối dữ liệu sai: mỗi CHECK và UNIQUE có một ca sai (kiểm mã lỗi PostgreSQL và **tên** ràng buộc) và các dòng hợp lệ ở biên. Một ca đọc danh mục `pg_constraint` và `pg_index` (chỉ mục duy nhất có điều kiện): thêm CHECK hoặc UNIQUE mới trong migration mà chưa viết đặc tả thì test đỏ. `schema/ForeignKeyDeleteRulesTest` làm tương tự cho **12 quy tắc `ON DELETE`**: mỗi quy tắc một ca (xóa dòng cha bằng SQL rồi kiểm dòng con bị xóa theo hay chỉ mất liên kết), một ca dây chuyền (xóa task cha kéo theo subtask và nhắc việc của nó, nhật ký gửi vẫn còn), và một ca so kiểu xóa thật của từng khóa ngoại trong danh mục với bản đã chốt.
 * **Bản một cổng:** `web/SpaFallbackTest` kiểm đường của giao diện trả `index.html` không cần token, file thiếu trả 404 (không phải `index.html`), `/api/...` không token trả 401 và có token trả 404, phương thức khác `GET` ngoài `/api` trả 401, `GET /actuator/health` không token trả 200 chỉ có `status` (có token thấy `db`, `diskSpace`, không có `reminderScheduler` vì test tắt bộ lập lịch), các đường actuator khác trả 401, và header bộ nhớ đệm. `reminder/ReminderSchedulerHealthIndicatorTest` là test thuần của luật 5 phút. Giao diện trong test là file mẫu `src/test/resources/static/` (không vào jar thật). `web/ApiPathConventionTest` giữ quy ước mọi controller nằm dưới `/api`.
 * **Backup:** từ thư mục gốc, `docker run --rm -v "${PWD}:/w" -w /w ubuntu:24.04 bash deploy/backup/test/run-tests.sh` (34 kiểm tra) và `.../run-heartbeat-tests.sh` (9); kiểm `app.env` của bản thật: cùng lệnh `docker run` đó với `bash deploy/test/run-app-env-tests.sh` (19). `docker`, `rclone`, `age`, `curl`, `date` là lệnh giả lập trong `deploy/backup/test/stubs/`, không chạm tới B2 hay healthchecks thật; `stubs/rclone` từ chối `copyto` thiếu `--no-check-dest`, giống B2 thật với khóa không có quyền đọc.
 * **Phiên bản Java:** `mvnw` chạy bằng JDK khác 21 thì dừng ngay (`maven-enforcer-plugin`). Kiểm tra JDK Maven đang dùng: `.\mvnw.cmd -v`. Đổi `JAVA_HOME` xong phải mở lại terminal (và IntelliJ), vì cửa sổ cũ giữ giá trị cũ.
@@ -666,7 +666,7 @@ docker compose up -d
 Lệnh `down -v` **xóa toàn bộ dữ liệu** trong volume `pis_pgdata`, gồm cả `pis_db` và `pis_test`. Chỉ dùng khi không cần giữ dữ liệu. Sau khi dựng lại, Docker tạo lại cả hai database; bảng `app_user` trống và lần khởi động backend kế tiếp tự tạo lại tài khoản chủ từ `.env`.
 
 ### Áp dụng migration có CHECK mới
-V2 đến V6 thêm ràng buộc `CHECK`. `ADD CONSTRAINT` sẽ báo lỗi (và backend không khởi động) nếu dữ liệu cũ vi phạm. Migration **không điền tạm** mốc thời gian cho dòng cũ, vì điền theo đoán là bịa ra dữ liệu hành vi. Trước lần chạy backend đầu tiên có các file này, kiểm tra bốn con số:
+V2 đến V7 thêm ràng buộc `CHECK`. `ADD CONSTRAINT` sẽ báo lỗi (và backend không khởi động) nếu dữ liệu cũ vi phạm. Migration **không điền tạm** mốc thời gian cho dòng cũ, vì điền theo đoán là bịa ra dữ liệu hành vi. Trước lần chạy backend đầu tiên có các file này, kiểm tra bốn con số:
 ```powershell
 docker exec -it pis_postgres psql -U pis_user -d pis_db -c "select (select count(*) from core.task) as task, (select count(*) from core.goal where status = 'COMPLETED') as goal_completed, (select count(*) from core.project where status = 'COMPLETED') as project_completed, (select count(*) from core.task_reschedule_history) as reschedule;"
 ```
@@ -679,11 +679,17 @@ Riêng `V6` (trạng thái gửi của nhắc việc), CSDL đã chạy tới V5
 docker exec -it pis_postgres psql -U pis_user -d pis_db -c "select count(*) as reminder_not_pending from core.reminder where status <> 'PENDING';"
 ```
 Bản thật trên máy chủ kiểm cùng câu đó trước lần phát hành đầu tiên có V6 (lát 5.6).
+
+`V7` (nhắc tự động trước hạn) chỉ thêm cột mới nên không cần kiểm trước. Nó tạo sẵn nhắc cho các task đang mở có hạn còn hơn 60 phút; xem đã tạo bao nhiêu:
+```powershell
+docker exec -it pis_postgres psql -U pis_user -d pis_db -c "select count(*) as auto_reminder from core.reminder where minutes_before_due is not null;"
+```
+
 Sau khi backend chạy, xác nhận:
 ```powershell
 docker exec -it pis_postgres psql -U pis_user -d pis_db -c "select version, description, success from core.flyway_schema_history order by installed_rank;"
 ```
-Phải thấy sáu dòng (1 đến 6), cột `success` đều là `t`.
+Phải thấy bảy dòng (1 đến 7), cột `success` đều là `t`.
 
 ### Quy tắc khi thay đổi CSDL
 * `V1__init.sql` đã được làm lại một lần (từ 13 bảng xuống 10 bảng) khi chưa có dữ liệu thật. Từ khi có dữ liệu cần giữ thì **không sửa V1 nữa**, vì Flyway lưu checksum và sẽ báo lỗi `Migration checksum mismatch`.

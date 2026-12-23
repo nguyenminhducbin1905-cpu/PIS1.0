@@ -860,6 +860,8 @@ export interface components {
             finishedAt?: string;
             /** @enum {string} */
             skipReason?: "LATE" | "TARGET_CLOSED";
+            /** Format: int32 */
+            minutesBeforeDue?: number;
         };
         ReminderBulkResponse: {
             /** Format: int32 */

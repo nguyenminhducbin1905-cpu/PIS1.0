@@ -64,7 +64,8 @@ export function ReschedulePanel({
             onChange={(event) => setDueAt(event.target.value)}
           />
           <p className="text-xs text-muted-foreground">
-            Để trống và bấm Đổi hạn để bỏ hạn. Mỗi lần đổi đều được ghi lại.
+            Để trống và bấm Đổi hạn để bỏ hạn. Mỗi lần đổi đều được ghi lại, và
+            nhắc trước hạn 1 giờ được tính lại theo hạn mới.
           </p>
         </div>
         <div className="flex flex-col gap-2">

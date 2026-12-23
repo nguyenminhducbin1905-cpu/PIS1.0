@@ -16,6 +16,7 @@ Thay đổi so với bản A1-A6 cũ được đánh dấu **[Mới]**.
 * **[Mới] Inbox:** `task.project_id = NULL` nghĩa là Inbox. Task trong Inbox không thuộc Project hay Goal nào nên **không tính vào tiến độ**.
 * **[Mới] Ưu tiên:** `priority` 1 = HIGH, 2 = MEDIUM (mặc định), 3 = LOW. API và giao diện dùng tên HIGH, MEDIUM, LOW.
 * **[Mới 20/12/2026]** `reminder.attempts` (int, mặc định 0), `reminder.next_attempt_at`, `reminder.finished_at` (timestamptz, nullable), `reminder.skip_reason` (varchar, nullable): theo dõi lần gửi nhắc (V6, lát 5.1; ý nghĩa ở R12).
+* **[Mới 22/12/2026]** `reminder.minutes_before_due` (int, nullable): có giá trị thì đây là nhắc tự động của task, giờ nhắc = hạn **hiện tại** trừ số phút này; trống là nhắc giờ tuyệt đối như cũ (V7; ý nghĩa ở R12, mục Nhắc tự động trước hạn).
 
 ## A3. Quy tắc xóa khóa ngoại (đủ 12)
 
@@ -40,6 +41,7 @@ Thay đổi so với bản A1-A6 cũ được đánh dấu **[Mới]**.
 * **[Mới] V3 (`goal`, `project`):** `COMPLETED` thì có `completed_at`; `ACTIVE` thì không có; `ARCHIVED` thì tùy (giữ `completed_at` nếu đã hoàn thành rồi cất).
 * **[Mới] V4 (`task_reschedule_history`):** `old_due_at IS DISTINCT FROM new_due_at` (không ghi dòng không đổi gì).
 * **[Mới 20/12/2026] V6 (`reminder`, `notification_log`, lát 5.1):** `status` của cả hai bảng thêm `SKIPPED`; `attempts >= 0`; `(status = 'PENDING') = (finished_at IS NULL)`; `skip_reason IN ('LATE', 'TARGET_CLOSED')`; `(status = 'SKIPPED') = (skip_reason IS NOT NULL)`. Như V2, migration **không điền tạm** `finished_at` cho dòng cũ (điền theo đoán là bịa ra dữ liệu hành vi): trước khi chạy, kiểm số nhắc khác `PENDING` bằng 0 (README, mục Áp dụng migration có CHECK mới).
+* **[Mới 22/12/2026] V7 (`reminder`):** `minutes_before_due` lớn hơn 0 và chỉ có ở nhắc của task; chỉ mục duy nhất có điều kiện giữ luật mỗi task tối đa một nhắc tự động. Cột mới nên không dòng cũ nào vi phạm, không cần kiểm trước.
 * `IN_PROGRESS` ở 0% **được phép** (không có CHECK cấm).
 
 ## A5. Quy ước nghiệp vụ
@@ -110,6 +112,14 @@ Chỉ hành động **Mở lại** mới đưa về TODO/0 một cách vô đi�
   * **Task:** khi dời hạn mà có cả hạn cũ và hạn mới (R10), nhắc dời theo **số ngày chênh lệch** giữa ngày của hạn cũ và ngày của hạn mới (theo `app_user.timezone`) và **giữ nguyên giờ trong ngày**. Ví dụ: hạn 23:59 đổi thành 10:00 cùng ngày thì nhắc 07:00 giữ nguyên; hạn dời từ 21/12 sang 23/12 thì nhắc 07:00 ngày 21/12 thành 07:00 ngày 23/12. Đặt hạn lần đầu hoặc bỏ hạn: nhắc giữ nguyên. Lý do không dời đúng độ lệch: hạn hiện nhập 23:59, khi sửa thành giờ thật thì nhắc buổi sáng bị kéo lùi sang chiều hôm trước.
   * **Sự kiện:** khi đổi giờ bắt đầu hoặc đổi giữa cả ngày và có giờ. Sự kiện **có giờ cả trước và sau khi sửa**: dời đúng độ lệch của giờ bắt đầu (nhắc "trước 15 phút" luôn đi theo giờ bắt đầu). Mọi trường hợp còn lại (sự kiện cả ngày, đổi giữa cả ngày và có giờ): dời theo số ngày chênh lệch của ngày bắt đầu và giữ giờ trong ngày, vì nhắc như "07:00 ngày diễn ra" gắn với ngày chứ không gắn với giờ bắt đầu.
   * Nhắc bị dời vào quá khứ được xử lý như mọi nhắc đã qua giờ (mục **Trễ**).
+  * Nhắc tự động trước hạn không theo hai luật trên mà theo mục **Nhắc tự động trước hạn**.
+* **Nhắc tự động trước hạn.** **[Mới 22/12/2026]** Task có hạn riêng thì máy chủ tự tạo một nhắc **trước hạn 60 phút**, không cần AI. Áp cho mọi hạn, kể cả hạn 23:59 (nhắc lúc 22:59).
+  * Máy chủ tạo trong cùng transaction với việc tạo task hoặc đặt hạn, để mọi client (web, Telegram, MCP) cùng một luật. Mỗi task có tối đa một nhắc tự động. Subtask kế thừa hạn của task cha (T4) không có nhắc tự động riêng.
+  * Giờ nhắc đã qua lúc tạo (còn dưới 60 phút tới hạn): không tạo.
+  * Đổi hạn: bỏ nhắc tự động đang `PENDING` và tính lại từ hạn mới, dời đúng theo giờ, kể cả khi nhắc cũ đã gửi. Nhắc cũ đã rời `PENDING` (đã gửi, lỗi, bỏ qua) thì giữ lại làm lịch sử như một nhắc thường (`minutes_before_due` về trống), nên `minutes_before_due` luôn nói về hạn hiện tại. Bỏ hạn: xóa nhắc tự động đang `PENDING`. Nhắc giờ tuyệt đối vẫn dời theo số ngày như trên.
+  * Người dùng xóa được nhắc tự động của từng task; nó chỉ được tạo lại khi đổi hạn.
+  * Task `DONE`, `CANCELLED` hoặc thuộc khối đã đóng: không gửi, theo mục **Xét lúc gửi**.
+  * V7 tạo sẵn nhắc tự động cho các task đang mở có hạn riêng còn hơn 60 phút.
 * **Trễ.** **[Mới 20/12/2026]** (thay cho "Trễ do máy tắt"). Nhắc `PENDING` đã qua giờ: độ trễ để **quyết định** tính từ `next_attempt_at` nếu có, không thì từ `remind_at`. Trễ không quá **12 giờ** (cấu hình được) thì gửi bù; quá thì `SKIPPED` với `skip_reason = LATE`, để một lần máy tắt lâu không dội cả loạt nhắc đã hết ý nghĩa. Chữ "trễ X" trong tin **luôn** tính từ `remind_at`, để tin gửi lại cho một nhắc đã lỡ cả ngày ghi "trễ 1 ngày" chứ không phải "trễ 0 phút"; chỉ ghi khi trễ từ 5 phút trở lên (dưới mức đó là độ trễ bình thường của chu kỳ quét).
 * **Gửi ít nhất một lần** (thà trùng còn hơn mất). Giữ `PENDING` cho đến khi gửi thành công, rồi ghi `SENT` và nhật ký trong cùng transaction; sập giữa chừng thì lần quét sau gửi lại. Chỉ một bộ lập lịch, quét kiểu lần sau bắt đầu khi lần trước xong, nên không có hai luồng gửi cùng lúc.
 * **Lỗi gửi.** **[Mới 20/12/2026]** Nhắc không tới mà không ai biết là lỗi tệ nhất của tính năng này, nên lỗi phải hiện ra sớm nhất có thể. Mỗi lần thử ghi một dòng `notification_log`. Phân loại:
@@ -129,7 +139,7 @@ Chỉ hành động **Mở lại** mới đưa về TODO/0 một cách vô đi�
   * Giờ nhắc là giờ tuyệt đối. API nhận và trả ngày giờ địa phương theo `app_user.timezone`; máy chủ quy đổi trong `EventTimes` (cùng nguyên tắc E2, vẫn đúng một lớp quy đổi). Giờ đã qua: 400.
   * Không có thao tác sửa nhắc: xóa rồi tạo lại.
   * Nút chọn nhanh chỉ để điền giờ (vẫn lưu giờ tuyệt đối):
-    * Task: "07:00 ngày hạn", "07:00 hôm trước". Không bật sẵn: hạn hiện nhập 23:59 nên "trước hạn N giờ" vô nghĩa, và bật sẵn cho mọi task sẽ thành hàng chục tin lúc 07:00.
+    * Task: "07:00 ngày hạn", "07:00 hôm trước". Không bật sẵn: bật sẵn cho mọi task sẽ thành hàng chục tin lúc 07:00. **[Sửa 22/12/2026]** Nhắc trước hạn 60 phút do máy chủ tự tạo (mục **Nhắc tự động trước hạn**), không phải nút chọn nhanh.
     * Sự kiện có giờ: "trước 15 phút" (**bật sẵn khi tạo mới**, bỏ chọn được), "trước 1 giờ".
     * Sự kiện cả ngày: "07:00 ngày diễn ra". Không bật sẵn ("trước 15 phút" sẽ thành 23:45 hôm trước).
     * Khi sửa sự kiện không bật sẵn gì, để khỏi tạo nhắc trùng.
@@ -168,6 +178,9 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
 8. R12: lỗi gửi chia thành lỗi cố định (`FAILED` ngay) và lỗi tạm thời (thử lại); lỗi bất ngờ trong mã tính là một lần thử; gửi lại hàng loạt chỉ trong cửa sổ 12 giờ (20/12/2026).
 9. R12: chế độ gửi `app.notify.sender` không có giá trị mặc định; thêm luật tạo nhắc, hộp xác nhận xóa, bộ lập lịch, và giám sát bộ lập lịch qua `/actuator/health` (20/12/2026).
 10. Thống kê: "dời hạn" chỉ tính khi hạn sang **ngày** muộn hơn (S5), vì sửa hạn 23:59 thành giờ thật cũng ghi lịch sử; task đã hủy có subtask không tính chính nó (S4) (21/12/2026).
+11. R12: thêm nhắc tự động trước hạn 60 phút cho mọi task có hạn riêng, kể cả hạn 23:59; thay cho nhận định cũ "trước hạn N giờ vô nghĩa" (22/12/2026).
+12. PIS 2.0: AI trong nhà chỉ chọn hàm, Java trả lời (luật H1 đến H8); vector phủ cả task và sự kiện, không chỉ Memory (23/12/2026).
+13. PIS 2.0: Claude báo cáo vào PIS qua MCP (luật C1 đến C7) chuyển sang sau khi nộp khóa luận. Trước lúc đó, mọi đường qua Telegram và AI chỉ đọc dữ liệu công việc; phần tạo task và đánh dấu hoàn thành của FR-TG-02 cũng để sau (23/12/2026).
 
 ---
 
@@ -345,3 +358,67 @@ Task đã xong được tính **dù hạn chưa tới** (kết quả đã biết
 **S10. Hiển thị tỷ lệ.** Luôn hiện tử số và mẫu số ("12/18"). Phần trăm chỉ có khi mẫu số **từ 10**; dưới 10 máy chủ trả tỷ lệ rỗng và giao diện ghi "chưa đủ dữ liệu" (cùng nguyên tắc "chưa có tiến độ" của R9). Ngưỡng đặt ở máy chủ, một chỗ, để mọi nơi dùng chung. Biểu đồ là cột CSS đơn giản, không thêm thư viện.
 
 **S11. Để sau.** So phút ước tính và thực tế (chỉ làm khi có dữ liệu nhập đều); chia theo Goal; lịch sử theo thời gian thật (cần bảng nhật ký sự kiện, có thể ở L2B); mục "Tuần này" (T10, quyết ở buổi xem lại 27/12/2026).
+
+---
+
+## A5 bổ sung: Hỏi đáp với AI trong nhà (PIS 2.0) **[Mới 23/12/2026, chưa làm]**
+
+Nguyên tắc: Java tính, AI diễn giải, không bịa. Mô hình 4B đọc câu hỏi và điền một **phiếu**; Java kiểm phiếu, chạy và in kết quả. Các số ghi "đề xuất" chốt lại sau Spike (bước 3 của tài liệu tổng quan phần AI).
+
+**H1. Phiếu.** 4B trả một phiếu JSON theo khuôn cố định, gồm một hoặc hai lời gọi (hai lời gọi dành cho câu cần cả dữ liệu công việc lẫn Memory). Mỗi lời gọi có: hàm (H2), khoảng thời gian (H3), Project và từ khóa (tùy chọn). Tên Project chọn từ danh sách Java đưa vào khuôn, không gõ tự do. Java kiểm lại phiếu; sai khuôn thì xử lý như `NONE`.
+
+**H2. Hàm đọc.** Chỉ đọc, và gọi lại service có sẵn để web, Telegram và AI dùng chung một luật:
+
+| Hàm | Gọi lại | Câu hỏi ví dụ |
+|---|---|---|
+| `TODAY` | `TodayService` (T1 đến T8) | "Hôm nay còn việc gì, việc nào trễ?" |
+| `STATS` | `DashboardService` (S1 đến S10) | "Tháng trước xong bao nhiêu việc?" |
+| `AGENDA` | `EventService`, `AgendaTasks` (E6, T11), lọc thêm theo Project | "Tuần này dự án khóa luận còn hạn gì?" |
+| `TASKS` | `TaskService` | "Dự án khóa luận có những task nào?" |
+| `SEARCH` | tìm theo nghĩa (H5, H6) | "Cô hướng dẫn thích nhận báo cáo kiểu gì?" |
+| `NONE` | không gọi gì | câu nằm ngoài dữ liệu của PIS |
+
+**H3. Khoảng thời gian.** 4B không tính ngày. Phiếu ghi tên khoảng (`TODAY`, `TOMORROW`, `THIS_WEEK`, `LAST_WEEK`, `NEXT_7_DAYS`, `LAST_7_DAYS`, `THIS_MONTH`, `LAST_MONTH`) hoặc đúng ngày có viết trong câu hỏi; Java đổi ra `from`, `to` theo `app_user.timezone` (như S1, E6). Tuần bắt đầu thứ Hai, như trang Lịch.
+
+**H4. Câu trả lời.**
+* Số và danh sách do Java in theo khuôn có sẵn, không do 4B viết.
+* Luôn mở bằng dòng **"Tôi hiểu: …"** ghi hàm, khoảng ngày đã đổi và Project. Lý do: 4B chọn nhầm hàm thì con số vẫn đúng, nhưng cho một câu hỏi khác; dòng này để người dùng thấy ngay.
+* Kèm nguồn là tên task, sự kiện hoặc Memory (BR-23).
+* `NONE`, hoặc `SEARCH` dưới ngưỡng (H6): Java trả lời "Không biết: PIS chưa có dữ liệu này" và **không gọi 4B lần nữa**. Có test đếm số lần gọi.
+
+**H5. Nguồn để tìm.** Bảng `ai.embedding` có `source_type` (`TASK`, `EVENT`, `MEMORY`), `source_id`, `content_hash`. Nội dung: tiêu đề và mô tả của task; tên và mô tả của sự kiện; Memory đã duyệt. Vector là dữ liệu phái sinh (BR-22): xóa nguồn thì xóa vector trong cùng transaction. Dòng có `content_hash` khác thì một bộ quét định kỳ làm lại vector, cùng kiểu với bộ quét nhắc việc (R12); nhờ vậy Ollama tắt cũng không làm lỗi thao tác sửa. Sửa Memory thì làm lại ngay, lỗi thì để bộ quét. Đoạn chữ đưa cho 4B luôn đọc từ bảng gốc, không đọc từ bảng vector.
+
+**H6. Ngưỡng độ giống.** Java so độ giống của đoạn gần nhất với ngưỡng; dưới ngưỡng thì trả lời theo H4. Trên ngưỡng thì 4B viết câu trả lời chỉ từ các đoạn tìm được, và phải nói không biết khi các đoạn đó thiếu đúng điều được hỏi (ngưỡng không chặn được trường hợp này). Ngưỡng chọn trên một bộ câu riêng, không lấy từ bộ dùng để chấm.
+
+**H7. Gọi Ollama.** Đặt `num_ctx` rõ ràng và gửi `truncate: false`, để ngữ cảnh quá dài thì báo lỗi. Mặc định Ollama lặng lẽ bỏ phần đầu, đúng chỗ ghi luật "không biết thì nói không biết". Java bỏ bớt dữ liệu theo thứ tự ưu tiên trước khi gửi và ghi đã bỏ bao nhiêu mục. `keep_alive` 1 phút (đề xuất), vì một câu `SEARCH` gọi 4B hai lần. `bge-m3` chạy bằng CPU nếu card không chứa nổi cả hai mô hình. Giữ nguyên phiên bản Ollama và mô hình từ Spike tới khi xong thực nghiệm.
+
+**H8. Ba cấu hình thực nghiệm của đề cương** (C1, C2, C3 của khóa luận, không phải luật C1 đến C7 ở mục sau).
+* C1 (LLM không ngữ cảnh): 4B chỉ có câu hỏi và ngày hôm nay.
+* C2 (RAG): H1 đến H6, `SEARCH` chỉ tìm trong `TASK` và `EVENT`.
+* C3 (RAG kết hợp Memory): như C2, `SEARCH` thêm `MEMORY`.
+
+`SEARCH` nhận danh sách nguồn được phép, nên C2 và C3 chạy trên cùng một mã.
+
+---
+
+## A5 bổ sung: Claude xem dữ liệu và báo cáo vào PIS (PIS 2.0) **[Mới 23/12/2026, chưa làm; làm sau khi nộp khóa luận]**
+
+Claude là AI bên ngoài, gọi vào PIS qua MCP (FR-MCP-01). Claude chỉ đề nghị, chủ quyết định.
+
+**C1. Quyền xem mặc định đóng.** Claude không xem được gì cho tới khi chủ mở quyền cho đúng một task hoặc một Project, sau khi xem trước nội dung (BR-24). Quyền tự hết hạn sau 2 giờ hoặc khi chủ bấm Đóng. Java giữ quyền này; AI của PIS không tự mở được. Tài khoản, mật khẩu băm, `chat_id` và token không bao giờ mở được. Mỗi lần Claude xem đều ghi nhật ký. Nội dung đi qua **cùng** bộ lọc mức Claude và cùng trần 8.000 token với nút Hỏi Claude, không có đường lọc thứ hai.
+
+**C2. Token riêng.** Claude dùng token MCP riêng, thu hồi được (BR-26), chỉ làm được hai việc: đọc phần đang mở và gửi báo cáo cho task đang mở. Không xóa, không sửa, không đổi trạng thái. Đường dẫn đặt dưới `/api`.
+
+**C3. Báo cáo.** Gắn với một task **lá** (R1) đang mở, gồm: đã làm gì, kết quả, còn thiếu gì, số phút (tùy chọn). Lưu ngay với trạng thái **chờ xác nhận**, nguồn là Claude. Báo cáo không đổi task.
+
+**C4. Xác nhận trên Telegram.** Lưu xong, bot nhắn cho chủ tên task và tóm tắt ngắn, kèm hai nút:
+* **Xác nhận:** báo cáo thành đã xác nhận và task được đặt `DONE` theo R3, trong cùng transaction.
+* **Chưa xong:** báo cáo thành bị từ chối và vẫn giữ lại; task không đổi.
+
+Chỉ nhận nút bấm từ `chat_id` của chủ (BR-15). Bấm lặp lại không đổi gì thêm: báo cáo chỉ đổi trạng thái khi nó **còn** chờ xác nhận, bằng một lệnh `UPDATE` có điều kiện trạng thái. Không dựa vào `update_id` để chống trùng, vì bấm đúp tạo hai `update_id` khác nhau. Task đã đóng, đã hủy hoặc đã xóa lúc bấm thì chỉ báo lại tình trạng. Báo cáo đầy đủ xem trên web, để không đưa hết nội dung qua Telegram.
+
+**C5. Khi Telegram lỗi.** Tin báo cáo thử lại theo lịch của R12. Báo cáo chờ xác nhận luôn hiện trên trang Hôm nay với hai nút như trên. Trong lúc chờ, nhắc hạn của task vẫn gửi.
+
+**C6. AI của PIS đọc báo cáo.** Chỉ báo cáo **đã xác nhận** được coi là việc đã làm. Báo cáo đang chờ hoặc bị từ chối phải nói rõ là chưa được xác nhận.
+
+**C7. Điều khoản dữ liệu.** Đường này đi qua Claude Desktop, nên gói cá nhân (Free, Pro, Max) theo điều khoản tiêu dùng, khác với API: cho phép huấn luyện thì dữ liệu được giữ 5 năm, không cho thì 30 ngày. Nội dung thô đọc qua MCP không dùng để huấn luyện, trừ phần chép vào cuộc trò chuyện (xem ngày 23/12/2026). Trước khi bật đường này phải kiểm lại cài đặt quyền riêng tư của tài khoản Claude.

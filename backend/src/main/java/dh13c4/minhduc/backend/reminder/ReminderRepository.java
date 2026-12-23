@@ -3,6 +3,7 @@ package dh13c4.minhduc.backend.reminder;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -23,8 +24,11 @@ public interface ReminderRepository extends JpaRepository<Reminder, Long> {
 
     List<Reminder> findByEventIdOrderByRemindAtAscIdAsc(Long eventId);
 
-    /** Nhac con cho gui cua mot task (de doi gio khi doi han). */
-    List<Reminder> findByTaskIdAndStatus(Long taskId, ReminderStatus status);
+    /** Nhac gio tuyet doi cua mot task theo trang thai (de doi gio khi doi han); khong gom nhac tu dong. */
+    List<Reminder> findByTaskIdAndStatusAndMinutesBeforeDueIsNull(Long taskId, ReminderStatus status);
+
+    /** Nhac tu dong truoc han cua mot task; toi da mot (chi muc duy nhat uq_reminder_before_due_task). */
+    Optional<Reminder> findByTaskIdAndMinutesBeforeDueIsNotNull(Long taskId);
 
     /** Nhac con cho gui cua mot su kien (de doi gio khi doi gio su kien). */
     List<Reminder> findByEventIdAndStatus(Long eventId, ReminderStatus status);
