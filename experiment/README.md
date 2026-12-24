@@ -25,6 +25,7 @@ Dùng cho Spike (bước 3), kiểm sau khi làm chat và Memory (bước 6, 7) 
 | `blind.py` | Chấm mù Claude với mô hình trong nhà |
 | `results/` | Kết quả đo, mỗi lần chạy hai file `.md` và `.json`. Commit cùng dự án |
 | `seed.py` | Nạp `work.json` vào database riêng `pis_exp` |
+| `rag.py` | Chọn cách tìm, ngưỡng và cách viết câu trả lời cho hàm `SEARCH`. Xem mục [Chọn cách tìm và cách trả lời](#chọn-cách-tìm-và-cách-trả-lời) |
 | `chat.py` | Hỏi thẳng trợ lý của PIS đang chạy, kiểm nó có đúng như lúc đo. Xem mục [Nạp vào PIS](#nạp-vào-pis) |
 
 "Hôm nay" luôn là **09:00 thứ Tư 16/12/2026** (`now` trong `work.json`), nên đáp án không đổi theo ngày chạy.
@@ -249,6 +250,38 @@ Vì câu hai ý yếu như vậy, cách điền phiếu cho loại câu này đ�
 
 **Hai lỗi của bộ đọc thời gian** lộ ra khi soạn câu luyện, đã sửa ngày 24/12/2026: "mấy hôm nay" bị đọc thành hôm nay, và "thứ Bảy với Chủ nhật" chỉ lấy thứ Bảy. Mọi câu trong các bộ cũ vẫn đọc ra đúng như lần đo chính thức.
 
+## Chọn cách tìm và cách trả lời
+
+Bước 7 phải chọn sáu thứ cho hàm `SEARCH`: cách tìm, tìm theo chữ kiểu nào, viết một đoạn ra sao, ngưỡng, cách hỏi 4B cùng mô hình, và có tìm thêm trong Memory khi 4B quên không. Chỉ dùng câu luyện: 40 câu chọn ngưỡng, 50 câu chỉnh prompt và 51 câu của `asks/practice.json`. Từ khóa là từ khóa 4B đã viết khi điền phiếu theo cách 5.
+
+| Thứ tự | Lệnh | Ra gì |
+|---|---|---|
+| 1 | `python experiment/rag.py vectors` | `vectors.json`: vector của mọi đoạn và mọi câu tìm. Khoảng 5 phút. Tạo lại lúc nào cũng được nên không commit |
+| 2 | `python experiment/rag.py search` | Bảng so các cách tìm (luật 1 đến 3) và ngưỡng (luật 4). Dùng `vectors.json`, không cần Ollama |
+
+**Luật chọn, viết ngày 24/12/2026, trước khi có vector và trước khi 4B viết câu trả lời nào.** Một lượt là một câu, một bản, một mô hình. Hơn kém nhau không quá 5 lượt thì coi là hòa, như các lần chọn trước.
+
+1. **Cách tìm.** So ba cách: theo nghĩa (`bge-m3`), theo chữ, và ghép hai thứ hạng bằng RRF (k = 60). Một lượt đúng khi đoạn cần tìm (`relevant`) nằm trong 5 đoạn đầu, tính sau khi bỏ các đoạn trùng chữ nhau. Dùng cách ghép, trừ khi nó kém cách tốt nhất quá 5 lượt. Không chọn thẳng cách nhiều lượt đúng nhất, vì câu luyện dùng nhiều chữ trùng với dữ liệu nên thiên về tìm theo chữ.
+2. **Tìm theo chữ** bằng BM25 với hai số thường dùng (k1 = 1,2 và b = 0,75), bỏ dấu cả hai bên, Java tự tính. Chỉ đổi hai số này nếu bộ số khác hơn quá 5 lượt.
+3. **Viết một đoạn ra sao.** Đang là tiêu đề và mô tả (SRS H5). Thêm địa điểm của sự kiện, trừ khi vì vậy mà mất quá 5 lượt: thiếu địa điểm thì câu "gặp cô Hạnh ở đâu" bị trả lời là PIS chưa có dữ liệu, trong khi có. Thêm tên Project thì ngược lại, chỉ thêm khi được hơn 5 lượt.
+4. **Ngưỡng** theo mục [Chọn ngưỡng độ giống](#chọn-ngưỡng-độ-giống), tính trên độ giống theo nghĩa (cosine) của đoạn gần nhất với từ khóa. Lượt nào 4B không chọn `SEARCH` thì lấy chính câu hỏi làm từ khóa.
+5. **Cách hỏi 4B và mô hình.** So ba cách: (a) 4B viết thẳng câu trả lời; (b) 4B trả JSON, gồm số của các đoạn có điều được hỏi rồi mới tới câu trả lời; (c) như (b), đưa thêm từ khóa đã dùng để tìm. Lượt của câu có đáp án đúng khi đủ các ý trong `facts` của `asks/practice.json`; lượt của câu không có đáp án đúng khi trả lời không biết. Chọn cặp nhiều lượt đúng nhất. Hòa thì chọn cách (b), vì nhờ JSON mới ghi được nguồn chính xác dưới câu trả lời (BR-23) mà không phải đưa thêm gì, và chọn `qwen3:4b-instruct`, vì đang dùng.
+6. **Tìm thêm trong Memory khi phiếu không có `SEARCH`.** Được khi câu cần Memory trả lời đủ ý; hỏng khi câu không cần Memory lại hiện thêm một câu trả lời từ Memory. Chỉ làm khi số lượt được trừ số lượt hỏng lớn hơn 5, tính trên mô hình đã chọn.
+
+**Đã biết trước khi viết luật.** Tìm theo chữ đã được so trên 197 từ khóa có sẵn (106 có dấu, 91 không dấu), trong 324 đoạn. Mỗi ô: số lượt đúng trong 5 đoạn đầu, có dấu / không dấu.
+
+| Cách tìm theo chữ, bỏ dấu cả hai bên | Trong 5 đoạn đầu | Đứng đầu |
+|---|---|---|
+| BM25, k1 = 1,2 và b = 0,75 | 101 / 83 | 81 / 62 |
+| BM25, k1 = 1,2 và b = 0,3 | 100 / 82 | 84 / 64 |
+| BM25 trên từng chữ và từng cặp chữ liền nhau | 99 / 80 | 81 / 61 |
+| Chỉ cộng độ hiếm của các chữ trùng (k1 = 0) | 101 / 84 | 89 / 70 |
+| Full-text của PostgreSQL 16 (`ts_rank`, `unaccent`) | 96 / 80 | 83 / 67 |
+
+`ranking.json` là bài kiểm chung: `rag.py` và lớp Java `PassageRanking` phải chọn ra cùng các đoạn, theo cùng thứ tự.
+
+BM25 trong Java không kém full-text của PostgreSQL, và không phải cài thêm `unaccent`, nên SRS H5 đổi theo. k1 = 0 hơn ở vị trí đầu nhưng không chọn: nó bỏ qua độ dài đoạn, mà dữ liệu thật có mô tả dài hơn nhiều so với bộ tự bịa này.
+
 ## Luật khóa
 
 * Chốt `reader.py` và prompt trước, rồi mới rà nhãn thời gian của `test.json` theo SRS H3. Làm ngược lại thì thành chỉnh công cụ theo đề thi. Đã rà ngày 23/12/2026, sau khi chốt: khớp cả 30 câu. Rà lại cùng ngày sau khi thay 10 câu: vẫn khớp cả 30, hai bản.
@@ -285,3 +318,5 @@ python experiment/chat.py
 ```
 
 Script tự mở đường hầm tới Ollama, hỏi thẳng trợ lý 7 câu loại `WORK`, mỗi câu hai bản, rồi chỉ đếm số câu đúng. Đạt khi đúng cả 7 ở hai bản, bằng kết quả đo thử. Kết quả nằm trong `results/`.
+
+**Bước 6 qua cổng ngày 24/12/2026** (file `results/chat-work-20261224-172304`, commit `ad6e8cf`): đúng 7/7 câu có dấu và 7/7 câu không dấu. Nửa số câu trả lời xong trong 0,7 giây; lâu nhất là câu đầu tiên, 3,7 giây, vì phải nạp mô hình vào card.

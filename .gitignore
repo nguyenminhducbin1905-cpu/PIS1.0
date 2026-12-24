@@ -7,6 +7,9 @@
 # File bien dich cua Python (experiment/)
 __pycache__/
 
+# Vector cua cau luyen, do experiment/rag.py tao lai luc nao cung duoc
+experiment/vectors.json
+
 # IDE / he dieu hanh
 .idea/
 .vscode/

@@ -21,7 +21,7 @@ from functools import partial
 from itertools import permutations
 from statistics import median
 
-from check import HERE, NOW, WAITING, errors, fresh, memories, practice, spans, test, tuning, work
+from check import HERE, NOW, WAITING, errors, fresh, memories, practice, sources, spans, test, tuning, work
 from reader import asks, expand, read_times
 
 OLLAMA = "http://127.0.0.1:11434"
@@ -284,14 +284,6 @@ def nearest(queries, vectors, count=5):
     """Nhieu cau tim thi xen ke: moi cau lan luot dua ra doan gan nhat cua minh, de mot cau tim lac de khong chiem het cho."""
     ranked = [sorted(range(len(vectors)), key=lambda i: -sum(a * b for a, b in zip(query, vectors[i]))) for query in queries]
     return list(dict.fromkeys(i for same_rank in zip(*ranked) for i in same_rank))[:count]
-
-
-def sources():
-    """Moi nguon ma SEARCH duoc tim (SRS H5): Memory, task va su kien."""
-    found = {"memory:%d" % m["id"]: m["text"] for m in memories}
-    for kind in ("task", "event"):
-        found.update({"%s:%d" % (kind, x["id"]): ". ".join(filter(None, [x["title"], x.get("description")])) for x in work[kind + "s"]})
-    return found
 
 
 def keywords(calls):

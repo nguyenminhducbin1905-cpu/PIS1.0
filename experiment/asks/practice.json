@@ -1,5 +1,5 @@
 {
-  "note": "Câu luyện cho câu hỏi hai ý, soạn ngày 24/12/2026, sau khi đã biết điểm chính thức. KHÔNG dùng để chấm. slips như trong test.json. relevant: nguồn phải nằm trong 5 đoạn đầu tìm được. exampleAsks: các ý của từng ví dụ trong slipExamples, theo đúng thứ tự.",
+  "note": "Câu luyện cho câu hỏi hai ý, soạn ngày 24/12/2026, sau khi đã biết điểm chính thức. KHÔNG dùng để chấm. slips như trong test.json. relevant: nguồn phải nằm trong 5 đoạn đầu tìm được. exampleAsks: các ý của từng ví dụ trong slipExamples, theo đúng thứ tự. facts (thêm trước khi 4B viết câu trả lời nào): ý phải có trong câu trả lời tìm từ relevant, của các câu ở đây và của 20 câu chọn ngưỡng có đáp án; mỗi ý là một danh sách cách viết được chấp nhận.",
   "questions": [
     {"id": "D1", "text": "sáng thứ 5 t có lịch gì vậy, mà họp với anh Tuấn thì nên gói trong bao lâu", "plain": "sang thu 5 t co lich gi vay, ma hop voi anh tuan thi nen goi trong bao lau", "slips": [[{"fn": ["AGENDA"], "date": "2026-12-17"}, {"fn": ["SEARCH"]}]], "relevant": ["memory:53"]},
     {"id": "D2", "text": "hồ sơ xin việc còn những việc gì rồi chị Mai nhận giấy tờ dạng nào ấy nhỉ", "plain": "ho so xin viec con nhung viec gi roi chi mai nhan giay to dang nao ay nhi", "slips": [[{"fn": ["TASKS"], "project": ["Hồ sơ xin việc"]}, {"fn": ["SEARCH"]}]], "relevant": ["memory:61"]},
@@ -53,6 +53,20 @@
     {"id": "D50", "text": "mấy bữa nay bận quá trời, hôm qua t làm xong được mấy việc vậy", "plain": "may bua nay ban qua troi, hom qua t lam xong duoc may viec vay", "slips": [[{"fn": ["STATS"], "period": ["YESTERDAY"]}]]},
     {"id": "D51", "text": "Quân với Hà, ai không uống được cà phê?", "plain": "quan voi ha, ai khong uong duoc ca phe?", "slips": [[{"fn": ["SEARCH"]}], [{"fn": ["SEARCH"]}, {"fn": ["SEARCH"]}]], "relevant": ["memory:87"]}
   ],
+  "facts": {
+    "T1": [["21h", "không trả lời"]], "T2": [["5 dòng", "năm dòng"]], "T3": [["6.5", "6,5"]], "T4": [["11h30"], ["13h30"]], "T5": [["15 phút"]],
+    "T6": [["cài sẵn", "có sẵn"]], "T7": [["quá hạn"]], "T8": [["300"]], "T9": [["chị Mai"]], "T10": [["23h30"]],
+    "T11": [["anh Nghĩa"]], "T12": [["cỡ M", "size M"]], "T13": [["thiết kế đồ họa"]], "T14": [["3 km", "3km"]], "T15": [["khăn len"]],
+    "T16": [["gọi điện"]], "T17": [["mượn nhiều nhất"], ["lượt mượn"]], "T18": [["cài máy", "cài đặt"], ["lỗi còn lại"]], "T19": [["chương 3"]], "T20": [["tháng trước ngày", "đổi thành tháng"]],
+    "D1": [["30 phút"]], "D2": [["bản quét", "quét"]], "D3": [["50 phút"]], "D4": [["diễn đàn"]], "D5": [["viết chữ", "phần viết", "phần chữ"]],
+    "D6": [["một tiếng", "1 tiếng", "một giờ", "1 giờ"]], "D7": [["hai tiếng", "2 tiếng", "hai giờ", "2 giờ"]], "D8": [["chú Tư"]], "D9": [["Chủ nhật"]], "D10": [["5h30"]],
+    "D11": [["nhắn tin"]], "D12": [["22h"]], "D13": [["1,8", "1.8"]], "D14": [["15 phút"]], "D15": [["XL"]],
+    "D16": [["cỡ S", "size S"]], "D17": [["số 3", "phần nghe"]], "D18": [["10%", "10 phần trăm", "10 %"]], "D19": [["tài liệu bàn giao"]], "D20": [["hai câu", "2 câu"]],
+    "D21": [["nháp"]], "D22": [["3,5", "3.5"]], "D23": [["đồ thị luồng điều khiển"]], "D24": [["tập 20", "20 tập"]], "D25": [["65 phút"]],
+    "D26": [["trong năm"]], "D27": [["một tiếng", "1 tiếng", "một giờ", "1 giờ"]], "D28": [["tầng 4"]], "D29": [["đặt câu hỏi"]], "D30": [["thứ Tư"], ["Chủ nhật"]],
+    "D31": [["trên máy"]], "D36": [["lễ tân"], ["mỗi tháng", "hằng tháng", "hàng tháng", "đầu tháng", "một tháng", "1 tháng"]], "D38": [["hai quyển", "2 quyển", "hai cuốn", "2 cuốn"], ["xanh"]], "D43": [["ngày 5"]], "D46": [["bạc xỉu"]],
+    "D51": [["Quân"]]
+  },
   "exampleAsks": [
     ["Hôm nay còn việc gì, việc nào trễ?"],
     ["Việc nào trễ rồi?"],

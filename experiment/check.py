@@ -52,6 +52,14 @@ def spans(call):
     return [span and [day.isoformat() for day in span] for span in (PERIODS[name] for name in call.get("period", [None]))]
 
 
+def sources():
+    """Moi nguon ma SEARCH duoc tim (SRS H5): Memory, task va su kien."""
+    found = dict(memory_text)
+    for kind in ("task", "event"):
+        found.update({"%s:%d" % (kind, x["id"]): ". ".join(filter(None, [x["title"], x.get("description")])) for x in work[kind + "s"]})
+    return found
+
+
 # Bo doc thoi gian (reader.py) qua het bai kiem
 errors += ["Bo doc thoi gian: " + line for line in failures()]
 
@@ -91,6 +99,11 @@ for index, (name, text) in enumerate(scored):
         expect(SequenceMatcher(None, text, other_text).ratio() < 0.85, "%s gan trung voi %s: %s" % (name, other, other_text))
 for q in test + search + fresh + training:
     expect(q["plain"].isascii(), "%s: ban khong dau con dau" % q["id"])
+answerable = {q["id"]: q["relevant"] for q in training if q.get("relevant")}
+expect(set(practice["facts"]) == set(answerable), "facts cua cau luyen khong khop cac cau co dap an")
+for name, facts in practice["facts"].items():
+    for ways in facts:
+        expect(any(way.lower() in sources()[r].lower() for way in ways for r in answerable.get(name, [])), "%s: khong thay %s trong nguon" % (name, ways))
 expect([len(asked) for asked in practice["exampleAsks"]] == [len(e["calls"]) for e in tuning["slipExamples"]], "exampleAsks khong khop slipExamples")
 
 # Viec kho: ngu canh khong duoc chua truong khong gui cho Claude (SRS H9)

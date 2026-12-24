@@ -1,0 +1,219 @@
+{
+ "commit": "ad6e8cfd7b247a7928af0b4bd80580cda6d159e9",
+ "env": {
+  "ollama": "0.40.24",
+  "qwen3:4b-instruct": "0edcdef34593"
+ },
+ "rows": [
+  {
+   "id": "W1",
+   "version": "text",
+   "seconds": 3.6678899999824353,
+   "answers": [
+    {
+     "understood": "việc hôm nay, Thứ Tư, 16/12/2026",
+     "fn": "TODAY",
+     "text": "Sự kiện hôm nay: 2\n• 08:30–17:30: Ca thực tập (Văn phòng Lá Xanh)\n• 19:30–20:30: Họp câu lạc bộ nhiếp ảnh (Phòng câu lạc bộ)\n   Task: Trả máy ảnh cho Phúc (hạn 16/12/2026 21:00)\n\nQuá hạn: 4\n• Thay bóng đèn phòng tắm (hạn 12/12/2026 23:59)\n• Vẽ sơ đồ dữ liệu (hạn 13/12/2026 23:59, thuộc \"Viết chương 3: phân tích và thiết kế\", đang làm 60%)\n• Viết bài luận số 4 (hạn 13/12/2026 23:59)\n• Trả sách Mạng máy tính cho Hà (hạn 15/12/2026 23:59)\n\nĐến hạn hôm nay: 1\n• Nghe đề số 5 (hạn 23:59)\n\nĐang làm: 1\n• Đọc hết cuốn Tuổi thơ dữ dội (đang làm 45%)\n\nXong trong 7 ngày: 8"
+    }
+   ],
+   "ok": true
+  },
+  {
+   "id": "W2",
+   "version": "text",
+   "seconds": 0.6103864000178874,
+   "answers": [
+    {
+     "understood": "số liệu từ 09/12/2026 đến 16/12/2026",
+     "fn": "STATS",
+     "from": "2026-12-09",
+     "to": "2026-12-16",
+     "text": "Xong: 9 việc\nTạo mới: 12 việc\nHủy: 1 việc\n\nĐúng hạn: 8/12 (67%)\n• Đúng hạn, chưa dời: 8\n• Đúng hạn, đã dời: 0\n• Xong trễ: 0\n• Còn mở, quá hạn: 4\n• Hủy sau hạn: 0\n\nDời hạn: 3 lần, 3 việc\n• Viết chương 3: phân tích và thiết kế: 1 lần\n• Viết chương 4: cài đặt và kết quả: 1 lần\n• Viết CV tiếng Anh: 1 lần"
+    }
+   ],
+   "ok": true
+  },
+  {
+   "id": "W3",
+   "version": "text",
+   "seconds": 0.5827551999827847,
+   "answers": [
+    {
+     "understood": "số liệu từ 01/11/2026 đến 30/11/2026",
+     "fn": "STATS",
+     "from": "2026-11-01",
+     "to": "2026-11-30",
+     "text": "Xong: 34 việc\nTạo mới: 54 việc\nHủy: 2 việc\n\nĐúng hạn: 26/33 (79%)\n• Đúng hạn, chưa dời: 24\n• Đúng hạn, đã dời: 2\n• Xong trễ: 7\n• Còn mở, quá hạn: 0\n• Hủy sau hạn: 0\n\nDời hạn: 10 lần, 10 việc\n• Viết chương 2: cơ sở lý thuyết: 1 lần\n• Viết mục 2.1: quy trình mượn trả ở thư viện (thuộc \"Viết chương 2: cơ sở lý thuyết\"): 1 lần\n• Viết mục 2.2: công nghệ web dùng trong đề tài (thuộc \"Viết chương 2: cơ sở lý thuyết\"): 1 lần\n• Viết mục 2.3: cách kiểm thử phần mềm (thuộc \"Viết chương 2: cơ sở lý thuyết\"): 1 lần\n• Viết chương 3: phân tích và thiết kế: 1 lần"
+    }
+   ],
+   "ok": true
+  },
+  {
+   "id": "W4",
+   "version": "text",
+   "seconds": 1.5652821999974549,
+   "answers": [
+    {
+     "understood": "số liệu từ 01/12/2026 đến 31/12/2026",
+     "fn": "STATS",
+     "from": "2026-12-01",
+     "to": "2026-12-31",
+     "text": "Xong: 26 việc\nTạo mới: 48 việc\nHủy: 2 việc\n\nĐúng hạn: 22/30 (73%)\n• Đúng hạn, chưa dời: 22\n• Đúng hạn, đã dời: 0\n• Xong trễ: 3\n• Còn mở, quá hạn: 4\n• Hủy sau hạn: 1\n\nDời hạn: 6 lần, 5 việc\n• Viết chương 3: phân tích và thiết kế: 2 lần\n• Viết chương 4: cài đặt và kết quả: 1 lần\n• Viết bài luận số 4: 1 lần\n• Viết CV tiếng Anh: 1 lần\n• Thay bóng đèn phòng tắm: 1 lần"
+    }
+   ],
+   "ok": true
+  },
+  {
+   "id": "W5",
+   "version": "text",
+   "seconds": 0.6851780000142753,
+   "answers": [
+    {
+     "understood": "lịch và việc có hạn Thứ Ba, 22/12/2026",
+     "fn": "AGENDA",
+     "from": "2026-12-22",
+     "to": "2026-12-22",
+     "text": "Thứ Ba, 22/12/2026\n• 13:00–15:30: Học môn Quản trị dự án (Phòng 210 nhà A)\n• 17:30–18:00: Lấy kính mới\n• Đưa bản thử lên máy chủ của trường (hạn 23:59, ưu tiên cao, bị chặn bởi \"Viết kiểm thử cho mượn và trả sách\")"
+    }
+   ],
+   "ok": true
+  },
+  {
+   "id": "W6",
+   "version": "text",
+   "seconds": 0.8117932000313886,
+   "answers": [
+    {
+     "understood": "lịch và việc có hạn từ 21/12/2026 đến 27/12/2026, dự án Môn học kỳ cuối",
+     "fn": "AGENDA",
+     "from": "2026-12-21",
+     "to": "2026-12-27",
+     "projectId": 2,
+     "projectName": "Môn học kỳ cuối",
+     "text": "Thứ Hai, 21/12/2026\n• 07:30–10:00: Học môn Kiểm thử phần mềm (Phòng 402 nhà C)\n• Chạy thử và ghi lỗi (hạn 23:59, thuộc \"Bài tập lớn môn Kiểm thử\", bị chặn bởi \"Viết 40 ca kiểm thử\")\n\nThứ Ba, 22/12/2026\n• 13:00–15:30: Học môn Quản trị dự án (Phòng 210 nhà A)\n\nThứ Sáu, 25/12/2026\n• Viết báo cáo bài tập lớn (hạn 23:59, thuộc \"Bài tập lớn môn Kiểm thử\")"
+    }
+   ],
+   "ok": true
+  },
+  {
+   "id": "W7",
+   "version": "text",
+   "seconds": 0.7990006000036374,
+   "answers": [
+    {
+     "understood": "các việc của dự án Hồ sơ xin việc",
+     "fn": "TASKS",
+     "projectId": 5,
+     "projectName": "Hồ sơ xin việc",
+     "text": "Tiến độ: 47%\n\nĐang mở: 4\n• Hỏi chị Mai về đợt tuyển tháng 3 (hạn 18/12/2026 17:00)\n• Viết CV tiếng Anh (hạn 20/12/2026 23:59, đang làm 30%)\n• Luyện phỏng vấn với Hà (hạn 19/01/2027 23:59)\n• Làm trang giới thiệu bản thân\n\nĐã xong: 3\n• Chụp ảnh thẻ (xong 24/11/2026)\n• Viết CV tiếng Việt (xong 29/11/2026)\n• Lập danh sách 15 công ty (xong 11/12/2026)"
+    }
+   ],
+   "ok": true
+  },
+  {
+   "id": "W1",
+   "version": "plain",
+   "seconds": 0.6605769000016153,
+   "answers": [
+    {
+     "understood": "việc hôm nay, Thứ Tư, 16/12/2026",
+     "fn": "TODAY",
+     "text": "Sự kiện hôm nay: 2\n• 08:30–17:30: Ca thực tập (Văn phòng Lá Xanh)\n• 19:30–20:30: Họp câu lạc bộ nhiếp ảnh (Phòng câu lạc bộ)\n   Task: Trả máy ảnh cho Phúc (hạn 16/12/2026 21:00)\n\nQuá hạn: 4\n• Thay bóng đèn phòng tắm (hạn 12/12/2026 23:59)\n• Vẽ sơ đồ dữ liệu (hạn 13/12/2026 23:59, thuộc \"Viết chương 3: phân tích và thiết kế\", đang làm 60%)\n• Viết bài luận số 4 (hạn 13/12/2026 23:59)\n• Trả sách Mạng máy tính cho Hà (hạn 15/12/2026 23:59)\n\nĐến hạn hôm nay: 1\n• Nghe đề số 5 (hạn 23:59)\n\nĐang làm: 1\n• Đọc hết cuốn Tuổi thơ dữ dội (đang làm 45%)\n\nXong trong 7 ngày: 8"
+    }
+   ],
+   "ok": true
+  },
+  {
+   "id": "W2",
+   "version": "plain",
+   "seconds": 0.6249984999885783,
+   "answers": [
+    {
+     "understood": "số liệu từ 09/12/2026 đến 16/12/2026",
+     "fn": "STATS",
+     "from": "2026-12-09",
+     "to": "2026-12-16",
+     "text": "Xong: 9 việc\nTạo mới: 12 việc\nHủy: 1 việc\n\nĐúng hạn: 8/12 (67%)\n• Đúng hạn, chưa dời: 8\n• Đúng hạn, đã dời: 0\n• Xong trễ: 0\n• Còn mở, quá hạn: 4\n• Hủy sau hạn: 0\n\nDời hạn: 3 lần, 3 việc\n• Viết chương 3: phân tích và thiết kế: 1 lần\n• Viết chương 4: cài đặt và kết quả: 1 lần\n• Viết CV tiếng Anh: 1 lần"
+    }
+   ],
+   "ok": true
+  },
+  {
+   "id": "W3",
+   "version": "plain",
+   "seconds": 0.5742977999616414,
+   "answers": [
+    {
+     "understood": "số liệu từ 01/11/2026 đến 30/11/2026",
+     "fn": "STATS",
+     "from": "2026-11-01",
+     "to": "2026-11-30",
+     "text": "Xong: 34 việc\nTạo mới: 54 việc\nHủy: 2 việc\n\nĐúng hạn: 26/33 (79%)\n• Đúng hạn, chưa dời: 24\n• Đúng hạn, đã dời: 2\n• Xong trễ: 7\n• Còn mở, quá hạn: 0\n• Hủy sau hạn: 0\n\nDời hạn: 10 lần, 10 việc\n• Viết chương 2: cơ sở lý thuyết: 1 lần\n• Viết mục 2.1: quy trình mượn trả ở thư viện (thuộc \"Viết chương 2: cơ sở lý thuyết\"): 1 lần\n• Viết mục 2.2: công nghệ web dùng trong đề tài (thuộc \"Viết chương 2: cơ sở lý thuyết\"): 1 lần\n• Viết mục 2.3: cách kiểm thử phần mềm (thuộc \"Viết chương 2: cơ sở lý thuyết\"): 1 lần\n• Viết chương 3: phân tích và thiết kế: 1 lần"
+    }
+   ],
+   "ok": true
+  },
+  {
+   "id": "W4",
+   "version": "plain",
+   "seconds": 1.5551256000180729,
+   "answers": [
+    {
+     "understood": "số liệu từ 01/12/2026 đến 31/12/2026",
+     "fn": "STATS",
+     "from": "2026-12-01",
+     "to": "2026-12-31",
+     "text": "Xong: 26 việc\nTạo mới: 48 việc\nHủy: 2 việc\n\nĐúng hạn: 22/30 (73%)\n• Đúng hạn, chưa dời: 22\n• Đúng hạn, đã dời: 0\n• Xong trễ: 3\n• Còn mở, quá hạn: 4\n• Hủy sau hạn: 1\n\nDời hạn: 6 lần, 5 việc\n• Viết chương 3: phân tích và thiết kế: 2 lần\n• Viết chương 4: cài đặt và kết quả: 1 lần\n• Viết bài luận số 4: 1 lần\n• Viết CV tiếng Anh: 1 lần\n• Thay bóng đèn phòng tắm: 1 lần"
+    }
+   ],
+   "ok": true
+  },
+  {
+   "id": "W5",
+   "version": "plain",
+   "seconds": 0.6966175999841653,
+   "answers": [
+    {
+     "understood": "lịch và việc có hạn Thứ Ba, 22/12/2026",
+     "fn": "AGENDA",
+     "from": "2026-12-22",
+     "to": "2026-12-22",
+     "text": "Thứ Ba, 22/12/2026\n• 13:00–15:30: Học môn Quản trị dự án (Phòng 210 nhà A)\n• 17:30–18:00: Lấy kính mới\n• Đưa bản thử lên máy chủ của trường (hạn 23:59, ưu tiên cao, bị chặn bởi \"Viết kiểm thử cho mượn và trả sách\")"
+    }
+   ],
+   "ok": true
+  },
+  {
+   "id": "W6",
+   "version": "plain",
+   "seconds": 0.813888099975884,
+   "answers": [
+    {
+     "understood": "lịch và việc có hạn từ 21/12/2026 đến 27/12/2026, dự án Môn học kỳ cuối",
+     "fn": "AGENDA",
+     "from": "2026-12-21",
+     "to": "2026-12-27",
+     "projectId": 2,
+     "projectName": "Môn học kỳ cuối",
+     "text": "Thứ Hai, 21/12/2026\n• 07:30–10:00: Học môn Kiểm thử phần mềm (Phòng 402 nhà C)\n• Chạy thử và ghi lỗi (hạn 23:59, thuộc \"Bài tập lớn môn Kiểm thử\", bị chặn bởi \"Viết 40 ca kiểm thử\")\n\nThứ Ba, 22/12/2026\n• 13:00–15:30: Học môn Quản trị dự án (Phòng 210 nhà A)\n\nThứ Sáu, 25/12/2026\n• Viết báo cáo bài tập lớn (hạn 23:59, thuộc \"Bài tập lớn môn Kiểm thử\")"
+    }
+   ],
+   "ok": true
+  },
+  {
+   "id": "W7",
+   "version": "plain",
+   "seconds": 0.8145212000235915,
+   "answers": [
+    {
+     "understood": "các việc của dự án Hồ sơ xin việc",
+     "fn": "TASKS",
+     "projectId": 5,
+     "projectName": "Hồ sơ xin việc",
+     "text": "Tiến độ: 47%\n\nĐang mở: 4\n• Hỏi chị Mai về đợt tuyển tháng 3 (hạn 18/12/2026 17:00)\n• Viết CV tiếng Anh (hạn 20/12/2026 23:59, đang làm 30%)\n• Luyện phỏng vấn với Hà (hạn 19/01/2027 23:59)\n• Làm trang giới thiệu bản thân\n\nĐã xong: 3\n• Chụp ảnh thẻ (xong 24/11/2026)\n• Viết CV tiếng Việt (xong 29/11/2026)\n• Lập danh sách 15 công ty (xong 11/12/2026)"
+    }
+   ],
+   "ok": true
+  }
+ ]
+}
