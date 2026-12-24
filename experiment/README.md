@@ -19,12 +19,13 @@ Dùng cho Spike (bước 3), kiểm sau khi làm chat và Memory (bước 6, 7) 
 | `prompts/slip.txt` | Prompt điền phiếu. Sửa ở đây khi chỉnh prompt |
 | `prompts/asks.txt` | Đoạn thêm vào `slip.txt` khi thử cách 4B chép các ý ra trước (lệnh 7) |
 | `reader.py` | Phần Java làm trước khi hỏi 4B: viết đủ chữ viết tắt, đọc khoảng thời gian và đếm số ý được hỏi (SRS H3) |
-| `reader.json` | Bài kiểm của `reader.py`. Lớp Java ở bước 6 phải qua đúng các bài này |
+| `reader.json` | Bài kiểm của `reader.py`. Lớp Java `QuestionReader` cũng phải qua đúng các bài này |
 | `check.py` | Kiểm bộ này trước khi khóa, gồm cả bài kiểm của `reader.py`: `python experiment/check.py` |
 | `spike.py` | Đo mô hình trong nhà: phiếu, cách tìm, tốc độ, VRAM. Xem mục [Đo thử](#đo-thử-bước-3) |
 | `blind.py` | Chấm mù Claude với mô hình trong nhà |
 | `results/` | Kết quả đo, mỗi lần chạy hai file `.md` và `.json`. Commit cùng dự án |
 | `seed.py` | Nạp `work.json` vào database riêng `pis_exp` |
+| `chat.py` | Hỏi thẳng trợ lý của PIS đang chạy, kiểm nó có đúng như lúc đo. Xem mục [Nạp vào PIS](#nạp-vào-pis) |
 
 "Hôm nay" luôn là **09:00 thứ Tư 16/12/2026** (`now` trong `work.json`), nên đáp án không đổi theo ngày chạy.
 
@@ -254,13 +255,33 @@ Vì câu hai ý yếu như vậy, cách điền phiếu cho loại câu này đ�
 * Khóa khi `check.py` báo **SẴN SÀNG KHÓA** và chủ dự án đã đọc hết `test.json` và `hard.json`. Khóa bằng một commit, trước khi đo chính thức (lệnh 4 trở đi).
 * Sau khi khóa không sửa gì trong `data/` và `questions/`. Phát hiện một câu sai thì **bỏ câu đó ở mọi cấu hình** và ghi lý do vào báo cáo, không sửa câu.
 
-## Nạp vào PIS (từ bước 6)
+## Nạp vào PIS
+
+Bản thực nghiệm là PIS thật chạy trên dữ liệu tự bịa: database riêng `pis_exp`, tài khoản `exp`, không gửi tin cho ai, và đồng hồ đứng yên ở 09:00 ngày 16/12/2026. Mọi thứ đặt sẵn trong `backend/src/main/resources/application-exp.properties`.
+
+**Chuẩn bị một lần**, khi `pis_postgres` đang chạy:
 
 ```powershell
 docker exec -it pis_postgres psql -U pis_user -d pis_db -c "CREATE DATABASE pis_exp;"
 docker exec -it pis_postgres psql -U pis_user -d pis_exp -c "CREATE SCHEMA IF NOT EXISTS core; CREATE SCHEMA IF NOT EXISTS ai; CREATE EXTENSION IF NOT EXISTS vector;"
 ```
 
-Chạy backend một lần với biến môi trường `POSTGRES_DB=pis_exp` để Flyway tạo bảng, rồi chạy `python experiment/seed.py`. Script từ chối nạp vào database khác `pis_exp`, hoặc khi `pis_exp` đã có dữ liệu.
+**Chạy backend với profile `exp`.** Tắt backend dev trước, vì hai bản dùng chung cổng 8080:
 
-Còn thiếu, làm ở bước 6: cách đặt đồng hồ cố định cho bản chạy thực nghiệm (`Clock` ở `common/TimeConfig.java`). Memory nạp được từ bước 7, khi có bảng `ai.memory`.
+```powershell
+cd backend
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=exp"
+```
+
+Lần đầu, chờ backend tạo bảng xong rồi nạp dữ liệu ở một cửa sổ khác: `python experiment/seed.py`. Script từ chối nạp vào database khác `pis_exp`, hoặc khi `pis_exp` đã có dữ liệu. Memory nạp được từ bước 7, khi có bảng `ai.memory`.
+
+Muốn xem bằng trang web thì chạy `npm run dev` như thường rồi đăng nhập `exp` / `exp`. Thanh đầu trang có nhãn `exp`.
+
+**Kiểm trợ lý có đúng như lúc đo không** (cổng của bước 6), khi backend `exp` đang chạy:
+
+```powershell
+docker compose up -d --build worker
+python experiment/chat.py
+```
+
+Script tự mở đường hầm tới Ollama, hỏi thẳng trợ lý 7 câu loại `WORK`, mỗi câu hai bản, rồi chỉ đếm số câu đúng. Đạt khi đúng cả 7 ở hai bản, bằng kết quả đo thử. Kết quả nằm trong `results/`.

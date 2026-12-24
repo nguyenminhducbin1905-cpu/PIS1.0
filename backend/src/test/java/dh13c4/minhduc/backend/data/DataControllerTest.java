@@ -82,6 +82,7 @@ class DataControllerTest {
     private long event;
     private long reminder;
     private long notification;
+    private long aiLog;
 
     @BeforeEach
     void seed() throws Exception {
@@ -106,6 +107,9 @@ class DataControllerTest {
                 + " values (?, 'zz-export-log', 'SENT') returning notification_id", reminder);
         jdbc.update("insert into core.task_reschedule_history (task_id, old_due_at, new_due_at) values (?, null, ?)",
                 parentTask, Timestamp.from(DUE));
+        aiLog = insert("insert into ai.ai_log (asked_at, outcome, functions, model, model_calls, tokens_in, tokens_out,"
+                + " duration_ms) values (?, 'ANSWERED', 'AGENDA', 'zz-export-model', 1, 1166, 25, 654)"
+                + " returning ai_log_id", Timestamp.from(NOW));
     }
 
     @AfterEach
@@ -117,6 +121,7 @@ class DataControllerTest {
         jdbc.update("delete from core.tag where tag_id = ?", tag);
         jdbc.update("delete from core.project where project_id = ?", project);
         jdbc.update("delete from core.goal where goal_id = ?", goal);
+        jdbc.update("delete from ai.ai_log where ai_log_id = ?", aiLog);
     }
 
     @Test
@@ -164,6 +169,8 @@ class DataControllerTest {
                 .hasSize(1);
         assertThat(row(body, "notification_log", "notification_id", notification))
                 .containsEntry("reminder_id", (int) reminder);
+        assertThat(row(body, "ai_log", "ai_log_id", aiLog)).containsEntry("asked_at", NOW.toString())
+                .containsEntry("functions", "AGENDA").containsEntry("duration_ms", 654);
 
         List<Long> taskIds = JsonPath.<List<Number>>read(body, "$.tables[?(@.name == 'task')].rows[*].task_id")
                 .stream().map(Number::longValue).toList();
@@ -231,7 +238,7 @@ class DataControllerTest {
     }
 
     private int countInDatabase(Table table) {
-        Integer count = jdbc.queryForObject("select count(*)::int from core." + table.name(), Integer.class);
+        Integer count = jdbc.queryForObject("select count(*)::int from " + table.qualifiedName(), Integer.class);
         return count == null ? 0 : count;
     }
 

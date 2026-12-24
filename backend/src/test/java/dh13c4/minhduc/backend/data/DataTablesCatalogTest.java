@@ -25,7 +25,7 @@ class DataTablesCatalogTest {
     @Test
     void everyRealTableIsClassifiedExactlyOnce() {
         List<String> classified = new ArrayList<>();
-        DataTables.ALL.forEach(table -> classified.add(DataTables.SCHEMA + "." + table.name()));
+        DataTables.ALL.forEach(table -> classified.add(table.qualifiedName()));
         DataTables.SYSTEM.forEach(name -> classified.add(DataTables.SCHEMA + "." + name));
 
         List<String> actual = jdbc.queryForList("""
@@ -41,7 +41,7 @@ class DataTablesCatalogTest {
     void onlyTheAccountTableIsKeptAndItListsEveryColumn() {
         assertThat(DataTables.ALL).filteredOn(table -> table.group() == Group.ACCOUNT)
                 .extracting(Table::name).containsExactly("app_user");
-        assertThat(DataTables.dataTables()).hasSize(9);
+        assertThat(DataTables.dataTables()).hasSize(10);
         // Bang nhom Du lieu xuat moi cot (SRS D3).
         assertThat(DataTables.dataTables()).allSatisfy(table -> {
             assertThat(table.exportedColumns()).isEmpty();
@@ -58,7 +58,7 @@ class DataTablesCatalogTest {
         List<String> actual = jdbc.queryForList("""
                 select column_name from information_schema.columns
                 where table_schema = ? and table_name = ?
-                """, String.class, DataTables.SCHEMA, account.name());
+                """, String.class, account.schema(), account.name());
 
         assertThat(listed).doesNotHaveDuplicates();
         assertThat(listed).containsExactlyInAnyOrderElementsOf(actual);
@@ -73,8 +73,8 @@ class DataTablesCatalogTest {
                 join pg_class child on child.oid = c.conrelid
                 join pg_class parent on parent.oid = c.confrelid
                 join pg_namespace n on n.oid = c.connamespace
-                where n.nspname = ? and c.contype = 'f'
-                """, DataTables.SCHEMA);
+                where n.nspname in ('core', 'ai') and c.contype = 'f'
+                """);
 
         assertThat(foreignKeys).as("chong test rong").isNotEmpty();
         assertThat(foreignKeys)

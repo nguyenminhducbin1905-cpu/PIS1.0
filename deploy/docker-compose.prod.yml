@@ -43,6 +43,7 @@ services:
     environment:
       # Chi ban that ten la "server". Ban nao khac thi gan ten minh vao tin Telegram va trang web (SRS D7).
       APP_INSTANCE_NAME: server
+      APP_AI_WORKER_URL: http://worker:8000
       POSTGRES_HOST: db
       POSTGRES_PORT: "5432"
       TZ: Asia/Ho_Chi_Minh
@@ -66,6 +67,9 @@ services:
     image: pis-worker:${PIS_VERSION}
     restart: unless-stopped
     networks: [ai]
+    environment:
+      # Ollama tren may ban, di qua mang rieng giua may ban va may ao (README, muc "Ollama tren may ban").
+      OLLAMA_URL: http://10.0.0.1:11434
     mem_limit: 384m
     logging: *default-logging
 

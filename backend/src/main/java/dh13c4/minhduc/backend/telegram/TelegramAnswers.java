@@ -10,6 +10,7 @@ import dh13c4.minhduc.backend.user.OwnerAccount;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Supplier;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
@@ -19,10 +20,10 @@ import org.springframework.stereotype.Service;
 /**
  * Doc du lieu cho tung lenh Telegram (SRS TG1), cau xa giao (QG3) va tin buoi sang (QG4) bang dung cac service cua web,
  * nen hai noi khong the lech luat: hom nay va viec tre lay tu trang Hom nay ({@link TodayService}); cac ngay toi lay tu
- * agenda cua trang Lich ({@link EventService}, {@link AgendaTasks}).
+ * agenda cua trang Lich ({@link EventService}, {@link AgendaTasks}). Trang Tro ly dung chung phan nay (QG5).
  */
 @Service
-class TelegramAnswers {
+public class TelegramAnswers {
 
     private final TodayService todayService;
     private final EventService eventService;
@@ -44,18 +45,27 @@ class TelegramAnswers {
     }
 
     String answer(TelegramAsk ask) {
-        if (ask.command() != null) {
-            return asOwner(() -> report(ask.command()));
-        }
-        if (ask.talk() != null) {
-            return asOwner(() -> smallTalk(ask.talk()));
-        }
-        return ButlerMessages.notUnderstood();
+        return asOwner(() -> reply(ask)).orElseGet(ButlerMessages::notUnderstood);
+    }
+
+    /**
+     * Cau tra loi khong can AI cho trang Tro ly (QG5): ca tin la mot lenh hoac mot cau xa giao thi tra loi y nhu bot,
+     * con lai thi rong. Luong goi phai dang dang nhap.
+     */
+    public Optional<String> withoutAi(String text) {
+        return reply(TelegramAsk.of(text));
     }
 
     /** Tin buoi sang (QG4). */
     String morning(boolean late) {
         return asOwner(() -> ButlerMessages.morning(todayService.today(), late));
+    }
+
+    private Optional<String> reply(TelegramAsk ask) {
+        if (ask.command() != null) {
+            return Optional.of(report(ask.command()));
+        }
+        return Optional.ofNullable(ask.talk()).map(this::smallTalk);
     }
 
     private String report(TelegramCommand command) {
@@ -86,7 +96,7 @@ class TelegramAnswers {
      * Cac service lay mui gio theo tai khoan dang dang nhap. Tin da duoc kiem la cua chu (TG2), nen trong luc tra loi
      * luong nay la chu dang dang nhap; xong thi bo ngay.
      */
-    private String asOwner(Supplier<String> action) {
+    private <T> T asOwner(Supplier<T> action) {
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(owner.username(), null, List.of()));

@@ -18,6 +18,7 @@ Thay đổi so với bản A1-A6 cũ được đánh dấu **[Mới]**.
 * **[Mới 20/12/2026]** `reminder.attempts` (int, mặc định 0), `reminder.next_attempt_at`, `reminder.finished_at` (timestamptz, nullable), `reminder.skip_reason` (varchar, nullable): theo dõi lần gửi nhắc (V6, lát 5.1; ý nghĩa ở R12).
 * **[Mới 22/12/2026]** `reminder.minutes_before_due` (int, nullable): có giá trị thì đây là nhắc tự động của task, giờ nhắc = hạn **hiện tại** trừ số phút này; trống là nhắc giờ tuyệt đối như cũ (V7; ý nghĩa ở R12, mục Nhắc tự động trước hạn).
 * **[Mới 23/12/2026]** `notification_log.type` (varchar, mặc định `REMINDER`): loại tin. `REMINDER` là tin nhắc việc (R12), `DAILY_BRIEF` là tin buổi sáng (V8; ý nghĩa ở QG4).
+* **[Mới 24/12/2026]** Bảng `ai.ai_log`, bảng đầu tiên của schema `ai` (V9): nhật ký mỗi câu hỏi có gọi AI, không có nội dung câu hỏi hay câu trả lời (ý nghĩa ở H11). Không có khóa ngoại.
 
 ## A3. Quy tắc xóa khóa ngoại (đủ 12)
 
@@ -44,6 +45,7 @@ Thay đổi so với bản A1-A6 cũ được đánh dấu **[Mới]**.
 * **[Mới 20/12/2026] V6 (`reminder`, `notification_log`, lát 5.1):** `status` của cả hai bảng thêm `SKIPPED`; `attempts >= 0`; `(status = 'PENDING') = (finished_at IS NULL)`; `skip_reason IN ('LATE', 'TARGET_CLOSED')`; `(status = 'SKIPPED') = (skip_reason IS NOT NULL)`. Như V2, migration **không điền tạm** `finished_at` cho dòng cũ (điền theo đoán là bịa ra dữ liệu hành vi): trước khi chạy, kiểm số nhắc khác `PENDING` bằng 0 (README, mục Áp dụng migration có CHECK mới).
 * **[Mới 22/12/2026] V7 (`reminder`):** `minutes_before_due` lớn hơn 0 và chỉ có ở nhắc của task; chỉ mục duy nhất có điều kiện giữ luật mỗi task tối đa một nhắc tự động. Cột mới nên không dòng cũ nào vi phạm, không cần kiểm trước.
 * **[Mới 23/12/2026] V8 (`notification_log`):** `type IN ('REMINDER', 'DAILY_BRIEF')`. Dòng cũ đều là tin nhắc việc nên nhận đúng giá trị mặc định, không cần kiểm trước. Hai loại còn lại trong bảng yêu cầu (`OVERDUE_ALERT`, `WEEKLY_REVIEW`) thêm khi làm tính năng đó.
+* **[Mới 24/12/2026] V9 (`ai.ai_log`):** `outcome IN ('ANSWERED', 'OFFLINE', 'TIMEOUT', 'FAILED')`. Bảng mới nên không cần kiểm trước.
 * `IN_PROGRESS` ở 0% **được phép** (không có CHECK cấm).
 
 ## A5. Quy ước nghiệp vụ
@@ -190,6 +192,7 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
 18. D7: bản không phải máy chủ ghi tên môi trường ở đầu mọi tin Telegram và trên thanh đầu trang web; không đặt tên thì là `dev` (24/12/2026).
 19. PIS 2.0: thêm luật cho worker AI (H10), kèm một **thay đổi so với đề cương**. Đề cương ghi AI Worker (FastAPI, pgvector) lo cả nạp, lập chỉ mục và truy xuất. Nay worker không vào CSDL: nó tạo vector và viết câu trả lời, còn Java lưu vào pgvector và tìm (H5). Hai căn cứ: phải tìm cả theo chữ, mà tiêu đề và mô tả của task, sự kiện nằm ở schema `core`, nơi BR-21 không cho worker đọc (số đo ở H5); và worker sẽ giữ khóa Claude. pgvector vẫn lưu và tìm vector trong PostgreSQL, chỉ đổi bên gọi (24/12/2026).
 20. PIS 2.0: sửa H1, câu hỏi hai ý thì Java cắt ra và hỏi 4B từng ý, thay cho hỏi cả câu một lần. Đã đo trên 20 câu mới do người khác viết (24/12/2026).
+21. PIS 2.0: làm xong phần hỏi đáp trên dữ liệu công việc (trang Trợ lý) và chốt các luật còn để ngỏ: nội dung câu trả lời của từng hàm (H4), giờ hạn 20 giây và ba mã lỗi (H7), bản thực nghiệm chạy bằng profile `exp` (H8), nhật ký hỏi AI (H11). **Khác bảng yêu cầu:** chưa làm bảng `CHAT_MESSAGE`; cuộc trò chuyện chỉ nằm trong trình duyệt, máy chủ không lưu câu hỏi và câu trả lời (24/12/2026).
 
 ---
 
@@ -266,11 +269,11 @@ Task `TODO` không có hạn hoặc có hạn sau `today + 7` không hiện (v�
 Hai chức năng trên trang **Dữ liệu**: **Xuất** toàn bộ dữ liệu ra một file JSON (NFR-12, phạm vi 1.0 "Export JSON một chiều") và **Xóa toàn bộ** dữ liệu mà vẫn giữ tài khoản. 1.0 **không có import**: file xuất không nạp ngược vào PIS được; đường lùi duy nhất sau khi xóa là bản `pg_dump` (mục Backup của README). Không có migration.
 
 **D1. Phân loại bảng (một danh sách dùng chung).** Mọi bảng thật (`BASE TABLE`, không tính view) trong schema `core` và `ai` thuộc **đúng một** nhóm:
-* **Dữ liệu** (9 bảng): `goal`, `project`, `task`, `tag`, `task_tag`, `calendar_event`, `reminder`, `notification_log`, `task_reschedule_history`. Được xuất và bị Xóa toàn bộ.
+* **Dữ liệu** (10 bảng): `goal`, `project`, `task`, `tag`, `task_tag`, `calendar_event`, `reminder`, `notification_log`, `task_reschedule_history`, `ai.ai_log`. Được xuất và bị Xóa toàn bộ.
 * **Tài khoản**: `app_user`. Được xuất (trừ cột ở D3), **không** bị xóa.
 * **Hệ thống**: `flyway_schema_history` (nằm ở schema `core`, nên phải xếp sẵn vào nhóm này). Không xuất (chỉ ghi phiên bản schema vào đầu file, D2), không xóa.
 
-Danh sách nằm ở **một chỗ** trong mã, theo **thứ tự khóa ngoại**: `app_user`, `goal`, `project`, `task`, `tag`, `task_tag`, `calendar_event`, `reminder`, `notification_log`, `task_reschedule_history`. Xuất, tóm tắt và xóa đều đọc danh sách này. Một test so danh sách với `information_schema`: có bảng mới mà chưa xếp nhóm, hoặc danh sách ghi một bảng không còn tồn tại, thì test đỏ, nên không thể có bảng bị xuất thiếu hoặc xóa sót mà không ai biết. Thêm bảng ở migration sau này thì phải quyết nhóm cho nó cùng lúc.
+Danh sách nằm ở **một chỗ** trong mã, theo **thứ tự khóa ngoại**: `app_user`, `goal`, `project`, `task`, `tag`, `task_tag`, `calendar_event`, `reminder`, `notification_log`, `task_reschedule_history`, `ai_log`. Xuất, tóm tắt và xóa đều đọc danh sách này. Một test so danh sách với `information_schema`: có bảng mới mà chưa xếp nhóm, hoặc danh sách ghi một bảng không còn tồn tại, thì test đỏ, nên không thể có bảng bị xuất thiếu hoặc xóa sót mà không ai biết. Thêm bảng ở migration sau này thì phải quyết nhóm cho nó cùng lúc.
 
 **D2. Định dạng file xuất.** Một đối tượng JSON, UTF-8:
 * Phần đầu: `format` = `"pis-export"`; `formatVersion` (bắt đầu từ `1`); `exportedAt` (thời điểm xuất, UTC); `timezone` (múi giờ tài khoản); `schemaVersion` (phiên bản Flyway mới nhất đã chạy thành công).
@@ -307,7 +310,7 @@ Danh sách nằm ở **một chỗ** trong mã, theo **thứ tự khóa ngoại*
 Gõ tên môi trường thay cho một câu cố định: câu cố định dễ thành phản xạ tay, còn gõ tên buộc người dùng nhìn xem mình đang ở dev hay máy chủ. Giao diện **không** tự so tên: máy chủ so. Không giới hạn số lần thử. Quyết định này dựa trên **hai giả định**, phải xem lại nếu một trong hai thay đổi: (1) app chỉ truy cập được qua mạng riêng Tailscale, không mở ra Internet; (2) Xóa toàn bộ mặc định tắt, và lúc tắt máy chủ dừng ở 409 trước khi kiểm mật khẩu. Bước mật khẩu tồn tại chính để chặn người cầm một token bị lấy cắp (token sống nhiều ngày), nên mỗi lần sai tên môi trường hoặc sai mật khẩu app ghi một dòng `WARN` (không ghi nội dung đã gõ), để các lần thử còn để lại dấu vết.
 
 **D9. Xóa.**
-* Xóa mọi dòng của 9 bảng nhóm Dữ liệu trong **một transaction**, theo thứ tự ngược D1. Lỗi giữa chừng thì không mất dòng nào.
+* Xóa mọi dòng của 10 bảng nhóm Dữ liệu trong **một transaction**, theo thứ tự ngược D1. Lỗi giữa chừng thì không mất dòng nào.
 * **Giữ** `app_user` (tên đăng nhập, múi giờ; phiên đăng nhập đang dùng vẫn hợp lệ) và `flyway_schema_history`.
 * **Không** đặt lại bộ đếm id: id mới không trùng id trong các file đã xuất, để import sau này không bị đụng.
 * Ghi một dòng log số dòng đã xóa của từng bảng, không ghi nội dung.
@@ -319,7 +322,7 @@ Gõ tên môi trường thay cho một câu cố định: câu cố định dễ
 * Bảng số dòng từng loại dữ liệu (D6).
 * Nút **Tải bản xuất**: tải bằng `fetch` kèm token rồi lưu thành file (đường link thường không gửi được header `Authorization`). Ghi chú: file chưa mã hóa, chứa toàn bộ dữ liệu, cất nơi an toàn; 1.0 chưa nạp ngược được.
 * Vùng **Xóa toàn bộ**: đang tắt thì hiện "Xóa toàn bộ đang tắt trên máy chủ này" (không giấu hẳn), kèm chỉ dẫn bật ở README. Đang bật thì có nút mở hộp xác nhận. Hộp ghi tên môi trường và số dòng sắp mất, nhắc chạy backup trước, có nút Tải bản xuất trước, ô gõ tên môi trường (tắt tự viết hoa và tự sửa chính tả, cho bàn phím điện thoại), ô mật khẩu. Nút Xóa bật khi cả hai ô đã có chữ.
-* Xóa xong: làm mới mọi dữ liệu đã lưu tạm trong giao diện, hiện số dòng còn lại, kiểm lại sau `recheckAfterSeconds` (D10). Mỗi mã lỗi ở D8 có câu báo riêng.
+* Xóa xong: làm mới mọi dữ liệu đã lưu tạm trong giao diện, kể cả cuộc trò chuyện ở trang Trợ lý (H4), hiện số dòng còn lại, kiểm lại sau `recheckAfterSeconds` (D10). Mỗi mã lỗi ở D8 có câu báo riêng.
 
 **D12. Quy trình xóa trên máy chủ** (ghi vào README ở bước phát hành):
 1. Chạy backup ngay (`sudo systemctl start pis-backup.service`) và kiểm báo thành công.
@@ -422,7 +425,7 @@ Bot nói như một quản gia thân quen. Java ghép mọi câu từ câu soạ
 | "ngủ ngon" | Lời chúc kèm việc đầu tiên của sáng hôm sau: sự kiện có giờ; không có thì sự kiện cả ngày; không có nữa thì số việc đến hạn. Nhắn từ 0 đến 4 giờ thì "sáng hôm sau" là sáng hôm đó |
 | "khỏe không", "mệt quá" | Một câu, kèm số việc đang trễ hoặc việc còn lại hôm nay |
 | "cảm ơn", "ok", lời khen, lời chúc, "tạm biệt" | Một câu ngắn. "Cảm ơn", "ok" và lời khen có vài câu thay nhau |
-| "xong rồi" | Khen, và nói rõ bot **chưa** ghi sổ được từ Telegram, nhờ chủ đánh dấu xong trên web |
+| "xong rồi" | Khen, và nói rõ qua tin nhắn thì bot **chưa** ghi sổ được, nhờ chủ đánh dấu xong ở trang Hôm nay |
 | "bạn là ai", `/start`, `/help` | Giới thiệu và ba lệnh |
 | Tin khác, kể cả ảnh | Câu này chưa hiểu, kèm ba lệnh |
 
@@ -436,13 +439,15 @@ Số việc tính cả việc gắn với một sự kiện hôm nay, vì trang 
 * Đúng BR-27: mỗi ngày một tin, sau giờ yên tĩnh, tắt riêng được bằng cách để trống `APP_DAILY_BRIEF_AT`. Giờ sai dạng `HH:mm` hoặc từ 12:00 trở đi thì app không khởi động.
 * Dùng chung bộ lập lịch một luồng với nhắc việc, nên tắt bộ lập lịch là tắt cả hai. Tin buổi sáng gửi qua kênh của R12, kể cả khi phần nhận lệnh (TG4) tắt.
 
-**QG5. Khi có AI** (bước 6, trang Trợ lý). Trang Trợ lý xét câu xã giao bằng QG2 **trước** khi hỏi 4B; đúng là câu xã giao thì trả lời theo QG3 và không gọi 4B. Giọng quản gia không đưa vào lời nhắc của 4B trước khi đo xong bước 8, vì đổi lời nhắc là đổi thứ đang đo.
+**QG5. Khi có AI** (sửa 24/12/2026). Trang Trợ lý xét ba lệnh (TG1) và câu xã giao (QG2) **trước** khi hỏi 4B. Trúng thì trả lời y như bot Telegram, không gọi 4B, nên vẫn dùng được khi AI nghỉ. Câu còn lại thì hỏi 4B (H1), không trả lời "chưa hiểu" như bot. Giọng quản gia không đưa vào lời nhắc của 4B trước khi đo xong bước 8, vì đổi lời nhắc là đổi thứ đang đo.
 
 ---
 
-## A5 bổ sung: Hỏi đáp với AI trong nhà (PIS 2.0) **[Mới 23/12/2026, luật đã chốt, chưa làm]**
+## A5 bổ sung: Hỏi đáp với AI trong nhà (PIS 2.0) **[Mới 23/12/2026]**
 
-Nguyên tắc: Java tính, AI diễn giải, không bịa. Mô hình 4B đọc câu hỏi và điền một **phiếu**; Java kiểm phiếu, chạy và in kết quả. Các số ghi "đề xuất" chốt lại sau Spike (bước 3 của tài liệu tổng quan phần AI).
+Nguyên tắc: Java tính, AI diễn giải, không bịa. Mô hình 4B đọc câu hỏi và điền một **phiếu**; Java kiểm phiếu, chạy và in kết quả.
+
+Đã làm ở bước 6 (24/12/2026): H1 đến H4, H7, H8 (đồng hồ), H10, H11. Bước 7 làm H5, H6; bước 9 làm H9.
 
 **H1. Phiếu** (sửa 24/12/2026). 4B trả một phiếu JSON theo khuôn cố định, gồm một hoặc hai lời gọi (hai lời gọi dành cho câu cần cả dữ liệu công việc lẫn Memory). Mỗi lời gọi có: hàm (H2), Project và từ khóa (tùy chọn). Phiếu **không** có thời gian, Java tự đọc từ câu hỏi (H3). Câu xã giao thì Java trả lời luôn, không hỏi 4B (QG5). Trước khi hỏi 4B, Java viết đủ chữ viết tắt (`k` thành "không", `t2` thành "thứ Hai"). Tên Project chọn từ danh sách Java đưa vào khuôn, không gõ tự do. Java kiểm lại phiếu; sai khuôn thì xử lý như `NONE`. Ví dụ: `{"calls":[{"fn":"AGENDA","project":"Nhà trọ"},{"fn":"SEARCH","keyword":"bác Sơn thu tiền ngày nào"}]}`.
 * **Câu hỏi hai ý** ("Mai mình có lịch gì, và cô dặn mang theo gì?"): Java cắt câu bằng luật cố định, hỏi 4B riêng từng ý và đọc thời gian trong chính ý đó. Các ý ra đúng hai lời gọi, một `SEARCH` và một hàm dữ liệu công việc, thì ghép lại. Mọi trường hợp khác thì hỏi 4B cả câu và dùng phiếu đó. Bản mẫu là `asks()` trong `experiment/reader.py`; lớp Java phải qua đúng các bài `asks` trong `experiment/reader.json`.
@@ -470,10 +475,17 @@ Trường mỗi hàm dùng: `STATS` dùng khoảng thời gian; `AGENDA` dùng k
 * Lý do: trong lần đo có 32 phiếu sai trên 160, 23 phiếu chỉ sai phần thời gian. Để Java đọc thì không còn phiếu nào trong 200 phiếu sai phần này.
 
 **H4. Câu trả lời.**
-* Số và danh sách do Java in theo khuôn có sẵn, không do 4B viết.
-* Luôn mở bằng dòng **"Tôi hiểu: …"** ghi hàm, khoảng ngày đã đổi và Project. Lý do: 4B chọn nhầm hàm thì con số vẫn đúng, nhưng cho một câu hỏi khác; dòng này để người dùng thấy ngay.
+* Số và danh sách do Java in theo khuôn có sẵn, không do 4B viết. Cách ghi từng dòng dùng chung với bot Telegram, nên hỏi ở đâu cũng ra cùng một câu.
+* Luôn mở bằng dòng **"Tôi hiểu: …"** ghi hàm, khoảng ngày đã đổi và Project. Lý do: 4B chọn nhầm hàm thì con số vẫn đúng, nhưng cho một câu hỏi khác; dòng này để người dùng thấy ngay. Câu hỏi không nói ngày nào thì ghi thêm "(câu hỏi không nói ngày)".
+* Nội dung của từng hàm:
+  * `TODAY`: sự kiện hôm nay, việc quá hạn (kể đủ như `/tre`), việc đến hạn hôm nay, việc đang làm, số việc xong trong 7 ngày.
+  * `STATS`: số việc xong, tạo mới, hủy (S6); số hạn đúng và năm nhóm kết quả (S7); số lần dời hạn (S9).
+  * `AGENDA`: từng ngày có sự kiện hoặc việc có hạn, như trang Lịch (T11). Có Project thì chỉ giữ sự kiện và việc của Project đó.
+  * `TASKS`: tiến độ của Project, việc đang mở (việc con ghi dưới việc cha), việc đã xong; số đếm chỉ tính việc lá (S4). Câu hỏi không rõ Project nào thì kể mọi việc đang mở, gom theo Project.
+* Khoảng dài hơn 366 ngày thì cắt cho vừa (E6, S1): lịch giữ phần đầu, thống kê giữ phần cuối. Dòng "Tôi hiểu" ghi khoảng đã thật sự xem.
 * Kèm nguồn là tên task, sự kiện hoặc Memory (BR-23).
-* `NONE`, hoặc `SEARCH` dưới ngưỡng (H6): Java trả lời "Không biết: PIS chưa có dữ liệu này" và **không gọi 4B lần nữa**. Có test đếm số lần gọi.
+* `NONE`, hoặc `SEARCH` dưới ngưỡng (H6): Java trả lời "Không biết: PIS chưa có dữ liệu này" và **không gọi 4B lần nữa**. Có test đếm số lần gọi. Tới bước 7, `SEARCH` trả lời là chưa tìm trong Memory được.
+* **Trang Trợ lý** (`/assistant`): câu hỏi dài tối đa 500 ký tự; dưới mỗi câu trả lời có link tới trang có cùng số liệu. Cuộc trò chuyện chỉ nằm trong trình duyệt: đổi trang vẫn còn; tải lại trang, đăng xuất hoặc Xóa toàn bộ thì hết.
 
 **H5. Nguồn để tìm** (sửa 24/12/2026). Bảng `ai.embedding` có ba khóa ngoại `task_id`, `event_id`, `memory_id` (đúng một cột có giá trị, cùng kiểu với bảng `reminder`) và `content_hash`. Nội dung: tiêu đề và mô tả của task; tên và mô tả của sự kiện; Memory đã duyệt. Java lưu vector và tìm, worker chỉ đổi chữ thành vector (H10). Đoạn chữ đưa cho 4B luôn đọc từ bảng gốc, không đọc từ bảng vector.
 * **Xóa nguồn thì xóa vector** (BR-22): ba khóa ngoại đều `ON DELETE CASCADE`, nên PostgreSQL xóa vector ngay trong transaction xóa nguồn, kể cả của subtask bị xóa theo task cha.
@@ -484,7 +496,9 @@ Trường mỗi hàm dùng: `STATS` dùng khoảng thời gian; `AGENDA` dùng k
 
 **H6. Ngưỡng độ giống.** Java so độ giống của đoạn gần nhất với ngưỡng; dưới ngưỡng thì trả lời theo H4. Trên ngưỡng thì 4B viết câu trả lời chỉ từ các đoạn tìm được, và phải nói không biết khi các đoạn đó thiếu đúng điều được hỏi (ngưỡng không chặn được trường hợp này). Ngưỡng chọn trên một bộ câu riêng, không lấy từ bộ dùng để chấm.
 
-**H7. Gọi Ollama.** Đặt `num_ctx` rõ ràng và gửi `truncate: false`, để ngữ cảnh quá dài thì báo lỗi. Mặc định Ollama lặng lẽ bỏ phần đầu, đúng chỗ ghi luật "không biết thì nói không biết". Java bỏ bớt dữ liệu theo thứ tự ưu tiên trước khi gửi và ghi đã bỏ bao nhiêu mục. `keep_alive` của 4B là 1 phút (đề xuất), vì một câu `SEARCH` gọi 4B hai lần. `bge-m3` chạy bằng CPU (`num_gpu` 0) và luôn nằm sẵn trong RAM (`keep_alive` -1), tốn 1,2 GB khi Ollama đang bật (sửa 23/12/2026 theo Spike). Nhờ vậy câu đầu tiên sau khi nghỉ vẫn bắt đầu trả lời trong 10 giây (NFR-02): đo với `qwen3.5:4b` được 8,7 giây, để `bge-m3` trên card thì 11,4 giây. Giữ nguyên phiên bản Ollama và mô hình từ Spike tới khi xong thực nghiệm.
+**H7. Gọi Ollama.** Đặt `num_ctx` rõ ràng và gửi `truncate: false`, để ngữ cảnh quá dài thì báo lỗi. Mặc định Ollama lặng lẽ bỏ phần đầu, đúng chỗ ghi luật "không biết thì nói không biết". Java bỏ bớt dữ liệu theo thứ tự ưu tiên trước khi gửi và ghi đã bỏ bao nhiêu mục. `keep_alive` của 4B là 1 phút, vì một câu `SEARCH` gọi 4B hai lần. `bge-m3` chạy bằng CPU (`num_gpu` 0) và luôn nằm sẵn trong RAM (`keep_alive` -1), tốn 1,2 GB khi Ollama đang bật (sửa 23/12/2026 theo Spike). Nhờ vậy câu đầu tiên sau khi nghỉ vẫn bắt đầu trả lời trong 10 giây (NFR-02): đo với `qwen3.5:4b` được 8,7 giây, để `bge-m3` trên card thì 11,4 giây. Giữ nguyên phiên bản Ollama và mô hình từ Spike tới khi xong thực nghiệm.
+* **Giờ hạn** (24/12/2026). Mỗi câu hỏi có 20 giây, tính chung cho mọi lần gọi 4B của câu đó. Quá giờ thì dừng, và Ollama cũng ngừng viết để trả card. Không nối được trong 3 giây thì coi là AI đang nghỉ.
+* **Khi hỏng**, API trả 503 kèm một trong ba mã, trang Trợ lý có câu báo riêng cho từng mã: `AI_OFFLINE` (không nối được worker hoặc Ollama), `AI_TIMEOUT` (quá giờ hạn), `AI_FAILED` (worker hoặc Ollama báo lỗi).
 
 **H8. Ba cấu hình thực nghiệm của đề cương** (C1, C2, C3 của khóa luận, không phải luật C1 đến C7 ở mục sau).
 * C1 (LLM không ngữ cảnh): 4B chỉ có câu hỏi và ngày hôm nay.
@@ -493,7 +507,7 @@ Trường mỗi hàm dùng: `STATS` dùng khoảng thời gian; `AGENDA` dùng k
 
 `SEARCH` nhận danh sách nguồn được phép, nên C2 và C3 chạy trên cùng một mã.
 
-Dữ liệu, câu hỏi và cách chấm nằm trong thư mục `experiment/`, khóa bằng commit trước Spike (bước 3) và không sửa nữa. Tất cả là dữ liệu tự bịa, không bao giờ dùng dữ liệu thật của chủ. Đồng hồ của bản chạy thực nghiệm đặt cố định theo `now` trong `experiment/data/work.json`, để đáp án không đổi theo ngày chạy.
+Dữ liệu, câu hỏi và cách chấm nằm trong thư mục `experiment/`, khóa bằng commit trước Spike (bước 3) và không sửa nữa. Tất cả là dữ liệu tự bịa, không bao giờ dùng dữ liệu thật của chủ. Bản chạy thực nghiệm là backend chạy với profile `exp`: database riêng `pis_exp`, không gửi tin cho ai, và đồng hồ đứng yên ở `now` của `experiment/data/work.json` để đáp án không đổi theo ngày chạy. Bản trên máy chủ từ chối khởi động nếu đồng hồ bị đặt đứng yên.
 
 **H9. Nút Hỏi Claude và dữ liệu được gửi** (chốt 23/12/2026; phần mở rộng, không có trong đề cương). Claude chỉ được gọi khi chủ bấm nút, và chỉ nhận đúng bản chủ vừa xem trước rồi đồng ý (BR-24). Bản xem trước quá 15 phút phải tạo lại. Trần: 10 lần gửi mỗi ngày, 8.000 token gửi đi mỗi lần, 5 USD mỗi tháng (đặt ở Claude Console). Không tự thử lại khi lỗi.
 
@@ -517,6 +531,9 @@ Dòng "Không gửi" chỉ mở được khi chủ tích chọn thêm ở màn x
 * Tắt hoặc hỏng thì phần còn lại của PIS vẫn chạy: app không chờ worker lúc khởi động, `/actuator/health` không hỏi worker nên heartbeat không báo động, và phát hành chỉ cảnh báo.
 * **Không vào CSDL** (chốt 24/12/2026, thay cho role riêng trên schema `ai` của lộ trình cũ): không có tài khoản, không có thư viện kết nối, và trên máy chủ không chung mạng với Postgres. Java lưu vector, tìm và đọc đoạn chữ (H5, H6); worker chỉ đổi chữ thành vector và viết câu trả lời. `ProdComposeTest` kiểm phần mạng mỗi lần phát hành.
 * **Vì sao vẫn cần worker** khi nó chỉ gọi mô hình: đó là ranh giới an toàn. Thành phần có đường ra Internet và giữ khóa Claude thì không có đường vào CSDL, nên một thư viện bị cài mã độc chỉ thấy phần Java đưa. Prompt và bộ đo thực nghiệm cũng viết bằng Python.
+* Prompt điền phiếu của worker phải giống từng chữ bản đã đo trong `experiment/`; test `WorkerPromptTest` kiểm việc này. Muốn sửa thì đo lại trước.
+
+**H11. Nhật ký hỏi AI** (mới 24/12/2026). Mỗi câu hỏi có gọi AI ghi một dòng vào `ai.ai_log`: lúc hỏi, kết cục (`ANSWERED`, `OFFLINE`, `TIMEOUT`, `FAILED`), các hàm đã chạy, mô hình, số lần gọi mô hình, số token vào và ra, thời gian. **Không lưu câu hỏi và câu trả lời**, kể cả trong log của app và worker. Lệnh và câu xã giao không qua AI nên không ghi. Dùng để đo tốc độ thật và biết AI hay hỏng vì gì.
 
 ---
 

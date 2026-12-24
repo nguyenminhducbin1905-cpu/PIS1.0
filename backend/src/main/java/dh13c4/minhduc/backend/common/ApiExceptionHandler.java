@@ -1,5 +1,6 @@
 package dh13c4.minhduc.backend.common;
 
+import dh13c4.minhduc.backend.ai.AiUnavailableException;
 import dh13c4.minhduc.backend.data.DataWipeRejectedException;
 import dh13c4.minhduc.backend.work.WorkTransitionException;
 import org.springframework.http.HttpStatus;
@@ -26,6 +27,15 @@ public class ApiExceptionHandler {
     ProblemDetail handleWipeRejected(DataWipeRejectedException exception) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(exception.code().status(), exception.getMessage());
         problem.setProperty("code", exception.code().name());
+        return problem;
+    }
+
+    /** AI trong nha dang nghi, qua gio hay bao loi (SRS H7): 503, phan con lai cua PIS van chay. */
+    @ExceptionHandler(AiUnavailableException.class)
+    ProblemDetail handleAiUnavailable(AiUnavailableException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.SERVICE_UNAVAILABLE, "AI trong nha khong tra loi duoc");
+        problem.setProperty("code", exception.code());
         return problem;
     }
 }

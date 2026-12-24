@@ -51,7 +51,7 @@ class ForeignKeyDeleteRulesTest {
                         select c.conname, c.confdeltype::text as rule
                         from pg_constraint c
                         join pg_namespace n on n.oid = c.connamespace
-                        where n.nspname = 'core' and c.contype = 'f'
+                        where n.nspname in ('core', 'ai') and c.contype = 'f'
                         """).stream()
                 .collect(Collectors.toMap(row -> (String) row.get("conname"), row -> (String) row.get("rule")));
 

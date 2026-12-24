@@ -10,7 +10,9 @@ import java.util.List;
  */
 public final class DataTables {
 
+    /** Schema cua cac bang PIS 1.0 va cua flyway_schema_history. */
     public static final String SCHEMA = "core";
+    private static final String AI_SCHEMA = "ai";
 
     public enum Group {
         /** Xuat, khong xoa. */
@@ -24,11 +26,16 @@ public final class DataTables {
      * @param exportedColumns cot duoc xuat; rong la moi cot (bang nhom Du lieu)
      * @param excludedColumns cot KHONG xuat; moi cot cua bang co danh sach cot phai nam dung mot trong hai danh sach
      */
-    public record Table(String name, Group group, String orderBy, List<String> exportedColumns,
+    public record Table(String schema, String name, Group group, String orderBy, List<String> exportedColumns,
             List<String> excludedColumns) {
 
-        static Table data(String name, String orderBy) {
-            return new Table(name, Group.DATA, orderBy, List.of(), List.of());
+        static Table data(String schema, String name, String orderBy) {
+            return new Table(schema, name, Group.DATA, orderBy, List.of(), List.of());
+        }
+
+        /** Ten de ghep vao SQL, vi du core.task. */
+        String qualifiedName() {
+            return schema + "." + name;
         }
 
         /** Phan sau SELECT: danh sach cot cho phep, hoac moi cot. */
@@ -38,18 +45,19 @@ public final class DataTables {
     }
 
     public static final List<Table> ALL = List.of(
-            new Table("app_user", Group.ACCOUNT, "user_id",
+            new Table(SCHEMA, "app_user", Group.ACCOUNT, "user_id",
                     List.of("user_id", "username", "display_name", "timezone", "created_at"),
                     List.of("password_hash", "telegram_chat_id")),
-            Table.data("goal", "goal_id"),
-            Table.data("project", "project_id"),
-            Table.data("task", "task_id"),
-            Table.data("tag", "tag_id"),
-            Table.data("task_tag", "task_id, tag_id"),
-            Table.data("calendar_event", "event_id"),
-            Table.data("reminder", "reminder_id"),
-            Table.data("notification_log", "notification_id"),
-            Table.data("task_reschedule_history", "reschedule_id"));
+            Table.data(SCHEMA, "goal", "goal_id"),
+            Table.data(SCHEMA, "project", "project_id"),
+            Table.data(SCHEMA, "task", "task_id"),
+            Table.data(SCHEMA, "tag", "tag_id"),
+            Table.data(SCHEMA, "task_tag", "task_id, tag_id"),
+            Table.data(SCHEMA, "calendar_event", "event_id"),
+            Table.data(SCHEMA, "reminder", "reminder_id"),
+            Table.data(SCHEMA, "notification_log", "notification_id"),
+            Table.data(SCHEMA, "task_reschedule_history", "reschedule_id"),
+            Table.data(AI_SCHEMA, "ai_log", "ai_log_id"));
 
     /** Bang he thong cua schema core: khong xuat, khong xoa. */
     public static final List<String> SYSTEM = List.of("flyway_schema_history");

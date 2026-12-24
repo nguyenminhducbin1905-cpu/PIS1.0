@@ -5,6 +5,7 @@ import dh13c4.minhduc.backend.event.AgendaItemResponse;
 import dh13c4.minhduc.backend.today.TodayEventResponse;
 import dh13c4.minhduc.backend.today.TodayResponse;
 import dh13c4.minhduc.backend.today.TodayTaskResponse;
+import dh13c4.minhduc.backend.today.WorkText;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -65,7 +66,8 @@ final class ButlerMessages {
                     + " trước 1 giờ. " + commands();
             case GOODBYE -> "Cậu đi cẩn thận. Việc nào sắp đến hạn tôi sẽ nhắn.";
             case GOOD_NIGHT -> "Chúc cậu ngủ ngon. " + firstThing(nextDay, nextDay.date().equals(page.today()));
-            case DONE -> "Cậu làm tốt lắm. Từ Telegram tôi chưa ghi sổ được, cậu nhớ đánh dấu xong trên web giúp tôi.";
+            case DONE -> "Cậu làm tốt lắm. Qua tin nhắn tôi chưa ghi sổ được, cậu đánh dấu xong ở trang Hôm nay"
+                    + " giúp tôi.";
         };
     }
 
@@ -76,20 +78,20 @@ final class ButlerMessages {
      */
     static String morning(TodayResponse page, boolean late) {
         List<String> lines = new ArrayList<>();
-        lines.add("Chào buổi sáng, cậu chủ. Hôm nay là " + TelegramMessages.day(page.today()) + "."
+        lines.add("Chào buổi sáng, cậu chủ. Hôm nay là " + WorkText.day(page.today()) + "."
                 + (late ? " Tôi báo hơi muộn, cậu thông cảm." : ""));
         if (page.events().isEmpty() && page.dueToday().isEmpty()) {
             lines.add("");
             lines.add("Hôm nay lịch trống và không có việc nào đến hạn.");
         }
         if (!page.events().isEmpty()) {
-            TelegramMessages.addEvents(lines, page);
+            WorkText.addEvents(lines, page, false);
         }
         if (!page.dueToday().isEmpty()) {
-            TelegramMessages.addDueToday(lines, page);
+            WorkText.addDueToday(lines, page);
         }
         if (!page.inProgress().isEmpty()) {
-            TelegramMessages.addInProgress(lines, page);
+            WorkText.addInProgress(lines, page);
         }
         lines.add("");
         overdue(page).ifPresent(tasks -> lines.add("Có " + tasks));
@@ -134,24 +136,24 @@ final class ButlerMessages {
                 .filter(item -> item.startTime() != null && item.startTime().isAfter(page.now()))
                 .findFirst()
                 .ifPresent(item -> lines.add("Tiếp theo cậu có " + item.event().title() + " lúc "
-                        + TelegramMessages.time(item.startTime()) + "."));
+                        + WorkText.time(item.startTime()) + "."));
         overdue(page).ifPresent(tasks -> lines.add("Có " + tasks));
         return String.join("\n", lines);
     }
 
     private static String dueToday(TodayResponse page) {
-        List<TodayTaskResponse> due = TelegramMessages.allDueToday(page);
+        List<TodayTaskResponse> due = WorkText.allDueToday(page);
         if (due.isEmpty()) {
             return "Hôm nay cậu không còn việc nào đến hạn.";
         }
         return "Hôm nay cậu còn " + due.size() + (due.size() == 1 ? " việc: " : " việc, gần nhất là ")
-                + due.getFirst().task().title() + ", hạn " + TelegramMessages.time(due.getFirst().effectiveDueTime())
+                + due.getFirst().task().title() + ", hạn " + WorkText.time(due.getFirst().effectiveDueTime())
                 + ".";
     }
 
     /** "2 việc đang trễ, khi nào rảnh cậu xem /tre."; rong khi khong co viec nao tre. */
     private static Optional<String> overdue(TodayResponse page) {
-        int late = TelegramMessages.allOverdue(page).size();
+        int late = WorkText.allOverdue(page).size();
         return late == 0
                 ? Optional.empty()
                 : Optional.of(
@@ -167,7 +169,7 @@ final class ButlerMessages {
             LocalTime start = timed.get().startTime();
             String part = partOfDay(start);
             return part.substring(0, 1).toUpperCase() + part.substring(1) + " " + when + " cậu có "
-                    + timed.get().event().title() + " lúc " + TelegramMessages.time(start) + ".";
+                    + timed.get().event().title() + " lúc " + WorkText.time(start) + ".";
         }
         String date = afterMidnight ? "Hôm nay" : "Mai";
         Optional<AgendaItemResponse> allDay =

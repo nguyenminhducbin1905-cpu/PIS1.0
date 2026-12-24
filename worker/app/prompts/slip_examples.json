@@ -1,0 +1,16 @@
+[
+  {"question": "Hôm nay còn việc gì, việc nào trễ?", "calls": [{"fn": "TODAY"}]},
+  {"question": "viec nao tre rồi", "calls": [{"fn": "TODAY"}]},
+  {"question": "Tháng trước xong bao nhiêu việc?", "calls": [{"fn": "STATS"}]},
+  {"question": "gan day mình co hay doi han không", "calls": [{"fn": "STATS"}]},
+  {"question": "Tháng này mình tiêu hết bao nhiêu tiền?", "calls": [{"fn": "NONE"}]},
+  {"question": "co huong dan thich nhan bao cao kieu gi", "calls": [{"fn": "SEARCH", "keyword": "cô hướng dẫn thích nhận báo cáo kiểu gì"}]},
+  {"question": "Đi phỏng vấn nên mặc gì?", "calls": [{"fn": "SEARCH", "keyword": "đi phỏng vấn nên mặc gì"}]},
+  {"question": "Tuần này có hạn gì với cô, và cô muốn nhận kiểu gì?", "calls": [{"fn": "AGENDA", "project": null}, {"fn": "SEARCH", "keyword": "cô hướng dẫn muốn nhận bài kiểu gì"}]},
+  {"question": "tuan sau co hop nhom không, nhom hay hop o dau", "calls": [{"fn": "AGENDA", "project": null}, {"fn": "SEARCH", "keyword": "nhóm hay họp ở đâu"}]},
+  {"question": "Dự án khóa luận có những task nào?", "calls": [{"fn": "TASKS", "project": "Khóa luận thư viện"}]},
+  {"question": "ho so xin viec lam toi dau rồi", "calls": [{"fn": "TASKS", "project": "Hồ sơ xin việc"}]},
+  {"question": "Tuần này dự án khóa luận còn hạn gì?", "calls": [{"fn": "AGENDA", "project": "Khóa luận thư viện"}]},
+  {"question": "tuan sau co han nop gi không", "calls": [{"fn": "AGENDA", "project": null}]},
+  {"question": "Thứ Sáu này mình có gì?", "calls": [{"fn": "AGENDA", "project": null}]}
+]

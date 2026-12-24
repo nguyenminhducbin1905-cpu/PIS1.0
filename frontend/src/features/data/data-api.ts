@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
+import { forgetConversation } from "@/features/assistant/assistant-api"
 import { api } from "@/lib/api/client"
 import type { components } from "@/lib/api/schema"
 import { saveFile } from "@/lib/save-file"
@@ -44,6 +45,9 @@ export function useWipeData() {
   return useMutation({
     mutationFn: (request: WipeRequest) =>
       api.post<WipeResult>("/api/data/wipe", request),
-    onSuccess: () => queryClient.invalidateQueries(),
+    onSuccess: () => {
+      forgetConversation(queryClient)
+      return queryClient.invalidateQueries()
+    },
   })
 }

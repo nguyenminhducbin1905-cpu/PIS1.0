@@ -33,7 +33,7 @@ class SchemaCheckConstraintsTest {
     private static final String CHECK_VIOLATION = "23514";
     private static final String UNIQUE_VIOLATION = "23505";
 
-    /** Moi CHECK cua schema core phai co dac ta o day; them CHECK moi ma quen dac ta thi ca kiem danh muc se do. */
+    /** Moi CHECK cua schema core va ai phai co dac ta o day; them CHECK moi ma quen dac ta thi ca kiem danh muc se do. */
     private static final Set<String> SPECIFIED_CHECKS = Set.of(
             "ck_goal_status", "ck_goal_dates", "ck_goal_completed_at",
             "ck_project_status", "ck_project_dates", "ck_project_completed_at",
@@ -45,7 +45,8 @@ class SchemaCheckConstraintsTest {
             "ck_reminder_attempts", "ck_reminder_finished_at", "ck_reminder_skip_reason", "ck_reminder_skipped",
             "ck_reminder_minutes_before_due",
             "ck_notification_status", "ck_notification_type",
-            "ck_reschedule_source", "ck_reschedule_changed");
+            "ck_reschedule_source", "ck_reschedule_changed",
+            "ck_ai_log_outcome");
 
     private static final Set<String> SPECIFIED_UNIQUES = Set.of(
             "app_user_username_key", "app_user_telegram_chat_id_key", "tag_name_key");
@@ -131,7 +132,11 @@ class SchemaCheckConstraintsTest {
                 Arguments.of("nhat ky gui: trang thai la", "ck_notification_status",
                         "insert into core.notification_log (message, status) values ('zz-test', 'PENDING')"),
                 Arguments.of("nhat ky gui: loai tin la", "ck_notification_type",
-                        "insert into core.notification_log (message, status, \"type\") values ('zz-test', 'SENT', 'WEEKLY')"));
+                        "insert into core.notification_log (message, status, \"type\") values ('zz-test', 'SENT', 'WEEKLY')"),
+                // ai_log (V9)
+                Arguments.of("nhat ky hoi AI: ket cuc la", "ck_ai_log_outcome",
+                        "insert into ai.ai_log (asked_at, outcome, model_calls, tokens_in, tokens_out, duration_ms)"
+                                + " values (now(), 'BUSY', 0, 0, 0, 0)"));
     }
 
     /** constraints: mot ten, hoac nhieu ten cach nhau boi | khi dong sai vi pham nhieu CHECK cung luc. */
@@ -399,18 +404,18 @@ class SchemaCheckConstraintsTest {
                 select c.conname
                 from pg_constraint c
                 join pg_namespace n on n.oid = c.connamespace
-                where n.nspname = 'core' and c.contype = ?
+                where n.nspname in ('core', 'ai') and c.contype = ?
                 """, String.class, type);
     }
 
-    /** Chi muc duy nhat cua schema core khong thuoc rang buoc nao (khoa chinh, UNIQUE deu co dong trong pg_constraint). */
+    /** Chi muc duy nhat cua schema core va ai khong thuoc rang buoc nao (khoa chinh, UNIQUE deu co dong trong pg_constraint). */
     private List<String> standaloneUniqueIndexNames() {
         return jdbc.queryForList("""
                 select c.relname
                 from pg_index i
                 join pg_class c on c.oid = i.indexrelid
                 join pg_namespace n on n.oid = c.relnamespace
-                where n.nspname = 'core' and i.indisunique
+                where n.nspname in ('core', 'ai') and i.indisunique
                   and not exists (select 1 from pg_constraint k where k.conindid = i.indexrelid)
                 """, String.class);
     }

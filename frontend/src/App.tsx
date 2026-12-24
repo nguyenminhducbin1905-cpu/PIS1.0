@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router"
 
 import { AppLayout } from "@/components/layout/app-layout"
+import { AssistantPage } from "@/features/assistant/assistant-page"
 import { LoginPage } from "@/features/auth/login-page"
 import { RequireAuth } from "@/features/auth/require-auth"
 import { DashboardPage } from "@/features/dashboard/dashboard-page"
@@ -19,6 +20,7 @@ export function App() {
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route index element={<TodayPage />} />
+          <Route path="/assistant" element={<AssistantPage />} />
           <Route path="/goals" element={<GoalPage />} />
           <Route path="/projects" element={<ProjectPage />} />
           <Route path="/tasks" element={<TaskPage />} />

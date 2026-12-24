@@ -1,9 +1,8 @@
 package dh13c4.minhduc.backend.telegram;
 
-import java.text.Normalizer;
+import dh13c4.minhduc.backend.common.VietnameseText;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 
@@ -87,9 +86,8 @@ enum SmallTalk {
 
     /** Chu thuong, bo dau, bo dau cau va bieu tuong: "Cảm ơn nhé! 🙏" thanh [cam, on, nhe]. */
     private static List<String> words(String text) {
-        String plain = Normalizer.normalize(text.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "")
-                .replace('đ', 'd');
-        return Arrays.stream(plain.split("[^a-z0-9]+")).filter(word -> !word.isEmpty()).toList();
+        return Arrays.stream(VietnameseText.stripMarks(text).split("[^a-z0-9]+"))
+                .filter(word -> !word.isEmpty())
+                .toList();
     }
 }

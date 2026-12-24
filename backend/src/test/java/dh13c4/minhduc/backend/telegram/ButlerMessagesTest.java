@@ -126,7 +126,7 @@ class ButlerMessagesTest {
         assertThat(reply(SmallTalk.WISHES, FREE)).isEqualTo("Cảm ơn cậu chủ, chúc cậu cũng vậy.");
         assertThat(reply(SmallTalk.GOODBYE, FREE)).isEqualTo("Cậu đi cẩn thận. Việc nào sắp đến hạn tôi sẽ nhắn.");
         assertThat(reply(SmallTalk.DONE, BUSY)).isEqualTo("Cậu làm tốt lắm. "
-                + "Từ Telegram tôi chưa ghi sổ được, cậu nhớ đánh dấu xong trên web giúp tôi.");
+                + "Qua tin nhắn tôi chưa ghi sổ được, cậu đánh dấu xong ở trang Hôm nay giúp tôi.");
         assertThat(reply(SmallTalk.INTRODUCE, FREE)).isEqualTo("""
                 Tôi là PIS, quản gia của cậu. Tôi giữ lịch và sổ việc, việc nào sắp đến hạn tôi nhắc trước 1 giờ. \
                 Cậu cần xem gì thì gọi:

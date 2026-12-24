@@ -33,8 +33,13 @@ public class InstanceName {
         return value;
     }
 
+    /** Ban that tren may chu. */
+    public boolean isServer() {
+        return value.equals(SERVER);
+    }
+
     /** Nhan can hien cho nguoi dung; null o ban that. */
     public String label() {
-        return value.equals(SERVER) ? null : value;
+        return isServer() ? null : value;
     }
 }

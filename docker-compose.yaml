@@ -24,6 +24,9 @@ services:
     container_name: pis_worker
     restart: unless-stopped
     networks: [ai]
+    environment:
+      # Cong 11434 cua chinh laptop, noi sang may ban bang duong ham SSH (README, muc "Worker AI").
+      OLLAMA_URL: http://host.docker.internal:11434
     ports:
       - "127.0.0.1:8000:8000"
 

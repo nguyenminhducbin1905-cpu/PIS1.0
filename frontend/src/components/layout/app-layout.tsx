@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils"
 /** Thu tu theo tan suat dung: viec hang ngay truoc, quan tri sau. */
 const NAV_LINKS = [
   { to: "/", label: "Hôm nay" },
+  { to: "/assistant", label: "Trợ lý" },
   { to: "/tasks", label: "Task" },
   { to: "/calendar", label: "Lịch" },
   { to: "/dashboard", label: "Thống kê" },
@@ -46,17 +47,11 @@ export function AppLayout() {
     clearToken()
   }
 
-  const width = pageWidthClass(pathname)
-
   return (
     <div className="min-h-svh">
       <header className="bg-linear-to-r from-brand-950 to-brand-700 text-white">
-        <div
-          className={cn(
-            "mx-auto flex flex-col gap-3 px-4 pt-4 pb-3 sm:flex-row sm:items-center sm:gap-6",
-            width
-          )}
-        >
+        {/* Luon rong nhu nhau o moi trang: du cho cho ca chin tab, va tab khong nhay cho khi doi trang. */}
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 pt-4 pb-3 sm:flex-row sm:items-center sm:gap-6">
           <div className="flex items-center justify-between gap-3">
             <span className="flex items-center gap-2 text-lg font-semibold tracking-tight">
               <span
@@ -108,7 +103,7 @@ export function AppLayout() {
           </Button>
         </div>
       </header>
-      <main className={cn("mx-auto p-4 sm:py-6", width)}>
+      <main className={cn("mx-auto p-4 sm:py-6", pageWidthClass(pathname))}>
         <ReminderBanner />
         <Outlet />
       </main>

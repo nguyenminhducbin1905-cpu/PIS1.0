@@ -54,6 +54,15 @@ class ProdComposeTest {
                 .containsOnlyKeys("db");
     }
 
+    /** Go sai mot ten o day thi tro ly bao "AI dang nghi" mai ma khong co loi nao khac. */
+    @Test
+    void theAppFindsTheWorkerAndTheWorkerFindsOllama() {
+        assertThat(services.get("app").get("environment")).asInstanceOf(map(String.class, Object.class))
+                .containsEntry("APP_AI_WORKER_URL", "http://worker:8000");
+        assertThat(services.get("worker").get("environment")).asInstanceOf(map(String.class, Object.class))
+                .containsEntry("OLLAMA_URL", "http://10.0.0.1:11434");
+    }
+
     /** Service khong ghi "networks" thi Compose cho vao mang default. */
     @SuppressWarnings("unchecked")
     private static List<String> networks(String service) {

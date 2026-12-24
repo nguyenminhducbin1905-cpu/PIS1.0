@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Xoa toan bo (SRS D8 den D10). Kiem theo thu tu va dung o loi dau: dang tat (truoc ca mat khau, de luc tat day khong
- * thanh cho do mat khau), sai ten moi truong, sai mat khau. Moi lan sai ghi WARN, khong ghi noi dung da go. Xoa 9 bang
+ * thanh cho do mat khau), sai ten moi truong, sai mat khau. Moi lan sai ghi WARN, khong ghi noi dung da go. Xoa moi bang
  * nhom Du lieu trong MOT transaction theo thu tu nguoc khoa ngoai; giu app_user va flyway_schema_history; khong dat lai
  * bo dem id.
  */
@@ -59,7 +59,7 @@ public class DataWipeService {
         List<Table> tables = DataTables.dataTables();
         Map<String, Integer> removed = new HashMap<>();
         for (Table table : tables.reversed()) {
-            removed.put(table.name(), jdbc.update("delete from " + DataTables.SCHEMA + "." + table.name()));
+            removed.put(table.name(), jdbc.update("delete from " + table.qualifiedName()));
         }
         List<TableCount> deleted = tables.stream()
                 .map(table -> new TableCount(table.name(), table.group(), removed.get(table.name())))

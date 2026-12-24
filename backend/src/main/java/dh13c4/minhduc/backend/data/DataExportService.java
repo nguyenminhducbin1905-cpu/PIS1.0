@@ -61,7 +61,8 @@ public class DataExportService {
 
     private ExportTable readTable(Table table) {
         List<Map<String, Object>> rows = jdbc.queryForList(
-                        "select " + table.selectList() + " from " + qualified(table) + " order by " + table.orderBy())
+                        "select " + table.selectList() + " from " + table.qualifiedName() + " order by "
+                                + table.orderBy())
                 .stream()
                 .map(ExportValues::row)
                 .toList();
@@ -69,7 +70,7 @@ public class DataExportService {
     }
 
     private int count(Table table) {
-        Integer count = jdbc.queryForObject("select count(*)::int from " + qualified(table), Integer.class);
+        Integer count = jdbc.queryForObject("select count(*)::int from " + table.qualifiedName(), Integer.class);
         return count == null ? 0 : count;
     }
 
@@ -81,9 +82,5 @@ public class DataExportService {
                 order by installed_rank desc
                 limit 1
                 """.formatted(DataTables.SCHEMA), String.class);
-    }
-
-    private static String qualified(Table table) {
-        return DataTables.SCHEMA + "." + table.name();
     }
 }

@@ -74,28 +74,31 @@ class DataWipeControllerTest {
                 reminder);
         jdbc.update("insert into core.task_reschedule_history (task_id, old_due_at, new_due_at) values (?, null, ?)",
                 task, Timestamp.from(AT));
+        jdbc.update("insert into ai.ai_log (asked_at, outcome, model_calls, tokens_in, tokens_out, duration_ms)"
+                + " values (?, 'OFFLINE', 0, 0, 0, 3)", Timestamp.from(AT));
     }
 
     @Test
     void wipeEmptiesEveryDataTableAndKeepsTheAccount() throws Exception {
         Map<String, Integer> before = countsOf(DataTables.ALL);
-        int migrations = count("flyway_schema_history");
+        int migrations = count("core.flyway_schema_history");
 
         String body = api.post("/api/data/wipe", request(adminPassword, "test"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        List<String> dataTables = DataTables.dataTables().stream().map(Table::name).toList();
-        assertThat(JsonPath.<List<String>>read(body, "$.deleted[*].name")).containsExactlyElementsOf(dataTables);
+        assertThat(JsonPath.<List<String>>read(body, "$.deleted[*].name"))
+                .containsExactlyElementsOf(DataTables.dataTables().stream().map(Table::name).toList());
         assertThat(JsonPath.<List<String>>read(body, "$.deleted[*].group")).containsOnly("DATA");
-        for (String table : dataTables) {
-            assertThat(JsonPath.<List<Integer>>read(body, "$.deleted[?(@.name == '" + table + "')].count"))
-                    .as(table).containsExactly(before.get(table));
-            assertThat(before.get(table)).as("du lieu mau co mat o %s", table).isPositive();
-            assertThat(count(table)).as("%s da trong", table).isZero();
+        for (Table table : DataTables.dataTables()) {
+            int had = before.get(table.qualifiedName());
+            assertThat(JsonPath.<List<Integer>>read(body, "$.deleted[?(@.name == '" + table.name() + "')].count"))
+                    .as(table.name()).containsExactly(had);
+            assertThat(had).as("du lieu mau co mat o %s", table.name()).isPositive();
+            assertThat(count(table.qualifiedName())).as("%s da trong", table.name()).isZero();
         }
-        assertThat(count("app_user")).isEqualTo(before.get("app_user")).isPositive();
-        assertThat(count("flyway_schema_history")).isEqualTo(migrations);
+        assertThat(count("core.app_user")).isEqualTo(before.get("core.app_user")).isPositive();
+        assertThat(count("core.flyway_schema_history")).isEqualTo(migrations);
         assertThat(JsonPath.<Integer>read(body, "$.recheckAfterSeconds")).isEqualTo(DataWipeService.recheckAfterSeconds());
 
         // Tai khoan giu nguyen nen phien dang nhap van dung duoc.
@@ -129,14 +132,14 @@ class DataWipeControllerTest {
     void missingFieldsAreRejected() throws Exception {
         api.post("/api/data/wipe", "{\"instanceName\":\"test\"}").andExpect(status().isBadRequest());
         api.post("/api/data/wipe", "{\"password\":\"x\",\"instanceName\":\" \"}").andExpect(status().isBadRequest());
-        assertThat(count("task")).isPositive();
+        assertThat(count("core.task")).isPositive();
     }
 
     @Test
     void wipeNeedsAToken() throws Exception {
         mockMvc.perform(post("/api/data/wipe").contentType(MediaType.APPLICATION_JSON).content(request("x", "test")))
                 .andExpect(status().isUnauthorized());
-        assertThat(count("task")).isPositive();
+        assertThat(count("core.task")).isPositive();
     }
 
     private static String request(String password, String instanceName) {
@@ -152,12 +155,12 @@ class DataWipeControllerTest {
 
     private Map<String, Integer> countsOf(List<Table> tables) {
         Map<String, Integer> counts = new LinkedHashMap<>();
-        tables.forEach(table -> counts.put(table.name(), count(table.name())));
+        tables.forEach(table -> counts.put(table.qualifiedName(), count(table.qualifiedName())));
         return counts;
     }
 
     private int count(String table) {
-        Integer count = jdbc.queryForObject("select count(*)::int from core." + table, Integer.class);
+        Integer count = jdbc.queryForObject("select count(*)::int from " + table, Integer.class);
         return count == null ? 0 : count;
     }
 }
