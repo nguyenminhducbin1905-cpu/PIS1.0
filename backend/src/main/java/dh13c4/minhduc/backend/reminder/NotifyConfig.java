@@ -1,5 +1,6 @@
 package dh13c4.minhduc.backend.reminder;
 
+import dh13c4.minhduc.backend.instance.InstanceName;
 import dh13c4.minhduc.backend.user.OwnerAccount;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,11 +22,12 @@ public class NotifyConfig {
             @Value("${app.telegram.bot-token}") String botToken,
             @Value("${app.telegram.chat-id}") String chatId,
             @Value("${app.telegram.api-base-url}") String apiBaseUrl,
-            OwnerAccount owner) {
+            OwnerAccount owner,
+            InstanceName instance) {
         String chosen = mode.trim();
         NotificationSender sender = switch (chosen) {
             case "log" -> new LogNotificationSender();
-            case "telegram" -> telegram(botToken, chatId, apiBaseUrl, owner);
+            case "telegram" -> telegram(botToken, chatId, apiBaseUrl, owner, instance);
             default -> throw new IllegalStateException(
                     "app.notify.sender (bien APP_NOTIFY_SENDER) phai la 'log' hoac 'telegram'. Nhan: '" + mode + "'");
         };
@@ -33,7 +35,8 @@ public class NotifyConfig {
         return sender;
     }
 
-    private static NotificationSender telegram(String botToken, String chatId, String apiBaseUrl, OwnerAccount owner) {
+    private static NotificationSender telegram(
+            String botToken, String chatId, String apiBaseUrl, OwnerAccount owner, InstanceName instance) {
         if (botToken.isBlank()) {
             throw new IllegalStateException("Che do telegram can APP_TELEGRAM_BOT_TOKEN trong .env (hoac app.env)");
         }
@@ -42,6 +45,6 @@ public class NotifyConfig {
         }
         // chat_id doc tu app_user moi lan gui (AdminSeeder dong bo tu .env luc khoi dong), dung mot nguon (R12).
         return new TelegramNotificationSender(
-                new TelegramApi(apiBaseUrl.trim(), botToken.trim()), () -> owner.telegramChatId());
+                new TelegramApi(apiBaseUrl.trim(), botToken.trim()), () -> owner.telegramChatId(), instance);
     }
 }

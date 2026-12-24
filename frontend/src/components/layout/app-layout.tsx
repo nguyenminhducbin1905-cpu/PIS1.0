@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from "react-router"
 import { useQueryClient } from "@tanstack/react-query"
 
 import { Button } from "@/components/ui/button"
+import { InstancePill } from "@/features/instance/instance-pill"
 import { ReminderBanner } from "@/features/reminder/reminder-banner"
 import { clearToken } from "@/lib/auth/token-store"
 import { cn } from "@/lib/utils"
@@ -26,7 +27,7 @@ function pageWidthClass(pathname: string) {
   return WIDE_PATHS.has(pathname) ? "max-w-6xl" : "max-w-3xl"
 }
 
-/** Khung chung cho cac trang can dang nhap: dieu huong, nut Dang xuat va banner nhac viec (SRS R12). */
+/** Khung chung cho cac trang can dang nhap: ten moi truong (SRS D7), dieu huong, nut Dang xuat va banner nhac viec (R12). */
 export function AppLayout() {
   const queryClient = useQueryClient()
   const { pathname } = useLocation()
@@ -63,6 +64,7 @@ export function AppLayout() {
                 className="inline-block size-2.5 rounded-full bg-brand-300"
               />
               PIS
+              <InstancePill />
             </span>
             <Button
               variant="ghost"

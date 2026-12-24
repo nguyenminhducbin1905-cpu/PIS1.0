@@ -50,6 +50,7 @@ Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestData
 * `backend/`: mã nguồn Spring Boot (gói gốc `dh13c4.minhduc.backend`, chia gói theo tính năng).
   * `auth/`: đăng nhập (`AuthController`, `TokenService`, `AdminSeeder`, `LoginRequest`, `LoginResponse`).
   * `user/`: entity `AppUser` (có `timezone`, chỉ đọc), `AppUserRepository`, `AccountTimeZone` (múi giờ tài khoản đang đăng nhập).
+  * `instance/`: tên môi trường đang chạy (`InstanceName`) và `GET /api/instance` (xem [Tên môi trường](#tên-môi-trường)).
   * `event/`: Calendar Event (`CalendarEvent`, `EventService`, `EventController`, `EventRequest`, `EventResponse`, các `Agenda*Response`), `EventTimes` (nơi **duy nhất** quy đổi giờ địa phương và trải sự kiện ra từng ngày, lớp thuần).
   * `tag/`: CRUD Tag (`Tag`, `TagRepository`, `TagService`, `TagController`, `TagRequest`, `TagResponse`).
   * `telegram/`: bot Telegram: ba lệnh `/homnay`, `/tre`, `/tuan`, câu xã giao và tin buổi sáng (xem mục [Lệnh Telegram](#lệnh-telegram)).
@@ -67,7 +68,7 @@ Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestData
   * `src/lib/api/schema.d.ts`: kiểu dữ liệu API **do máy sinh** (`npm run gen:api`), không sửa tay.
   * `src/lib/api/client.ts`, `errors.ts`: lớp gọi API (gắn token, xử lý 401) và dịch lỗi sang thông báo.
   * `src/lib/auth/token-store.ts`: giữ JWT trong `localStorage` (khóa `pis.accessToken`).
-  * `src/features/auth/`, `src/features/tag/`, `src/features/goal/`, `src/features/project/`, `src/features/task/`, `src/features/event/`, `src/features/today/`, `src/features/data/`: trang đăng nhập, Tag, Goal, Project, Task, Lịch, Hôm nay, Dữ liệu, chia thư mục theo tính năng giống backend; `src/features/work/` chứa phần dùng chung của Goal và Project (biểu mẫu, nhãn trạng thái, thanh tiến độ, nhóm nút hành động, làm mới chéo ba danh sách); `src/components/layout/app-layout.tsx` là khung chung có điều hướng và nút Đăng xuất.
+  * `src/features/auth/`, `src/features/tag/`, `src/features/goal/`, `src/features/project/`, `src/features/task/`, `src/features/event/`, `src/features/today/`, `src/features/data/`: trang đăng nhập, Tag, Goal, Project, Task, Lịch, Hôm nay, Dữ liệu, chia thư mục theo tính năng giống backend; `src/features/instance/` là nhãn tên môi trường; `src/features/work/` chứa phần dùng chung của Goal và Project (biểu mẫu, nhãn trạng thái, thanh tiến độ, nhóm nút hành động, làm mới chéo ba danh sách); `src/components/layout/app-layout.tsx` là khung chung có điều hướng và nút Đăng xuất.
 * `db/init/01-init-schemas.sql`: Docker chạy một lần khi tạo volume mới, để tạo schema `core`, `ai` và extension `vector`; `db/init/02-create-test-db.sql` tạo database riêng cho test `pis_test` (cùng cấu trúc khởi tạo).
 * `docker-compose.yaml`: dựng PostgreSQL (container `pis_postgres`, cổng máy chủ `5433`).
 * `Dockerfile`, `.dockerignore`: đóng gói bản chạy một cổng (giao diện nằm trong jar); `.dockerignore` chặn `.env` ở mọi cấp thư mục.
@@ -289,6 +290,17 @@ Thử gửi thật trên dev: dùng **bot riêng cho dev** (mục [Lệnh Telegr
 
 `GET /api/clock` (cần token) trả `{timezone, today, now}` theo múi giờ tài khoản, `now` tính đến phút: nguồn "hôm nay" và "bây giờ" duy nhất của giao diện (tắt nút chọn nhanh nhắc việc đã qua giờ; sau này dùng cho lịch).
 
+### Tên môi trường
+Laptop và máy chủ là hai bản PIS riêng, mỗi bản có CSDL và file cấu hình của mình:
+
+| | Laptop (`dev`) | Máy chủ (`server`) |
+|---|---|---|
+| Để làm gì | Viết và thử mã | Dùng hằng ngày |
+| File cấu hình | `.env` ở thư mục gốc | `~/pis/app.env` trên máy ảo |
+| `APP_NOTIFY_SENDER` | `log`, trừ lúc thử bot dev | `telegram` |
+
+Tên lấy từ `app.instance-name` (biến `APP_INSTANCE_NAME`, SRS D7). Máy chủ là `server`, do `docker-compose.prod.yml` đặt sẵn; để trống thì là `dev`. Bản nào không phải `server` thì ghi tên mình ở đầu mọi tin Telegram (`[dev] Quá hạn: ...`) và trên thanh đầu trang web, cạnh chữ PIS. Giao diện hỏi `GET /api/instance` (cần token), trả `{label}`; ở máy chủ `label` là `null` nên không hiện gì. Tên sai dạng (chữ thường không dấu, số, gạch ngang, 2 đến 20 ký tự) thì backend không khởi động.
+
 ### API Trang Hôm nay
 Cần token. Luật ở mục **T1 đến T10** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`; mọi quyết định "task nào ở mục nào" nằm ở `today/TodayRules.java` (lớp thuần, test `TodayRulesTest`), định nghĩa "lá" dùng chung với `ProgressCalculator`. Không có migration.
 
@@ -329,7 +341,7 @@ Tin từ `chat_id` lạ không có trả lời; log ghi `Bo qua tin Telegram tu 
 
 **Cách chạy** (gói `telegram/`): `TelegramCommandListener` bật một luồng khi app sẵn sàng; `TelegramCommandReader` hỏi `getUpdates` kiểu long polling (máy chủ chỉ gọi ra, không mở cổng); `TelegramAnswers` gọi service của web; `TelegramMessages` ghép chữ cho ba lệnh, `ButlerMessages` cho câu xã giao và tin buổi sáng. Chạy khi `app.notify.sender` là `telegram`, log khởi động phải có `Nhan lenh Telegram: bat`. **Bản thật không phải sửa `app.env`.** Muốn tắt riêng phần nhận lệnh thì thêm `APP_TELEGRAM_COMMANDS_ENABLED=false` rồi khởi động lại app; nhắc việc vẫn gửi. Máy chủ tắt thì Telegram giữ tin tối đa 24 giờ, bật lại bot trả lời bằng số liệu lúc đó.
 
-**Dev dùng bot riêng.** Một bot chỉ được có một nơi đọc lệnh. Dev dùng chung token với máy chủ thì Telegram báo 409, và lệnh bạn nhắn có thể được máy dev trả lời bằng dữ liệu dev.
+**Dev dùng bot riêng.** Một bot chỉ được có một nơi đọc lệnh. Dev dùng chung token với máy chủ thì Telegram báo 409, và lệnh bạn nhắn có thể được máy dev trả lời bằng dữ liệu dev. Dấu hiệu: bot báo khác trang web, và tin mở đầu bằng `[dev]` (mục [Tên môi trường](#tên-môi-trường)). Cách sửa: đặt `APP_NOTIFY_SENDER=log` trong `.env` trên laptop rồi khởi động lại backend dev; máy chủ đọc `app.env` riêng nên vẫn nhắn bình thường.
 1. Trong Telegram, nhắn `/newbot` cho BotFather, đặt tên như `PIS dev`, lấy token. Mở bot vừa tạo và bấm **Start**.
 2. Sửa `.env` ở thư mục gốc: `APP_NOTIFY_SENDER=telegram`, `APP_TELEGRAM_BOT_TOKEN=<token của bot dev>`, `APP_TELEGRAM_CHAT_ID=<số như trên máy chủ>`. `chat_id` là số tài khoản Telegram của bạn nên giống nhau ở mọi bot.
 3. Chạy backend, nhắn ba lệnh cho bot dev rồi so với trang Hôm nay và trang Lịch của bản dev.
@@ -365,7 +377,7 @@ Mã ở `backend/.../data/`. `DataTables` là danh sách bảng **duy nhất** (
 
 **Giao diện** (`frontend/src/features/data/`, trang **Dữ liệu** `/data`, cuối menu): bảng số dòng; nút **Tải bản xuất** (tải bằng `fetch` kèm token qua `api.download` trong `lib/api/client.ts`, tên file lấy từ `Content-Disposition`); vùng **Xóa toàn bộ**. Đang tắt thì chỉ hiện "Xóa toàn bộ đang tắt trên máy chủ này". Đang bật thì nút mở khung xác nhận: tên môi trường, số dòng sắp mất, nhắc backup, nút tải bản xuất trước, ô gõ tên môi trường (tắt tự viết hoa, tự sửa; chỉ bỏ khoảng trắng hai đầu, máy chủ mới so tên), ô mật khẩu (xóa sau mỗi lần thử). Xóa xong thì làm mới mọi dữ liệu đã lưu tạm của giao diện, và kiểm lại số dòng một lần sau `recheckAfterSeconds`; còn dòng thì báo và cho xóa lần nữa (SRS D10). Tên hiển thị của bảng ở `data-view.ts`; bảng mới chưa có tên thì hiện tên bảng gốc.
 
-Xóa toàn bộ **mặc định tắt** (`app.data.wipe-enabled` mặc định `false` trong `application.properties`); bật bằng `APP_DATA_WIPE_ENABLED=true` kèm `APP_INSTANCE_NAME` (ví dụ `dev`, xem `.env.example`); bật mà thiếu hoặc sai tên thì backend không khởi động, đang bật thì log khởi động có một dòng `WARN`. Cấu hình test bật với tên `test`. Bản thật chỉ bật tạm theo quy trình SRS D12, và script phát hành từ chối phát hành khi biến còn bật. File xuất **không mã hóa**: cất nơi an toàn. 1.0 chưa nạp ngược file xuất được; đường lùi sau khi xóa là bản `pg_dump` (mục [Backup](#backup)).
+Xóa toàn bộ **mặc định tắt** (`app.data.wipe-enabled` mặc định `false` trong `application.properties`); bật bằng `APP_DATA_WIPE_ENABLED=true`, đang bật thì log khởi động có một dòng `WARN`. Tên phải gõ lại để xác nhận là [tên môi trường](#tên-môi-trường). Cấu hình test bật, với tên `test`. Bản thật chỉ bật tạm theo quy trình SRS D12, và script phát hành từ chối phát hành khi biến còn bật. File xuất **không mã hóa**: cất nơi an toàn. 1.0 chưa nạp ngược file xuất được; đường lùi sau khi xóa là bản `pg_dump` (mục [Backup](#backup)).
 
 ### Chạy frontend
 Dùng Node **24.11.0**, cùng bản với `Dockerfile` (tối thiểu 22.22.0 do React Router 8). Nâng Node ở máy dev thì sửa dòng `FROM node:...` trong `Dockerfile` cùng lúc. Các lệnh chạy trong thư mục `frontend/`.
@@ -386,7 +398,7 @@ npm run dev
 Đợt làm lại giao diện (từ 21/12/2026, phong cách Bento, tối giản) **chỉ đổi phần hiển thị**: không đổi API, route, xác thực hay luật nghiệp vụ. Làm theo pha: pha 1 là bộ màu, khung trang và component dùng chung (**xong**); pha 2 trang Hôm nay (**xong**, xem mục [API Trang Hôm nay](#api-trang-hôm-nay)); pha 3 trang Task (**xong**: mỗi task gốc một thẻ, cột tiến độ bên phải trên màn hình rộng, nhãn Tag và nhãn chặn dùng `Pill`) và trang Lịch (**xong**, đoạn "Giao diện của trang Lịch" trong mục [API Trang Hôm nay](#api-trang-hôm-nay)); pha 4 trang Thống kê (**xong**, xem mục [API Thống kê](#api-thống-kê-bước-8-đang-làm)); pha 5 (**xong**): Goal và Project mỗi mục một thẻ, Tag là một thẻ danh sách, Dữ liệu chia ba thẻ (thẻ Xóa toàn bộ viền đỏ), trang Đăng nhập là thẻ trắng trên nền dải xanh; các khung báo (nhắc việc lỗi, nhắc tạo lỗi) và khung sửa trong thẻ bo góc như nhau. Đợt làm lại giao diện **xong** ngày 21/12/2026. Pha 7 (đánh bóng sau góp ý, `v0.6.2`): menu thả xuống (`menu.tsx`) tự đóng khi bấm ra ngoài, nhấn Esc (trả con trỏ về nút mở) hoặc chọn một mục; menu "Tạo mới" của trang Hôm nay mở trang đích với `?create=1` để khung Thêm mở sẵn và con trỏ ở ô đầu tiên (`useCreateOnArrival` trong `lib/url-filter.ts`, tham số tự bỏ khỏi URL sau khi đọc); Xóa vĩnh viễn của Goal và Project chuyển vào menu "Thêm ▾" như Task; Tag hiện chấm màu (`color-dot.tsx`) trên task và trong form; task Xong chỉ làm dịu màu, task Đã hủy mới gạch ngang; thẻ Việc tiếp theo thêm "Đang làm X%" và nhãn bị chặn; thẻ tiến độ chia Goal và Project, mỗi loại tối đa 3 dòng; trên điện thoại trang Hôm nay xếp Việc tiếp theo, Việc cần làm, Sắp diễn ra trước tiến độ và việc trong tuần (lớp `order`); màn hình cảm ứng (`pointer-coarse`) có nút cao tối thiểu 44px, ô nhập và ô chọn 44px, ô ngày của lịch nhỏ 40px, ô tick 20px (`checkbox.tsx` dùng chung). Kiểu ô nhập trên máy tính giữ nguyên.
 
 * **Bộ màu** ở `frontend/src/index.css` (biến CSS của shadcn): nền trang `#F4F4F2`, thẻ trắng, nút chính xanh rêu `#0B1F0A`, header là dải màu `#0B1F0A` sang `#2E6B0F`, điểm nhấn `#A8D05A` (luôn đi với chữ tối), thẻ nổi bật `#111111`. Các màu thương hiệu dùng qua lớp Tailwind `brand-950`, `brand-700`, `brand-300`, `surface-strong`. **Chỉ có giao diện sáng**: bỏ `ThemeProvider` (trước đây tự theo chế độ tối của máy và phím `d`), vì bộ màu mới chưa có bản tối.
-* **Khung trang** (`components/layout/app-layout.tsx`): header xanh, menu dạng viên thuốc theo thứ tự dùng nhiều (Hôm nay, Task, Lịch, Thống kê, Goal, Project, Tag, Dữ liệu); trên điện thoại menu cuộn ngang và tự đưa tab đang chọn vào giữa. Hai cỡ trang: **rộng** `6xl` cho Hôm nay, Task, Lịch, Thống kê; **hẹp** `3xl` cho Goal, Project, Tag, Dữ liệu (danh sách và form dễ đọc hơn khi không quá dài dòng).
+* **Khung trang** (`components/layout/app-layout.tsx`): header xanh, cạnh chữ PIS có nhãn [tên môi trường](#tên-môi-trường) khi không phải máy chủ (`features/instance/instance-pill.tsx`), menu dạng viên thuốc theo thứ tự dùng nhiều (Hôm nay, Task, Lịch, Thống kê, Goal, Project, Tag, Dữ liệu); trên điện thoại menu cuộn ngang và tự đưa tab đang chọn vào giữa. Hai cỡ trang: **rộng** `6xl` cho Hôm nay, Task, Lịch, Thống kê; **hẹp** `3xl` cho Goal, Project, Tag, Dữ liệu (danh sách và form dễ đọc hơn khi không quá dài dòng).
 * **Component dùng chung** ở `components/ui/`: nút bo tròn dạng viên thuốc (`button.tsx`); `Pill` là nhãn trạng thái pastel kèm chữ, mọi nhãn trạng thái và ưu tiên (`features/work/status-badge.tsx`, `features/task/task-badges.tsx`) đều gọi nó; `CreatePanel` là khung gập "Thêm ..." **duy nhất** cho Task, Goal, Project, Tag (Tag mở sẵn để nhập nhanh); `Card` là thẻ Bento (trắng hoặc đen); `Menu` là menu thả xuống dùng chung ("Thêm ▾" của task, "Tạo mới" của trang Hôm nay). Chấm màu Tag có viền mảnh để màu rất nhạt vẫn thấy.
 * **Tương phản** (WCAG, mức AA cho chữ thường là 4,5:1), tính bằng công thức độ sáng tương đối trước khi chốt màu:
 
@@ -683,19 +695,19 @@ Remove-Item "$env:TEMP\restore.dump", "$env:TEMP\$f"; Remove-Item Env:RCLONE_B2_
 ```
 rồi làm như phần Quay lui với `backups/restore.dump`. Đường này **chưa diễn tập trọn trên máy chủ**: buổi diễn tập chỉ khôi phục vào Postgres tạm trên laptop.
 
-**Xóa toàn bộ trên máy chủ** (SRS D12). Chỉ làm sau khi cổng khôi phục trên dev (SRS D13, dòng "cổng D13" trong bảng nhật ký trên) đã đạt. `app.env` thuộc về bạn (quyền `600`) nên sửa bằng `nano`, không cần `sudo`:
+**Xóa toàn bộ trên máy chủ** (SRS D12). Chỉ làm sau khi cổng khôi phục trên dev (SRS D13, dòng "cổng D13" trong bảng nhật ký trên) đã đạt. `app.env` thuộc về bạn (quyền `600`) nên sửa bằng `nano`, không cần `sudo`. Máy chủ còn chạy v0.7.1 trở về trước thì thêm cả dòng `APP_INSTANCE_NAME=server`, vì bản đó chưa có sẵn tên:
 ```bash
 cd ~/pis
 sudo systemctl start pis-backup.service         # oneshot: chạy xong mới trả lại dấu nhắc
 sudo journalctl -u pis-backup -n 5 --no-pager   # dòng cuối là tóm tắt, không có "LOI"
 sudo ls -lt /var/backups/pis | head -3          # bản vừa tạo nằm trên cùng: ghi lại tên file
-nano app.env                                    # thêm 2 dòng: APP_DATA_WIPE_ENABLED=true và APP_INSTANCE_NAME=server
+nano app.env                                    # thêm 1 dòng: APP_DATA_WIPE_ENABLED=true
 sudo docker compose up -d --no-deps --force-recreate app
 sudo docker compose logs app | grep "Xoa toan bo DANG BAT"
 ```
 Mở trang **Dữ liệu**, xóa (gõ `server` và mật khẩu), chờ trang tự kiểm lại số dòng. Rồi tắt ngay:
 ```bash
-nano app.env                                    # bỏ 2 dòng vừa thêm
+nano app.env                                    # bỏ dòng vừa thêm
 sudo docker compose up -d --no-deps --force-recreate app
 ```
 Trang Dữ liệu phải hiện "Xóa toàn bộ đang tắt trên máy chủ này". Quên bước tắt thì lần phát hành sau bị `check-app-env.sh` chặn. Xóa nhầm: khôi phục bản vừa tạo như phần Quay lui ở mục [Phát hành lên máy chủ](#phát-hành-lên-máy-chủ), chép từ `/var/backups/pis/<file>.dump` và giữ nguyên `PIS_VERSION`; dữ liệu nhập sau lúc backup sẽ mất.

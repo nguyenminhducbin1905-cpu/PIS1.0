@@ -1,5 +1,6 @@
 package dh13c4.minhduc.backend.reminder;
 
+import dh13c4.minhduc.backend.instance.InstanceName;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -9,7 +10,8 @@ import java.util.function.Supplier;
 /**
  * Gui tin cho chu qua Telegram, phuong thuc sendMessage (SRS R12). Tin la chu thuong (khong parse_mode nen khong lo ky
  * tu dac biet). chat_id doc tu app_user.telegram_chat_id moi lan gui, nen tin chi co the toi dung chu. Tin dai qua gioi
- * han cua Telegram thi cat thanh nhieu tin. Ket noi va chong lo token nam o {@link TelegramApi}.
+ * han cua Telegram thi cat thanh nhieu tin. Ngoai ban that, moi tin mo dau bang ten moi truong, vi du "[dev]"
+ * (SRS D7). Ket noi va chong lo token nam o {@link TelegramApi}.
  */
 public class TelegramNotificationSender implements NotificationSender {
 
@@ -29,15 +31,18 @@ public class TelegramNotificationSender implements NotificationSender {
 
     private final TelegramApi api;
     private final Supplier<String> chatId;
+    private final String heading;
     private final Duration requestTimeout;
 
-    public TelegramNotificationSender(TelegramApi api, Supplier<String> chatId) {
-        this(api, chatId, REQUEST_TIMEOUT);
+    public TelegramNotificationSender(TelegramApi api, Supplier<String> chatId, InstanceName instance) {
+        this(api, chatId, instance, REQUEST_TIMEOUT);
     }
 
-    TelegramNotificationSender(TelegramApi api, Supplier<String> chatId, Duration requestTimeout) {
+    TelegramNotificationSender(
+            TelegramApi api, Supplier<String> chatId, InstanceName instance, Duration requestTimeout) {
         this.api = api;
         this.chatId = chatId;
+        this.heading = instance.label() == null ? "" : "[" + instance.label() + "] ";
         this.requestTimeout = requestTimeout;
     }
 
@@ -48,8 +53,9 @@ public class TelegramNotificationSender implements NotificationSender {
             return SendResult.permanentError("Chưa có chat_id Telegram (APP_TELEGRAM_CHAT_ID)");
         }
         SendResult result = null;
-        for (String part : parts(text)) {
-            result = api.call("sendMessage", Map.of("chat_id", chat.trim(), "text", part), requestTimeout).result();
+        for (String part : parts(text, MAX_LENGTH - heading.length())) {
+            Map<String, String> message = Map.of("chat_id", chat.trim(), "text", heading + part);
+            result = api.call("sendMessage", message, requestTimeout).result();
             if (!result.isDelivered()) {
                 break;
             }
@@ -57,12 +63,12 @@ public class TelegramNotificationSender implements NotificationSender {
         return result;
     }
 
-    /** Cat theo dong thanh cac tin khong qua gioi han cua Telegram, khong bo dong nao (SRS TG5). */
-    static List<String> parts(String text) {
+    /** Cat theo dong thanh cac tin khong qua {@code limit} ky tu, khong bo dong nao (SRS TG5). */
+    static List<String> parts(String text, int limit) {
         List<String> parts = new ArrayList<>();
         StringBuilder part = new StringBuilder();
         for (String line : text.split("\n")) {
-            if (!part.isEmpty() && part.length() + 1 + line.length() > MAX_LENGTH) {
+            if (!part.isEmpty() && part.length() + 1 + line.length() > limit) {
                 parts.add(part.toString());
                 part.setLength(0);
             }

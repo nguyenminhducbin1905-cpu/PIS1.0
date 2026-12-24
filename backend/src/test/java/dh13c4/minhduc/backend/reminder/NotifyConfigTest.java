@@ -16,29 +16,30 @@ class NotifyConfigTest {
 
     @Test
     void logModeLogsInsteadOfSending() {
-        assertThat(config.notificationSender(" log ", "", "", API, null)).isInstanceOf(LogNotificationSender.class);
+        assertThat(config.notificationSender(" log ", "", "", API, null, null))
+                .isInstanceOf(LogNotificationSender.class);
     }
 
     @Test
     void anUnknownModeStopsTheApp() {
-        assertThatThrownBy(() -> config.notificationSender("sms", "", "", API, null))
+        assertThatThrownBy(() -> config.notificationSender("sms", "", "", API, null, null))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("'log' hoac 'telegram'");
     }
 
     @Test
     void telegramModeNeedsATokenAndAChatId() {
-        assertThatThrownBy(() -> config.notificationSender("telegram", "", "987654", API, null))
+        assertThatThrownBy(() -> config.notificationSender("telegram", "", "987654", API, null, null))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("APP_TELEGRAM_BOT_TOKEN");
-        assertThatThrownBy(() -> config.notificationSender("telegram", "123:abc", " ", API, null))
+        assertThatThrownBy(() -> config.notificationSender("telegram", "123:abc", " ", API, null, null))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("APP_TELEGRAM_CHAT_ID");
     }
 
     @Test
     void aMalformedTokenStopsTheAppWithoutEchoingIt() {
-        assertThatThrownBy(() -> config.notificationSender("telegram", "bad token secret", "987654", API, null))
+        assertThatThrownBy(() -> config.notificationSender("telegram", "bad token secret", "987654", API, null, null))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageNotContaining("secret");
     }

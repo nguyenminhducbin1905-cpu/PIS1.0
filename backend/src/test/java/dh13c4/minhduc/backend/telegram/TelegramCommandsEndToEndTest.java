@@ -44,8 +44,9 @@ class TelegramCommandsEndToEndTest {
 
         await().atMost(Duration.ofSeconds(20)).until(() -> telegram.calls("getUpdates").size() > 2);
 
-        assertThat(telegram.sent()).hasSize(2).allSatisfy(message -> assertThat(message).startsWith(OWNER + ": "));
-        assertThat(telegram.sent().getFirst()).startsWith(OWNER + ": Quá hạn: ");
+        assertThat(telegram.sent()).hasSize(2)
+                .allSatisfy(message -> assertThat(message).startsWith(OWNER + ": [test] ")); // ten moi truong, SRS D7
+        assertThat(telegram.sent().getFirst()).startsWith(OWNER + ": [test] Quá hạn: ");
         assertThat(telegram.sent().getLast()).containsPattern("thưa cậu|cậu chủ");
         assertThat(telegram.calls("setMyCommands")).hasSize(1);
     }

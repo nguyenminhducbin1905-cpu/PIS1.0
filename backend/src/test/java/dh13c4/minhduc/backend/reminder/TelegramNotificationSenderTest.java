@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sun.net.httpserver.HttpServer;
+import dh13c4.minhduc.backend.instance.InstanceName;
 import dh13c4.minhduc.backend.reminder.ReminderRules.AttemptResult;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -18,6 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -69,8 +71,23 @@ class TelegramNotificationSenderTest {
     }
 
     private TelegramNotificationSender sender(String chatId) {
+        return sender(chatId, "server");
+    }
+
+    private TelegramNotificationSender sender(String chatId, String instance) {
         return new TelegramNotificationSender(
-                new TelegramApi(baseUrl() + "/", TOKEN), () -> chatId, Duration.ofMillis(500));
+                new TelegramApi(baseUrl() + "/", TOKEN),
+                () -> chatId,
+                new InstanceName(instance),
+                Duration.ofMillis(500));
+    }
+
+    private String sentText() {
+        return Stream.of(requestBody.get().split("&"))
+                .filter(pair -> pair.startsWith("text="))
+                .map(pair -> URLDecoder.decode(pair.substring("text=".length()), StandardCharsets.UTF_8))
+                .findFirst()
+                .orElseThrow();
     }
 
     @Test
@@ -89,16 +106,27 @@ class TelegramNotificationSenderTest {
     }
 
     @Test
+    void aCopyThatIsNotTheServerStartsEveryMessageWithItsName() {
+        sender("987654", "").send("Quá hạn: 0 việc");
+        assertThat(sentText()).isEqualTo("[dev] Quá hạn: 0 việc");
+
+        requestCount.set(0);
+        sender("987654", "pis-dev-2").send(("x".repeat(2047) + "\n").repeat(3));
+        assertThat(requestCount.get()).isEqualTo(3); // khong co nhan thi hai dong vua mot tin
+        assertThat(sentText()).startsWith("[pis-dev-2] x").hasSizeLessThanOrEqualTo(4096);
+    }
+
+    @Test
     void aLongTextIsCutBetweenLinesWithoutLosingAny() {
         String text = IntStream.range(0, 100).mapToObj(i -> "• việc " + i + " " + "x".repeat(150))
                 .collect(Collectors.joining("\n"));
 
-        List<String> parts = TelegramNotificationSender.parts(text);
+        List<String> parts = TelegramNotificationSender.parts(text, 4096);
 
         assertThat(parts).hasSize(4).allSatisfy(part -> assertThat(part).hasSizeBetween(1, 4096).startsWith("• việc "));
         assertThat(String.join("\n", parts)).isEqualTo(text);
-        assertThat(TelegramNotificationSender.parts("một dòng")).containsExactly("một dòng");
-        assertThat(TelegramNotificationSender.parts("x".repeat(4096))).hasSize(1);
+        assertThat(TelegramNotificationSender.parts("một dòng", 4096)).containsExactly("một dòng");
+        assertThat(TelegramNotificationSender.parts("x".repeat(4096), 4096)).hasSize(1);
     }
 
     @Test
@@ -150,7 +178,10 @@ class TelegramNotificationSenderTest {
             closedPort = socket.getLocalPort();
         }
         TelegramNotificationSender refused = new TelegramNotificationSender(
-                new TelegramApi("http://127.0.0.1:" + closedPort, TOKEN), () -> "987654", Duration.ofSeconds(2));
+                new TelegramApi("http://127.0.0.1:" + closedPort, TOKEN),
+                () -> "987654",
+                new InstanceName("server"),
+                Duration.ofSeconds(2));
 
         SendResult result = refused.send("x");
 

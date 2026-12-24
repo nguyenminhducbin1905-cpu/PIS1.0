@@ -3,6 +3,7 @@ package dh13c4.minhduc.backend.data;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dh13c4.minhduc.backend.instance.InstanceName;
 import dh13c4.minhduc.backend.reminder.TelegramNotificationSender;
 import org.junit.jupiter.api.Test;
 
@@ -14,7 +15,8 @@ class DataWipeServiceTest {
 
     @Test
     void offRefusesBeforeLookingAtTheNameOrThePassword() {
-        DataWipeService service = new DataWipeService(new DataWipeSettings(false, ""), null, null, null);
+        DataWipeService service =
+                new DataWipeService(new DataWipeSettings(false, new InstanceName("")), null, null, null);
 
         assertThatThrownBy(() -> service.wipe("chu", "sai", "sai"))
                 .isInstanceOfSatisfying(DataWipeRejectedException.class,
@@ -24,7 +26,8 @@ class DataWipeServiceTest {
 
     @Test
     void aWrongNameIsRefusedBeforeThePasswordIsChecked() {
-        DataWipeService service = new DataWipeService(new DataWipeSettings(true, "server"), null, null, null);
+        DataWipeService service =
+                new DataWipeService(new DataWipeSettings(true, new InstanceName("server")), null, null, null);
 
         for (String name : new String[] {"dev", "Server", "server ", ""}) {
             assertThatThrownBy(() -> service.wipe("chu", "sai", name))

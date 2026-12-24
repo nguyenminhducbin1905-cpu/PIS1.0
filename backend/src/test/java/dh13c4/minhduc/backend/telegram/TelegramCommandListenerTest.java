@@ -6,6 +6,7 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import dh13c4.minhduc.backend.instance.InstanceName;
 import dh13c4.minhduc.backend.reminder.SendResult;
 import dh13c4.minhduc.backend.reminder.TelegramApi;
 import dh13c4.minhduc.backend.reminder.TelegramNotificationSender;
@@ -37,8 +38,8 @@ class TelegramCommandListenerTest {
         when(answers.answer(new TelegramAsk(TelegramCommand.TODAY, null))).thenReturn("du lieu hom nay");
         try (FakeTelegram telegram = new FakeTelegram(Duration.ofSeconds(20))) {
             TelegramApi api = new TelegramApi(telegram.baseUrl(), FakeTelegram.TOKEN);
-            TelegramCommandListener listener =
-                    new TelegramCommandListener(new TelegramNotificationSender(api, () -> OWNER), owner, answers);
+            TelegramCommandListener listener = new TelegramCommandListener(
+                    new TelegramNotificationSender(api, () -> OWNER, new InstanceName("server")), owner, answers);
 
             listener.start();
             telegram.receive(1, OWNER, "/homnay");

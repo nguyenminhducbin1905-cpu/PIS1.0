@@ -288,9 +288,10 @@ Danh sách nằm ở **một chỗ** trong mã, theo **thứ tự khóa ngoại*
 
 **D6. Tóm tắt.** Trả số dòng từng bảng theo thứ tự D1 (cả `app_user`), Xóa toàn bộ đang bật hay tắt, và tên môi trường (D7) khi đang bật (tắt thì rỗng).
 
-**D7. Bật và tắt Xóa toàn bộ.**
+**D7. Tên môi trường, bật và tắt Xóa toàn bộ.** **[Sửa 24/12/2026]**
+* Biến `APP_INSTANCE_NAME`: tên môi trường, chữ thường không dấu, số và gạch ngang, 2 đến 20 ký tự; sai dạng thì app không khởi động. Bản thật là `server`, do `docker-compose.prod.yml` đặt sẵn. Để trống thì là `dev`: quên đặt tên thì bản đó bị coi là bản thử, không bao giờ bị nhầm là bản thật.
+* **Nhãn.** Môi trường khác `server` thì mọi tin Telegram (nhắc việc, trả lời lệnh, câu xã giao, tin buổi sáng) mở đầu bằng tên trong ngoặc vuông, ví dụ `[dev]`, và thanh đầu trang web hiện tên đó (giao diện hỏi `GET /api/instance`, cần token). Bản thật không hiện gì. Lý do: ngày 24/12/2026 bản dev dùng chung bot với máy chủ nên trả lời bằng dữ liệu thử, mà nhìn tin nhắn thì không phân biệt được.
 * Biến `APP_DATA_WIPE_ENABLED`, **mặc định tắt trong mã**: thiếu biến thì rơi về phía an toàn. Dev bật trong `.env`; cấu hình test bật; `app.env` của bản thật để tắt và chỉ bật tạm khi cần (D12).
-* Biến `APP_INSTANCE_NAME`: tên môi trường, chữ thường không dấu, số và gạch ngang, 2 đến 20 ký tự (ví dụ `dev`, `server`). **Bắt buộc khi bật**: bật mà thiếu hoặc sai dạng thì app không khởi động. Tắt thì không cần.
 * Đang bật thì app ghi một dòng `WARN` lúc khởi động, kèm tên môi trường.
 * Rủi ro chính của "bật tạm" là quên tắt: script kiểm `app.env` lúc phát hành **từ chối phát hành** khi `APP_DATA_WIPE_ENABLED` có giá trị khác `false` hoặc rỗng (và từ chối biến lặp hai lần, như các biến khác).
 * Endpoint xóa **luôn có** trong tài liệu API, bật hay tắt cũng vậy, để kiểu sinh ra cho giao diện (`gen:api`) không phụ thuộc `.env` của từng máy.
@@ -319,9 +320,9 @@ Gõ tên môi trường thay cho một câu cố định: câu cố định dễ
 
 **D12. Quy trình xóa trên máy chủ** (ghi vào README ở bước phát hành):
 1. Chạy backup ngay (`sudo systemctl start pis-backup.service`) và kiểm báo thành công.
-2. Thêm `APP_DATA_WIPE_ENABLED=true` và `APP_INSTANCE_NAME=server` vào `app.env`, tạo lại container app.
+2. Thêm `APP_DATA_WIPE_ENABLED=true` vào `app.env`, tạo lại container app (tên `server` đã có sẵn, D7).
 3. Xóa trên trang Dữ liệu, chờ trang tự kiểm lại số dòng (D10).
-4. Bỏ hai dòng đó khỏi `app.env`, tạo lại container app. Quên bước này thì lần phát hành sau bị chặn (D7).
+4. Bỏ dòng đó khỏi `app.env`, tạo lại container app. Quên bước này thì lần phát hành sau bị chặn (D7).
 
 Xóa nhầm thì khôi phục bản dump của bước 1 theo mục "Quay lui" của README; dữ liệu nhập sau thời điểm dump sẽ mất.
 
@@ -388,12 +389,12 @@ Ba lệnh chỉ đọc của FR-TG-02. Không cần AI, nên vẫn trả lời k
 **TG4. Nhận tin.**
 * Long polling `getUpdates` trên một luồng riêng: Telegram giữ câu hỏi tối đa 30 giây, chỉ nhận loại `message`. Máy chủ chỉ gọi ra, không mở cổng nào.
 * Chạy khi `app.notify.sender=telegram` và `app.telegram.commands.enabled=true` (mặc định). Đặt `false` thì chỉ tắt phần nhận lệnh, nhắc việc vẫn gửi.
-* Một bot chỉ được có **một** nơi đọc. Hai nơi cùng đọc thì Telegram báo 409 và lệnh có thể rơi vào máy dev, nên dev dùng một bot riêng.
+* Một bot chỉ được có **một** nơi đọc. Hai nơi cùng đọc thì Telegram báo 409 và lệnh có thể rơi vào máy dev, nên dev dùng một bot riêng. Tin từ dev có nhãn môi trường (D7).
 * Tin gửi lúc máy tắt: Telegram giữ tối đa 24 giờ. Máy bật lại thì bot trả lời bằng số liệu lúc đó. Trong một lần đọc, lệnh giống nhau chỉ trả lời một lần.
 * Trả lời xong mới xác nhận đã đọc. App sập giữa chừng thì lệnh được trả lời lại: thà trùng còn hơn mất, như R12.
 * App tự đặt menu ba lệnh (`setMyCommands`), chỉ cho cuộc trò chuyện với chủ; người lạ mở bot không thấy.
 
-**TG5. Dạng tin.** Chữ thường như R12. Chỉ có tên, giờ, trạng thái, ưu tiên cao, task cha và task chặn. **Không** có mô tả và địa điểm, vì tin nằm trên máy chủ của Telegram. Dài quá 4.096 ký tự (giới hạn của Telegram) thì cắt theo dòng thành nhiều tin, không bỏ dòng nào.
+**TG5. Dạng tin.** Chữ thường như R12. Chỉ có tên, giờ, trạng thái, ưu tiên cao, task cha và task chặn. **Không** có mô tả và địa điểm, vì tin nằm trên máy chủ của Telegram. Dài quá 4.096 ký tự (giới hạn của Telegram) thì cắt theo dòng thành nhiều tin, không bỏ dòng nào; tin nào cũng có nhãn môi trường (D7).
 
 **TG6. Khi lỗi.**
 * Không đọc được tin (mất mạng, 409, 429, 5xx): chờ 5 giây rồi thử lại, gấp đôi sau mỗi lần lỗi liên tiếp, tối đa 5 phút; với 429 chờ ít nhất `retry_after`. Chỉ ghi log khi lỗi khác lần trước và khi đọc lại được.

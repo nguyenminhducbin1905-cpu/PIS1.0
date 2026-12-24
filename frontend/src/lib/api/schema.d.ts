@@ -532,6 +532,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/instance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["instance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/events/agenda": {
         parameters: {
             query?: never;
@@ -963,6 +979,9 @@ export interface components {
         ReminderAttentionResponse: {
             failed: components["schemas"]["ReminderAttentionItem"][];
             skippedLate: components["schemas"]["ReminderAttentionItem"][];
+        };
+        InstanceResponse: {
+            label?: string;
         };
         AgendaDayResponse: {
             /** Format: date */
@@ -2242,6 +2261,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ReminderAttentionResponse"];
+                };
+            };
+        };
+    };
+    instance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InstanceResponse"];
                 };
             };
         };

@@ -40,6 +40,8 @@ services:
         condition: service_healthy
     env_file: app.env
     environment:
+      # Chi ban that ten la "server". Ban nao khac thi gan ten minh vao tin Telegram va trang web (SRS D7).
+      APP_INSTANCE_NAME: server
       POSTGRES_HOST: db
       POSTGRES_PORT: "5432"
       TZ: Asia/Ho_Chi_Minh
