@@ -167,8 +167,8 @@ Vì câu hai ý yếu như vậy, cách điền phiếu cho loại câu này đ�
 
 1. **Xong 24/12/2026.** Thử năm cách trên câu luyện bằng lệnh 7. Luật ghi sẵn ở dưới chọn cách 5.
 2. **Xong 24/12/2026, commit `537609f`.** Chốt cách 5: hàm `asks()` trong `reader.py` và `one_by_one()` trong `spike.py`. Từ đây không sửa hai hàm đó, cũng không sửa prompt.
-3. **Xong 24/12/2026.** Người khác viết 20 câu mới từ tình huống cho sẵn: 15 câu hai ý và 5 câu hỏi nhiều vế về cùng một thứ. Claude dán nhãn, lưu vào `asks/test.json`, chưa chạy luật cắt hay mô hình trên các câu này. Khóa bằng commit chứa chính dòng này.
-4. Chạy lại lệnh 4 cho cả hai mô hình. Lệnh này đo cách cũ và cách mới cạnh nhau. Bằng chứng chính là 20 câu mới; 30 câu chính thức dùng để so trước và sau.
+3. **Xong 24/12/2026.** Người khác viết 20 câu mới từ tình huống cho sẵn: 15 câu hai ý và 5 câu hỏi nhiều vế về cùng một thứ. Claude dán nhãn, lưu vào `asks/test.json`, chưa chạy luật cắt hay mô hình trên các câu này. Khóa ở commit `9cc4c02`, trước khi đo.
+4. **Xong 24/12/2026.** Chạy lại lệnh 4, đúng một lần, cho cả hai mô hình. Lệnh này đo cách cũ và cách mới cạnh nhau. Bằng chứng chính là 20 câu mới; 30 câu chính thức dùng để so trước và sau. Kết quả: giữ cách 5, số liệu ở cuối mục này.
 5. Báo cáo ghi cả điểm trước và sau khi đổi, và nói rõ việc đổi được quyết định sau khi xem điểm theo loại câu.
 
 | | Cách | Phải thêm gì |
@@ -222,6 +222,29 @@ Vì câu hai ý yếu như vậy, cách điền phiếu cho loại câu này đ�
 * Câu chỉ hỏi một ý nhưng phải ghép hai nguồn mới trả lời được.
 
 Điểm yếu cần ghi vào báo cáo: người viết luật và câu luyện (Claude) đã biết 30 câu chấm điểm. Vì vậy điểm đo lại trên 30 câu đó chỉ để so trước và sau.
+
+**Kết quả đo chính thức của cách 5** (24/12/2026, file `results/slip-official-20261224-160533`). Mỗi ô: có dấu / không dấu, cách cũ → cách mới.
+
+| | `qwen3:4b-instruct` | `qwen3.5:4b` |
+|---|---|---|
+| 15 câu hai ý mới | 11 / 9 → 11 / 13 | 11 / 7 → 12 / 9 |
+| 15 câu hai ý mới, tìm thấy cả điều cần tìm | 11 / 8 → 11 / 11 | 11 / 4 → 12 / 6 |
+| 5 câu nhiều vế mới | 5 / 5 → 5 / 5 | 4 / 3 → 4 / 3 |
+| 30 câu chính thức | 25 / 22 → 24 / 23 | 25 / 22 → 25 / 22 |
+| Trong đó 6 câu hai ý (`BOTH`) | 3 / 1 → 3 / 3 | 3 / 1 → 3 / 1 |
+| Trong đó 24 câu còn lại | 22 / 21 → 21 / 20 | 22 / 21 → 22 / 21 |
+
+* **Giữ cách 5.** Trên 15 câu hai ý mới, cộng hai mô hình, số lượt đúng từ 38 lên 45 trên 60 (được 9, mất 2). 5 câu nhiều vế không mất lượt nào. Bộ luyện đoán đúng mức tăng này: 61% lên 75%, trên câu mới là 63% lên 75%.
+* **Mới là dấu hiệu tốt, chưa phải bằng chứng chắc.** Tính theo câu thì 7 câu tốt hơn, 1 câu kém hơn, 7 câu như cũ (kiểm định dấu hai phía, p = 0,07). Khoảng tin cậy 95% (Wilson) của 11/15 là 48 đến 89%, của 13/15 là 62 đến 96%. Trước khi đo không đặt mức phải đạt, nên báo cáo ghi việc giữ cách 5 là một nhận định.
+* **Phần được gần như chỉ ở câu không dấu:** 16 lên 22 trên 30 lượt. Câu có dấu là 22 và 23.
+* **Trên 30 câu chính thức thì hòa,** 94 trên 120 lượt ở cả hai cách. Câu hai ý được 2 lượt, câu còn lại mất 2 lượt. Luật cắt chia đúng hai phần ở cả 15 câu mới, nhưng chỉ ở 3 trên 6 câu hai ý chính thức. Bộ mới dễ cắt hơn, đúng như giới hạn đã ghi trước khi đo.
+* **Lỗi còn lại chủ yếu là 4B không biết phải tìm trong Memory.** Cách mới còn sai 44 trên 200 phiếu, trong đó 31 phiếu cần `SEARCH` mà không có: 4B bỏ mất ý đó (8) hoặc chọn hàm khác (`AGENDA` 8, `TODAY` 6, `NONE` 5, `STATS` 3, `TASKS` 1). Cắt câu không chữa được lỗi này.
+* **Mốc 25/30 của bước 7 còn ít dư.** Với bản có dấu, số phiếu sai làm hỏng câu trả lời là 3 (`qwen3:4b-instruct`) và 4 (`qwen3.5:4b`), như ngày 23/12, nên C3 cao nhất được 27 và 26 trên 30. Bản không dấu thì mức cao nhất của `qwen3:4b-instruct` từ 24 lên 26, của `qwen3.5:4b` vẫn là 23. Phiếu thừa một lời gọi mà đủ ý thì không tính là hỏng.
+* **Đáng thử ở bước 7: Java luôn tìm thêm trong Memory,** kể cả khi phiếu không có `SEARCH`. Tính trên giấy, mức cao nhất của bản có dấu khi đó là 29 và 28. Chưa chốt, phải thử trên câu luyện trước.
+* **`qwen3:4b-instruct` hơn trên câu mới,** 34 so với 28 trên 40 lượt; trên 30 câu chính thức thì hòa, 47 trên 60. Vẫn chọn mô hình ở bước 7, sau khi so phần viết câu trả lời.
+* **Đo lại ra đúng điểm cũ.** Cách cũ trên 30 câu chính thức đúng sai y hệt ngày 23/12 ở cả 360 lượt; 7 lượt đổi vài chữ trong từ khóa.
+* **Không lấy thời gian của lần đo này làm tốc độ bình thường.** Tới khoảng 16:01, máy bàn chỉ viết được khoảng 13 token mỗi giây, còn bình thường là 48 đến 51; nhiều khả năng vì card phải chia cho chương trình khác. Mô hình vẫn nằm trên card, vì tốc độ trở lại mà không phải nạp lại. Lúc chậm như vậy, câu bị cắt mất 4,3 giây (`qwen3:4b-instruct`) và 6,7 giây (`qwen3.5:4b`) để có phiếu, thay cho 1,3 và 2,0 giây.
+* Vẫn chỉ đếm lỗi theo loại, chưa ai xem câu chấm điểm nào sai.
 
 **Hai lỗi của bộ đọc thời gian** lộ ra khi soạn câu luyện, đã sửa ngày 24/12/2026: "mấy hôm nay" bị đọc thành hôm nay, và "thứ Bảy với Chủ nhật" chỉ lấy thứ Bảy. Mọi câu trong các bộ cũ vẫn đọc ra đúng như lần đo chính thức.
 

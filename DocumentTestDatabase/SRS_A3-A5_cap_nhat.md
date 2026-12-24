@@ -189,6 +189,7 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
 17. PIS 2.0: bot nói giọng quản gia ("tôi" và "cậu chủ"), trả lời câu xã giao và tự gửi tin buổi sáng (QG1 đến QG5). Tin buổi sáng là phần tóm tắt của FR-PRO-01, làm sớm vì không cần AI; phần gợi ý ưu tiên vẫn để PIS 3.0. `/tre` kể thêm việc quá hạn gắn với một sự kiện hôm nay (23/12/2026).
 18. D7: bản không phải máy chủ ghi tên môi trường ở đầu mọi tin Telegram và trên thanh đầu trang web; không đặt tên thì là `dev` (24/12/2026).
 19. PIS 2.0: thêm luật cho worker AI (H10), kèm một **thay đổi so với đề cương**. Đề cương ghi AI Worker (FastAPI, pgvector) lo cả nạp, lập chỉ mục và truy xuất. Nay worker không vào CSDL: nó tạo vector và viết câu trả lời, còn Java lưu vào pgvector và tìm (H5). Hai căn cứ: phải tìm cả theo chữ, mà tiêu đề và mô tả của task, sự kiện nằm ở schema `core`, nơi BR-21 không cho worker đọc (số đo ở H5); và worker sẽ giữ khóa Claude. pgvector vẫn lưu và tìm vector trong PostgreSQL, chỉ đổi bên gọi (24/12/2026).
+20. PIS 2.0: sửa H1, câu hỏi hai ý thì Java cắt ra và hỏi 4B từng ý, thay cho hỏi cả câu một lần. Đã đo trên 20 câu mới do người khác viết (24/12/2026).
 
 ---
 
@@ -443,7 +444,9 @@ Số việc tính cả việc gắn với một sự kiện hôm nay, vì trang 
 
 Nguyên tắc: Java tính, AI diễn giải, không bịa. Mô hình 4B đọc câu hỏi và điền một **phiếu**; Java kiểm phiếu, chạy và in kết quả. Các số ghi "đề xuất" chốt lại sau Spike (bước 3 của tài liệu tổng quan phần AI).
 
-**H1. Phiếu.** 4B trả một phiếu JSON theo khuôn cố định, gồm một hoặc hai lời gọi (hai lời gọi dành cho câu cần cả dữ liệu công việc lẫn Memory). Mỗi lời gọi có: hàm (H2), Project và từ khóa (tùy chọn). Phiếu **không** có thời gian, Java tự đọc từ câu hỏi (H3). Câu xã giao thì Java trả lời luôn, không hỏi 4B (QG5). Trước khi hỏi 4B, Java viết đủ chữ viết tắt (`k` thành "không", `t2` thành "thứ Hai"). Tên Project chọn từ danh sách Java đưa vào khuôn, không gõ tự do. Java kiểm lại phiếu; sai khuôn thì xử lý như `NONE`. Ví dụ: `{"calls":[{"fn":"AGENDA","project":"Nhà trọ"},{"fn":"SEARCH","keyword":"bác Sơn thu tiền ngày nào"}]}`.
+**H1. Phiếu** (sửa 24/12/2026). 4B trả một phiếu JSON theo khuôn cố định, gồm một hoặc hai lời gọi (hai lời gọi dành cho câu cần cả dữ liệu công việc lẫn Memory). Mỗi lời gọi có: hàm (H2), Project và từ khóa (tùy chọn). Phiếu **không** có thời gian, Java tự đọc từ câu hỏi (H3). Câu xã giao thì Java trả lời luôn, không hỏi 4B (QG5). Trước khi hỏi 4B, Java viết đủ chữ viết tắt (`k` thành "không", `t2` thành "thứ Hai"). Tên Project chọn từ danh sách Java đưa vào khuôn, không gõ tự do. Java kiểm lại phiếu; sai khuôn thì xử lý như `NONE`. Ví dụ: `{"calls":[{"fn":"AGENDA","project":"Nhà trọ"},{"fn":"SEARCH","keyword":"bác Sơn thu tiền ngày nào"}]}`.
+* **Câu hỏi hai ý** ("Mai mình có lịch gì, và cô dặn mang theo gì?"): Java cắt câu bằng luật cố định, hỏi 4B riêng từng ý và đọc thời gian trong chính ý đó. Các ý ra đúng hai lời gọi, một `SEARCH` và một hàm dữ liệu công việc, thì ghép lại. Mọi trường hợp khác thì hỏi 4B cả câu và dùng phiếu đó. Bản mẫu là `asks()` trong `experiment/reader.py`; lớp Java phải qua đúng các bài `asks` trong `experiment/reader.json`.
+* Căn cứ: đo ngày 24/12/2026 trên 20 câu mới do người khác viết. Câu hai ý đúng từ 38 lên 45 trên 60 lượt; câu hỏi nhiều vế về cùng một thứ không mất lượt nào. Trên 30 câu chính thức thì hòa, 94 trên 120 lượt. Việc đổi được quyết định sau khi đã xem điểm theo loại câu, nên báo cáo phải ghi cả điểm trước và sau (`experiment/README.md`).
 
 **H2. Hàm đọc.** Chỉ đọc, và gọi lại service có sẵn để web, Telegram và AI dùng chung một luật:
 
