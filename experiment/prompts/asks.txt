@@ -1,0 +1,2 @@
+
+Trước khi chọn hàm, điền asks: chép lại từng ý được hỏi trong câu, mỗi ý một câu ngắn, đủ nghĩa, viết có dấu. Bỏ lời kể và lời than. Hỏi thêm về cùng một điều (mấy giờ, ở đâu, việc nào gấp) thì vẫn là một ý. Có hai ý thì calls phải đủ hai lời gọi, theo đúng thứ tự của asks.

@@ -1,4 +1,4 @@
-"""Java doc cau hoi truoc khi hoi 4B (SRS H3): viet du chu viet tat va doc thoi gian.
+"""Java doc cau hoi truoc khi hoi 4B (SRS H3): viet du chu viet tat, doc thoi gian va dem so y duoc hoi.
 
 4B hay sai o phan thoi gian, nhat la cau khong dau, trong khi cach noi thoi gian la mot tap dong nen luat co dinh doc chac hon.
 Lop Java o buoc 6 lam dung cac luat nay va phai qua cung bo bai kiem reader.json. Chay bo bai: python experiment/reader.py
@@ -142,20 +142,22 @@ RULES = [  # (mau, ham doi ra khoang ngay). Hai mau khop cung cho thi lay mau da
 
 
 RANGE = re.compile(r" (?:-|(?:cho )?(?:đến|den|tới|toi)(?: hết| het)?) ")
-JOIN = re.compile(r"[ ,]*(?:và|va|hay|hoặc|hoac)?[ ,]*")
+JOIN = re.compile(r"[ ,]*(?:và|va|với|voi|hay|hoặc|hoac)?[ ,]*")
 UNTIL = re.compile(r"(?:^| )(?:đến|den|trước|truoc)(?: hết| het)? $")
 
 
 def not_time(question, found):
-    """'bản nháp thứ hai', 'chị Mai', 'mỗi ngày 30 phút', 'từ trước tới nay' khong phai thoi gian."""
+    """'bản nháp thứ hai', 'chị Mai', 'mỗi ngày 30 phút', 'từ trước tới nay', 'mấy hôm nay' khong phai thoi gian doc duoc."""
     words, said = strip_marks(question[:found.start()]).split(), strip_marks(found[0])
     before = words[-1] if words else ""
     if said.startswith("thu "):
         return before in ORDINAL or words[-2:-1] == ["ban"]  # 'bản nháp thứ hai'
     if said == "mai":
         return before in ("chi", "co", "em", "ban", "anh", "bac", "di", "ba", "gap", "cung", "voi") or (words and question[found.start()].isupper())
-    if said == "toi nay":
-        return before in ("truoc", "xua", "do", "dau")
+    if said == "toi nay" and before in ("truoc", "xua", "do", "dau"):
+        return True
+    if said.endswith(" nay") and before == "may":
+        return True  # 'mấy hôm nay', 'mấy tuần nay': khong phai rieng hom nay, tuan nay
     return said.startswith("ngay ") and said[5:].isdigit() and before in ("moi", "mot", "hang")
 
 
@@ -186,6 +188,39 @@ def read_times(question, today, past=False):
         last_end = at
 
 
+# Tu de hoi. 'gì đó', 'năm nào cũng', 'mấy hôm nay' khong phai dang hoi; 'không', 'chưa' chi la hoi khi dung cuoi ve
+ASK = re.compile("|".join(rule(words).pattern for words in (
+    r"(?:gì|nào|ai|sao)(?! (?:đó|cũng))|đâu(?! (?:đó|cũng|tuần|tháng|năm|việc|tiên))|nhiêu|bao (?:lâu|giờ|xa)",
+    r"mấy(?! (?:(?:hôm|bữa|ngày|tuần|tháng) (?:nay|này|trước|qua|vừa|gần)|ảnh|tính|giặt))",
+    r"cho (?:\w+ )?(?:xem|biết|hỏi|xin)|nhắc lại|liệt kê|check|tìm",
+    r"(?:không|chưa)(?: (?:vậy|nhỉ|ta|ha|hả|nữa|hen|nhé|á|ạ|nè|trời))*[^\w]*$")))
+CUT = re.compile(r"[?!;\n]|\.(?=\s)|(?<!\d),|,(?!\d)|%s|(?=%s)" % (rule("và|rồi|đồng thời|với lại|với cả").pattern, rule("còn").pattern))
+
+
+def asks(question):
+    """Cac y duoc hoi trong cau, theo thu tu; mot y thi tra nguyen cau. 'Mai có lịch gì, cô Thảo dặn gì' la hai y.
+
+    Ve khong hoi gi ('dạo này lười quá') di voi ve sau, dung cuoi cau thi di voi ve truoc. Ve hoi cut ngan ('lúc mấy giờ') la hoi them cua ve truoc.
+    """
+    question = unicodedata.normalize("NFC", question)
+    text, asked, start, waiting = question.lower(), [], 0, None
+    for end, following in [cut.span() for cut in CUT.finditer(text)] + [(len(text), len(text))]:
+        piece = text[start:end]
+        if piece.strip():
+            begin = start if waiting is None else waiting
+            waiting = None
+            if not ASK.search(piece):
+                waiting = begin
+            elif asked and len(piece.split()) < 4:
+                asked[-1][1] = end
+            else:
+                asked.append([begin, end])
+        start = following
+    if waiting is not None and asked:
+        asked[-1][1] = len(text)
+    return [question[begin:end].strip(" ,.") for begin, end in asked] if len(asked) > 1 else [question]
+
+
 def failures():
     """Cac bai trong reader.json ma bo doc lam sai."""
     cases = json.loads(Path(__file__).with_name("reader.json").read_text(encoding="utf-8"))
@@ -194,9 +229,13 @@ def failures():
         found = [[day.isoformat() for day in span] for span in found]
         if found != case["times"]:
             yield "%s: phải ra %s, đang ra %s" % (case["text"], case["times"], found)
+    for case in cases["asks"]:
+        found = asks(expand(case["text"]))
+        if found != case["asks"]:
+            yield "%s: phải tách thành %s, đang ra %s" % (case["text"], case["asks"], found)
 
 
 if __name__ == "__main__":
     wrong = list(failures())
-    print("\n".join(wrong) or "Bộ đọc thời gian qua hết các bài")
+    print("\n".join(wrong) or "Bộ đọc câu hỏi qua hết các bài")
     raise SystemExit(bool(wrong))

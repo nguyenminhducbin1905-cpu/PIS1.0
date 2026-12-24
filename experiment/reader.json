@@ -1,5 +1,5 @@
 {
- "note": "Bài kiểm bộ đọc thời gian (SRS H3). Lớp Java ở bước 6 phải qua đúng các bài này. Hôm nay là thứ Tư 16/12/2026.",
+ "note": "Bài kiểm bộ đọc câu hỏi (SRS H3): cases là khoảng thời gian, asks là các ý được hỏi. Lớp Java ở bước 6 phải qua đúng các bài này. Hôm nay là thứ Tư 16/12/2026.",
  "today": "2026-12-16",
  "cases": [
   {"text": "Hôm nay còn việc gì?", "times": [["2026-12-16", "2026-12-16"]]},
@@ -109,6 +109,37 @@
   {"text": "Mai mốt có gì không?", "times": []},
   {"text": "mua thu nam nay la gi", "times": []},
   {"text": "Tuần này mình xong mấy việc, và tuần sau có hạn gì?", "times": [["2026-12-14", "2026-12-20"], ["2026-12-21", "2026-12-27"]]},
-  {"text": "Tháng này so với tháng trước mình dời hạn nhiều hơn không?", "past": true, "times": [["2026-12-01", "2026-12-31"], ["2026-11-01", "2026-11-30"]]}
+  {"text": "Tháng này so với tháng trước mình dời hạn nhiều hơn không?", "past": true, "times": [["2026-12-01", "2026-12-31"], ["2026-11-01", "2026-11-30"]]},
+  {"text": "Mấy hôm nay mình xong được bao nhiêu việc?", "past": true, "times": []},
+  {"text": "may bua nay ban qua, hom qua xong dc may viec", "past": true, "times": [["2026-12-15", "2026-12-15"]]},
+  {"text": "Mấy tuần nay mình dời hạn mấy lần?", "past": true, "times": []},
+  {"text": "Thứ Bảy với Chủ nhật này mình có bận gì không?", "times": [["2026-12-19", "2026-12-20"]]},
+  {"text": "hnay vs ngay mai co gi", "times": [["2026-12-16", "2026-12-17"]]},
+  {"text": "Mai gặp chị Hoa với thầy Bình lúc mấy giờ?", "times": [["2026-12-17", "2026-12-17"]]}
+ ],
+ "asks": [
+  {"text": "Mai mình có lịch gì?", "asks": ["Mai mình có lịch gì?"]},
+  {"text": "mưa to quá", "asks": ["mưa to quá"]},
+  {"text": "Tuần này có hạn gì với cô, và cô muốn nhận kiểu gì?", "asks": ["Tuần này có hạn gì với cô", "cô muốn nhận kiểu gì"]},
+  {"text": "mai co lich gi, thay dan mang theo gi", "asks": ["mai co lich gi", "thay dan mang theo gi"]},
+  {"text": "mai t có lịch gì ? wifi chỗ làm là gì vậy", "asks": ["mai t có lịch gì", "wifi chỗ làm là gì vậy"]},
+  {"text": "mai có lịch gì rồi cô dặn mang theo gì", "asks": ["mai có lịch gì", "cô dặn mang theo gì"]},
+  {"text": "tuan nay co han gi khong dong thoi chi Lan dan gi ve slide", "asks": ["tuan nay co han gi khong", "chi Lan dan gi ve slide"]},
+  {"text": "nhà trọ còn việc gì còn tiền nhà đóng ngày nào", "asks": ["nhà trọ còn việc gì", "còn tiền nhà đóng ngày nào"]},
+  {"text": "hôm nay còn gì phải làm không. Thầy dặn gì về slide vậy nhỉ", "asks": ["hôm nay còn gì phải làm không", "Thầy dặn gì về slide vậy nhỉ"]},
+  {"text": "cho t xem lịch tuần sau, nhắc lại lời cô dặn về trích dẫn", "asks": ["cho t xem lịch tuần sau", "nhắc lại lời cô dặn về trích dẫn"]},
+  {"text": "mai có lịch gì, cô dặn gì về slide, ai đang giữ vé xe", "asks": ["mai có lịch gì", "cô dặn gì về slide", "ai đang giữ vé xe"]},
+  {"text": "Mai họp với ai, ở đâu, lúc mấy giờ?", "asks": ["Mai họp với ai, ở đâu, lúc mấy giờ?"]},
+  {"text": "mai có lịch gì, kể cả việc nhỏ", "asks": ["mai có lịch gì, kể cả việc nhỏ"]},
+  {"text": "dạo này lười quá, hôm nay còn gì phải làm không", "asks": ["dạo này lười quá, hôm nay còn gì phải làm không"]},
+  {"text": "mấy hôm nay bận quá, mai có lịch gì", "asks": ["mấy hôm nay bận quá, mai có lịch gì"]},
+  {"text": "nghe nói cô có dặn gì đó, tuần này có hạn nào không", "asks": ["nghe nói cô có dặn gì đó, tuần này có hạn nào không"]},
+  {"text": "tháng nào cũng trễ, tháng này dời hạn mấy lần rồi", "asks": ["tháng nào cũng trễ, tháng này dời hạn mấy lần rồi"]},
+  {"text": "dau tuan sau ban lam, thang nay con han nao", "asks": ["dau tuan sau ban lam, thang nay con han nao"]},
+  {"text": "Mình chưa hiểu lắm, kế hoạch kiểm thử gồm những gì?", "asks": ["Mình chưa hiểu lắm, kế hoạch kiểm thử gồm những gì?"]},
+  {"text": "Chị Hương và anh Tuấn thích ăn gì?", "asks": ["Chị Hương và anh Tuấn thích ăn gì?"]},
+  {"text": "Thứ Bảy, Chủ nhật này có gì không?", "asks": ["Thứ Bảy, Chủ nhật này có gì không?"]},
+  {"text": "Kho có 1.200 cuốn, nặng 3,5 kg, để ở đâu?", "asks": ["Kho có 1.200 cuốn, nặng 3,5 kg, để ở đâu?"]},
+  {"text": "mua may tinh moi xong, tuan nay con viec gi", "asks": ["mua may tinh moi xong, tuan nay con viec gi"]}
  ]
 }

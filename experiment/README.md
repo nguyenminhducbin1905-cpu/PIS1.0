@@ -14,8 +14,10 @@ Dùng cho Spike (bước 3), kiểm sau khi làm chat và Memory (bước 6, 7) 
 | `questions/search.json` | 40 câu để so ba cách tìm |
 | `questions/hard.json` | 10 việc khó để chấm mù Claude với mô hình 4B |
 | `questions/tuning.json` | 40 câu chọn ngưỡng, 50 câu chỉnh prompt và các ví dụ trong prompt. **Không dùng để chấm** |
+| `asks/practice.json` | 51 câu luyện cho [câu hỏi hai ý](#câu-hỏi-hai-ý). Soạn sau khi khóa nên để ngoài `questions/`. **Không dùng để chấm** |
 | `prompts/slip.txt` | Prompt điền phiếu. Sửa ở đây khi chỉnh prompt |
-| `reader.py` | Phần Java làm trước khi hỏi 4B: viết đủ chữ viết tắt và đọc khoảng thời gian trong câu hỏi (SRS H3) |
+| `prompts/asks.txt` | Đoạn thêm vào `slip.txt` khi thử cách 4B chép các ý ra trước (lệnh 7) |
+| `reader.py` | Phần Java làm trước khi hỏi 4B: viết đủ chữ viết tắt, đọc khoảng thời gian và đếm số ý được hỏi (SRS H3) |
 | `reader.json` | Bài kiểm của `reader.py`. Lớp Java ở bước 6 phải qua đúng các bài này |
 | `check.py` | Kiểm bộ này trước khi khóa, gồm cả bài kiểm của `reader.py`: `python experiment/check.py` |
 | `spike.py` | Đo mô hình trong nhà: phiếu, cách tìm, tốc độ, VRAM. Xem mục [Đo thử](#đo-thử-bước-3) |
@@ -66,7 +68,7 @@ Ba cột cuối là câu trả lời tốt nhất mà mỗi cấu hình (SRS H8)
 
 Báo cáo riêng bản có dấu và không dấu, và riêng 10 câu không phải Claude viết. Mười câu đó thấp hơn hẳn 20 câu kia là dấu hiệu 20 câu kia quá vừa với hệ thống. Từng loại ghi dạng 6/7, không ghi phần trăm vì dưới 10 câu. Luôn kèm số câu **Sai** trên 30, vì trả lời bịa tệ hơn trả lời không biết.
 
-Mốc của bước 7, tính trên C3 với bản có dấu: đạt ít nhất **25/30** (trên 80%) và ít nhất **9/10** câu bẫy.
+Mốc của bước 7, tính trên C3 với bản có dấu: đạt ít nhất **25/30** (trên 80%) và ít nhất **9/10** câu bẫy. Mốc này đặt trước lần đo chính thức đầu tiên. Bản không dấu báo riêng, không có mốc.
 
 ## So ba cách tìm
 
@@ -99,6 +101,7 @@ Cần Python 3.10 trở lên (`python --version`; máy có nhiều bản thì th
 | 4 | `python experiment/spike.py slip --official` | Sau khi khóa | Mô hình nào điền phiếu đúng hơn trên 30 câu chấm điểm |
 | 5 | `python experiment/blind.py run` | Sau khi khóa, có khóa API Claude | Claude và mô hình trong nhà cùng làm 10 việc khó |
 | 6 | `python experiment/blind.py grade` | Sau lệnh 5 | Claude có thắng ít nhất 8/10 không |
+| 7 | `python experiment/spike.py ways` | Ngay, lúc không ai chơi game. Khoảng 25 phút | Câu hỏi hai ý nên điền phiếu theo cách nào. Chỉ dùng câu luyện |
 
 Thử lúc đang chơi game: `python experiment/spike.py slip --model <mô hình> --max 10`, rồi xem game có khựng không.
 
@@ -140,17 +143,60 @@ Rút ra từ các lần đo:
 | 10 câu người khác viết | 9 / 7 | 9 / 8 |
 | 20 câu Claude soạn | 16 / 15 | 16 / 14 |
 
-* **Hai mô hình hòa.** Không câu nào đổi phiếu giữa ba lần chạy.
+* **Hai mô hình hòa.** Không câu nào đổi phiếu giữa ba lần chạy. Nhiệt độ đặt bằng 0 nên điều này là đương nhiên, không chứng minh được là phiếu ổn định khi người dùng đổi cách hỏi.
+* **Hai mô hình sai gần như cùng những câu.** Có dấu: cùng sai 4 câu (3 câu hai ý), mỗi bên sai riêng 1 câu. Không dấu: cùng sai 6 câu (4 câu hai ý), mỗi bên sai riêng 2 câu. Vì vậy phải sửa cách điền phiếu; đổi qua lại giữa hai mô hình này không giúp được.
+* **Bỏ dấu làm hỏng thêm vài câu.** Mỗi mô hình có 4 câu đúng khi có dấu mà sai khi không dấu, và 1 câu ngược lại.
+* **Bộ đề nhỏ nên con số có biên rộng.** Khoảng tin cậy 95% (Wilson): 25/30 là 66 đến 93%, 22/30 là 56 đến 86%, 3/6 là 19 đến 81%, 1/6 là 3 đến 56%. Báo cáo phải ghi kèm.
 * **Câu hai ý là chỗ yếu, và bộ luyện đã cho con số quá đẹp.** Cùng loại câu này bộ luyện đúng 25 trên 32, bộ chính thức chỉ 8 trên 24. Bộ luyện có 8 câu hai ý, đều cùng một kiểu viết.
 * **Không thấy dấu hiệu 20 câu của Claude quá dễ:** 10 câu người khác viết không thấp hơn.
-* **Không phải phiếu sai nào cũng làm sai câu trả lời.** Câu bẫy gần mà 4B chọn `NONE` thay vì `SEARCH` thì Java vẫn trả lời "Không biết". Với bản có dấu, số phiếu sai làm hỏng câu trả lời là 3 (`qwen3:4b-instruct`) và 4 (`qwen3.5:4b`), nên C3 cao nhất được 27 và 26 trên 30.
+* **Không phải phiếu sai nào cũng làm sai câu trả lời.** Câu bẫy gần mà 4B chọn `NONE` thay vì `SEARCH` thì Java vẫn trả lời "Không biết". Với bản có dấu, số phiếu sai làm hỏng câu trả lời là 3 (`qwen3:4b-instruct`) và 4 (`qwen3.5:4b`), nên C3 cao nhất được 27 và 26 trên 30 nếu giữ nguyên cách điền phiếu này.
 * Mới đếm lỗi theo loại, chưa ai xem câu nào sai.
+
+Vì câu hai ý yếu như vậy, cách điền phiếu cho loại câu này được thử lại từ ngày 24/12/2026. Xem mục [Câu hỏi hai ý](#câu-hỏi-hai-ý).
 
 **Phiếu đúng** khi khớp một phiếu trong `slips`. Trả lời sai khuôn thì tính sai. Từ khóa không được chấm ở đây, nên một phiếu "đúng" vẫn có thể mang từ khóa sai. Lệnh `search` đo phần đó.
 
 **"Vừa nghỉ" và "đang thức":** sau 1 phút không ai hỏi, Ollama gỡ mô hình khỏi card. Câu đầu tiên sau đó phải chờ nạp lại, nên phải đo riêng. Ollama nạp từng mô hình một, nên nạp cả 4B lẫn `bge-m3` thì phải chờ hai lần. Dòng "CPU, nằm sẵn" là cách để `bge-m3` luôn ở trong RAM (1,2 GB, không tốn VRAM), khi đó chỉ còn chờ 4B.
 
 **Khóa API Claude** chỉ gõ vào cửa sổ khi `blind.py` hỏi. Script không ghi khóa ra file nào.
+
+## Câu hỏi hai ý
+
+"Mai mình có lịch gì, và cô dặn mang theo gì?" cần hai lời gọi: một cho lịch, một cho Memory. 4B hay chỉ điền lời gọi đầu. Điều này chỉ thấy rõ sau khi đo chính thức, nên nếu đổi cách điền phiếu thì là đổi **sau khi đã biết điểm**. Để kết quả vẫn đáng tin, làm đúng thứ tự sau:
+
+1. Thử năm cách trên câu luyện bằng lệnh 7, chọn theo luật ghi sẵn ở dưới.
+2. Chốt cách được chọn bằng một commit. Nếu đó là cách 1 thì dừng ở đây, không đổi gì.
+3. Nhờ người khác viết 15 câu hai ý mới từ tình huống cho sẵn, dán nhãn, khóa bằng một commit. Không ai xem các câu này trước khi xong việc 2.
+4. Đo 15 câu đó bằng cả cách cũ lẫn cách mới. Đây là bằng chứng chính.
+5. Chạy lại lệnh 4 cho cả hai mô hình. Báo cáo ghi cả điểm trước và sau khi đổi, và nói rõ việc đổi được quyết định sau khi xem điểm theo loại câu.
+
+| | Cách | Phải thêm gì |
+|---|---|---|
+| 1 | Như đang dùng | Không |
+| 2 | 4B chép các ý được hỏi ra trước, rồi mới chọn hàm | Một đoạn prompt và một trường trong phiếu |
+| 3 | Java đếm số ý. Từ hai ý thì phiếu buộc phải có hai lời gọi, trùng nhau thì bỏ một | Luật đếm ý |
+| 4 | Java đếm số ý. Từ hai ý thì dùng cách 2, còn lại như đang dùng | Luật đếm ý, prompt và trường mới |
+| 5 | Java cắt câu, hỏi 4B từng ý. Chỉ ghép khi một ý ra `SEARCH` và ý kia ra dữ liệu công việc; còn lại dùng phiếu của cả câu | Luật đếm ý, thêm một hoặc hai lời gọi 4B |
+
+**Luật chọn, viết ngày 24/12/2026, trước khi chạy.** Script tự áp luật này và in ra cách được chọn.
+
+* Một câu đúng khi phiếu đúng và đoạn cần tìm (`relevant`) nằm trong 5 đoạn đầu. Câu luyện cũ không có `relevant` nên chỉ xét phiếu.
+* Cộng số lượt đúng của cả hai mô hình và hai bản: 101 câu, 404 lượt.
+* Loại cách nào làm câu một ý đúng ít hơn cách 1 quá 5 lượt.
+* Trong các cách còn lại, tìm cách nhiều lượt đúng nhất. Cách nào kém nó không quá 5 lượt thì coi là hòa. Hòa thì chọn cách có số nhỏ hơn, vì phải thêm ít thứ hơn.
+
+**Câu luyện mới:** 31 câu hai ý, nối bằng dấu phẩy, dấu hỏi, "và", "rồi", "đồng thời", "với lại" hoặc không nối bằng gì; 12 câu hỏi nhiều vế về cùng một thứ ("mai họp với ai, lúc mấy giờ"), một lời gọi là đủ; 8 câu một ý có lời kể hoặc danh sách. Memory làm đáp án không trùng với bộ nào khác.
+
+**Luật đếm ý chưa làm được:**
+
+* Hai ý viết liền, không có dấu câu hay từ nối: "luyện ielts còn bài nào chưa làm t yếu nhất phần nào".
+* Ý thứ hai không có từ để hỏi: "cho t xem lịch ngày mai với cỡ áo của Vy".
+* Phân biệt hỏi hai thứ khác nhau với hỏi thêm về cùng một thứ. Việc này vẫn của 4B.
+* Câu chỉ hỏi một ý nhưng phải ghép hai nguồn mới trả lời được.
+
+Điểm yếu cần ghi vào báo cáo: người viết luật và câu luyện (Claude) đã biết 30 câu chấm điểm. Vì vậy điểm đo lại trên 30 câu đó chỉ để so trước và sau.
+
+**Hai lỗi của bộ đọc thời gian** lộ ra khi soạn câu luyện, đã sửa ngày 24/12/2026: "mấy hôm nay" bị đọc thành hôm nay, và "thứ Bảy với Chủ nhật" chỉ lấy thứ Bảy. Mọi câu trong các bộ cũ vẫn đọc ra đúng như lần đo chính thức.
 
 ## Luật khóa
 
