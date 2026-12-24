@@ -15,7 +15,7 @@ Dùng cho Spike (bước 3), kiểm sau khi làm chat và Memory (bước 6, 7) 
 | `questions/hard.json` | 10 việc khó để chấm mù Claude với mô hình 4B |
 | `questions/tuning.json` | 40 câu chọn ngưỡng, 50 câu chỉnh prompt và các ví dụ trong prompt. **Không dùng để chấm** |
 | `asks/practice.json` | 51 câu luyện cho [câu hỏi hai ý](#câu-hỏi-hai-ý). Soạn sau khi khóa nên để ngoài `questions/`. **Không dùng để chấm** |
-| `asks/test.json` | 20 câu mới do người khác viết, để chấm cách xử lý câu hai ý đã chọn. **Chưa có** |
+| `asks/test.json` | 20 câu mới do người khác viết (24/12/2026), để chấm cách xử lý câu hai ý đã chọn |
 | `prompts/slip.txt` | Prompt điền phiếu. Sửa ở đây khi chỉnh prompt |
 | `prompts/asks.txt` | Đoạn thêm vào `slip.txt` khi thử cách 4B chép các ý ra trước (lệnh 7) |
 | `reader.py` | Phần Java làm trước khi hỏi 4B: viết đủ chữ viết tắt, đọc khoảng thời gian và đếm số ý được hỏi (SRS H3) |
@@ -166,8 +166,8 @@ Vì câu hai ý yếu như vậy, cách điền phiếu cho loại câu này đ�
 "Mai mình có lịch gì, và cô dặn mang theo gì?" cần hai lời gọi: một cho lịch, một cho Memory. 4B hay chỉ điền lời gọi đầu. Điều này chỉ thấy rõ sau khi đo chính thức, nên nếu đổi cách điền phiếu thì là đổi **sau khi đã biết điểm**. Để kết quả vẫn đáng tin, làm đúng thứ tự sau:
 
 1. **Xong 24/12/2026.** Thử năm cách trên câu luyện bằng lệnh 7. Luật ghi sẵn ở dưới chọn cách 5.
-2. Chốt cách 5 bằng một commit: hàm `asks()` trong `reader.py` và `one_by_one()` trong `spike.py`. Sau commit này không sửa hai hàm đó, cũng không sửa prompt.
-3. Nhờ người khác viết 20 câu mới từ tình huống cho sẵn: 15 câu hai ý và 5 câu hỏi nhiều vế về cùng một thứ. Dán nhãn, lưu vào `asks/test.json`, khóa bằng một commit. Không ai xem các câu này trước khi xong việc 2.
+2. **Xong 24/12/2026, commit `537609f`.** Chốt cách 5: hàm `asks()` trong `reader.py` và `one_by_one()` trong `spike.py`. Từ đây không sửa hai hàm đó, cũng không sửa prompt.
+3. **Xong 24/12/2026.** Người khác viết 20 câu mới từ tình huống cho sẵn: 15 câu hai ý và 5 câu hỏi nhiều vế về cùng một thứ. Claude dán nhãn, lưu vào `asks/test.json`, chưa chạy luật cắt hay mô hình trên các câu này. Khóa bằng commit chứa chính dòng này.
 4. Chạy lại lệnh 4 cho cả hai mô hình. Lệnh này đo cách cũ và cách mới cạnh nhau. Bằng chứng chính là 20 câu mới; 30 câu chính thức dùng để so trước và sau.
 5. Báo cáo ghi cả điểm trước và sau khi đổi, và nói rõ việc đổi được quyết định sau khi xem điểm theo loại câu.
 
@@ -200,9 +200,19 @@ Vì câu hai ý yếu như vậy, cách điền phiếu cho loại câu này đ�
 * **Được 22 lượt, mất 4 lượt.** Câu hai ý đúng từ 95 lên 117 trên 156 lượt. Câu một ý từ 228 xuống 224 trên 248 lượt; cả 4 lượt mất đều ở câu nhiều vế của `qwen3:4b-instruct`. Vì vậy bộ câu mới có thêm 5 câu loại này.
 * **Bản có dấu của `qwen3.5:4b` gần như không đổi** (34 lên 35), vì vốn đã tốt. Phần được nằm ở `qwen3:4b-instruct` và ở câu không dấu.
 * **Câu không dấu vẫn yếu, nhưng vì lý do khác.** Với cách 5, 62 phiếu không dấu đúng thì 15 phiếu tìm không ra điều cần tìm, vì 4B thêm dấu sai vào từ khóa ("le trai" thành "lệ trai") hoặc để nguyên không dấu. Bước 7 phải tìm được cả bằng chữ không dấu.
+* **Tìm theo chữ bù đúng chỗ yếu đó.** Tìm lại bằng chính các từ khóa 4B viết ở cách 5, trong 324 đoạn, lấy 5 đoạn đầu. Câu không dấu: tìm theo nghĩa thấy 38 trên 56 lượt, tìm theo chữ thấy 50. Câu có dấu: 66 và 62 trên 66. Tìm theo chữ ở đây là full-text của PostgreSQL 16 (`simple`, nối các chữ bằng OR, xếp theo `ts_rank`), bỏ dấu cả hai bên bằng `unaccent`. `pg_trgm` (`word_similarity`) không hơn: 48 trên 56 và 59 trên 66. Cách ghép hai bên chốt ở bước 7.
 * Câu bị cắt mất 1,3 giây (`qwen3:4b-instruct`) và 2,0 giây (`qwen3.5:4b`) để có phiếu, thay cho 1,0 và 1,3 giây.
 
 **Câu luyện mới:** 31 câu hai ý, nối bằng dấu phẩy, dấu hỏi, "và", "rồi", "đồng thời", "với lại" hoặc không nối bằng gì; 12 câu hỏi nhiều vế về cùng một thứ ("mai họp với ai, lúc mấy giờ"), một lời gọi là đủ; 8 câu một ý có lời kể hoặc danh sách. Memory làm đáp án không trùng với bộ nào khác.
+
+**Nhãn của 20 câu mới** theo đúng quy ước đã dùng ở các bộ trước:
+
+* "Hôm nay còn việc gì phải làm" (A9) nhận cả `TODAY` lẫn `AGENDA` của hôm nay.
+* Hỏi hẹn gì, gặp ai trong một ngày (A5, A14) thì nhận thêm Project của cuộc hẹn đó. Hỏi "có lịch gì" thì Project phải để trống.
+* "Khóa luận dùng cỡ chữ bao nhiêu nhỉ, còn việc gì chưa xong nữa" (A2) hỏi việc còn lại của khóa luận, nên `TASKS` phải có Project Khóa luận thư viện, giống câu B5.
+* Hai vế cùng tìm trong Memory (A19) thì nhận một hoặc hai lời gọi `SEARCH`.
+
+**Giới hạn của 20 câu mới, ghi trước khi đo:** cả 20 câu đều nối hai vế bằng dấu phẩy, theo đúng thứ tự trên tờ tình huống. Dấu phẩy là chỗ luật cắt dễ nhận ra nhất, nên điểm của cách mới trên bộ này có thể cao hơn lúc dùng thật, khi người ta viết liền hoặc nối bằng từ khác. Báo cáo phải ghi điều này cạnh điểm số.
 
 **Luật đếm ý chưa làm được:**
 
