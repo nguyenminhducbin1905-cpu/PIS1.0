@@ -9,6 +9,7 @@ Hệ thống quản lý mục tiêu, dự án, công việc và lịch trình c�
 * **Xác thực:** Spring Security + JWT ký HS256, dùng module OAuth2 Resource Server của Spring (không thêm thư viện JWT riêng)
 * **Tài liệu API:** springdoc-openapi (Swagger UI), chỉ bật khi chạy profile `dev`
 * **Frontend:** React 19, TypeScript, Vite 8, Tailwind 4, shadcn/ui; React Router 8 và TanStack Query 5 (đã cài, sẽ nối vào giao diện ở bước sau); kiểu dữ liệu API sinh bằng `openapi-typescript`
+* **AI worker (PIS 2.0, mới có khung):** Python 3.14, FastAPI, chạy trong container riêng (xem mục [Worker AI](#worker-ai-pis-20))
 * **Bản chạy thật:** một cổng, Spring Boot trả luôn giao diện React; đóng gói bằng `Dockerfile` nhiều tầng (Node 24.11.0, JDK 21, JRE 21)
 * **Sao lưu:** `pg_dump` hằng đêm, mã hóa bằng age (khóa hậu lượng tử), lưu lên Backblaze B2 bằng rclone; healthchecks.io theo dõi backup và máy chủ, báo qua Telegram (xem mục [Backup](#backup))
 * **Quản trị CSDL (tùy chọn):** pgAdmin 4
@@ -70,7 +71,8 @@ Quy tắc xóa khóa ngoại (đủ 12 khóa, xem bảng trong `DocumentTestData
   * `src/lib/auth/token-store.ts`: giữ JWT trong `localStorage` (khóa `pis.accessToken`).
   * `src/features/auth/`, `src/features/tag/`, `src/features/goal/`, `src/features/project/`, `src/features/task/`, `src/features/event/`, `src/features/today/`, `src/features/data/`: trang đăng nhập, Tag, Goal, Project, Task, Lịch, Hôm nay, Dữ liệu, chia thư mục theo tính năng giống backend; `src/features/instance/` là nhãn tên môi trường; `src/features/work/` chứa phần dùng chung của Goal và Project (biểu mẫu, nhãn trạng thái, thanh tiến độ, nhóm nút hành động, làm mới chéo ba danh sách); `src/components/layout/app-layout.tsx` là khung chung có điều hướng và nút Đăng xuất.
 * `db/init/01-init-schemas.sql`: Docker chạy một lần khi tạo volume mới, để tạo schema `core`, `ai` và extension `vector`; `db/init/02-create-test-db.sql` tạo database riêng cho test `pis_test` (cùng cấu trúc khởi tạo).
-* `docker-compose.yaml`: dựng PostgreSQL (container `pis_postgres`, cổng máy chủ `5433`).
+* `worker/`: AI worker (FastAPI): `app/main.py`, `tests/`, `requirements*.in` (thư viện cần dùng), `requirements*.txt` (bản đã ghim kèm mã băm, do máy sinh), `Dockerfile` (xem mục [Worker AI](#worker-ai-pis-20)).
+* `docker-compose.yaml`: dựng PostgreSQL (container `pis_postgres`, cổng máy chủ `5433`) và worker AI (`pis_worker`, cổng `8000`, chỉ nghe ở chính máy này).
 * `Dockerfile`, `.dockerignore`: đóng gói bản chạy một cổng (giao diện nằm trong jar); `.dockerignore` chặn `.env` ở mọi cấp thư mục.
 * `deploy/`: phát hành lên máy chủ (xem mục [Phát hành lên máy chủ](#phát-hành-lên-máy-chủ)). `docker-compose.prod.yml` (compose bản thật), `release.ps1` (chạy trên laptop hoặc PC), `remote-release.sh` (chạy trên máy chủ, do `release.ps1` chép lên và gọi), `common.ps1` (hàm dùng chung của các script PowerShell), `restore-drill.ps1` (diễn tập khôi phục trên laptop), `backup/` (script sao lưu và heartbeat, 5 unit systemd, luật lifecycle B2, mẫu `backup.env`, khóa công khai age, `test/` với các lệnh giả lập).
 * `.gitattributes`: file `.sh`, `.service`, `.timer` và mọi file trong `deploy/backup/` luôn xuống dòng LF (CRLF làm bash và systemd đọc sai).
@@ -91,7 +93,7 @@ Các lệnh dưới đây dùng PowerShell trên Windows. Cần cài sẵn Docke
    Mở `.env` và đặt `POSTGRES_PASSWORD` (thay giá trị mẫu). `POSTGRES_DB` và `POSTGRES_USER` có thể giữ nguyên. Hai biến tùy chọn `POSTGRES_HOST`, `POSTGRES_PORT` mặc định là `localhost` và `5433`. Đặt thêm ba biến xác thực `APP_ADMIN_USERNAME`, `APP_ADMIN_PASSWORD`, `APP_JWT_SECRET` (xem mục [Xác thực](#xác-thực)); backend không khởi động nếu hai biến đầu để trống. Đặt `APP_NOTIFY_SENDER=log` (chế độ gửi nhắc việc, bắt buộc, xem mục [API Nhắc việc](#api-nhắc-việc)).
 2. **Dựng PostgreSQL** ở thư mục gốc dự án:
    ```powershell
-   docker compose up -d
+   docker compose up -d pg
    docker ps
    ```
    Đợi container `pis_postgres` hiện `(healthy)`. Lần đầu tiên, Docker tự tạo database `pis_db`, schema `core`, `ai` và extension `vector`.
@@ -437,6 +439,8 @@ Test dùng **database riêng `pis_test`** trong cùng container, không bao gi�
 * **Frontend:** `cd frontend; npm test` (Vitest). Test chạy với múi giờ cố ý "khó" `Pacific/Kiritimati` (UTC+14, đặt trong `vite.config.ts`), để hàm ngày nào lỡ dùng múi giờ trình duyệt sẽ lệch ngày và đỏ. `src/features/event/event-values.ts` (kiểm tra và chuyển dữ liệu form sự kiện) và `src/features/reminder/reminder-presets.ts` (nút chọn nhanh giờ nhắc) cũng có test. `src/lib/local-date.ts` là nơi **duy nhất** ở giao diện cộng trừ ngày (chuỗi `YYYY-MM-DD`, qua `Date.UTC`) và đặt nhãn giờ của lịch; trang lịch không dùng các hàm theo múi giờ trình duyệt trong `lib/format.ts`.
 * **Đặc tả chạy được của schema:** `schema/SchemaCheckConstraintsTest` ghi thẳng bằng SQL (không qua service) để chứng minh DB tự từ chối dữ liệu sai: mỗi CHECK và UNIQUE có một ca sai (kiểm mã lỗi PostgreSQL và **tên** ràng buộc) và các dòng hợp lệ ở biên. Một ca đọc danh mục `pg_constraint` và `pg_index` (chỉ mục duy nhất có điều kiện): thêm CHECK hoặc UNIQUE mới trong migration mà chưa viết đặc tả thì test đỏ. `schema/ForeignKeyDeleteRulesTest` làm tương tự cho **12 quy tắc `ON DELETE`**: mỗi quy tắc một ca (xóa dòng cha bằng SQL rồi kiểm dòng con bị xóa theo hay chỉ mất liên kết), một ca dây chuyền (xóa task cha kéo theo subtask và nhắc việc của nó, nhật ký gửi vẫn còn), và một ca so kiểu xóa thật của từng khóa ngoại trong danh mục với bản đã chốt.
 * **Bản một cổng:** `web/SpaFallbackTest` kiểm đường của giao diện trả `index.html` không cần token, file thiếu trả 404 (không phải `index.html`), `/api/...` không token trả 401 và có token trả 404, phương thức khác `GET` ngoài `/api` trả 401, `GET /actuator/health` không token trả 200 chỉ có `status` (có token thấy `db`, `diskSpace`, không có `reminderScheduler` vì test tắt bộ lập lịch), các đường actuator khác trả 401, và header bộ nhớ đệm. `reminder/ReminderSchedulerHealthIndicatorTest` là test thuần của luật 5 phút. Giao diện trong test là file mẫu `src/test/resources/static/` (không vào jar thật). `web/ApiPathConventionTest` giữ quy ước mọi controller nằm dưới `/api`.
+* **Worker AI:** từ thư mục gốc, `docker build --target test worker` (mục [Worker AI](#worker-ai-pis-20)).
+* **Luật của bản thật:** `deploy/ProdComposeTest` đọc `deploy/docker-compose.prod.yml` và giữ các luật không được sai: chỉ `app` mở cổng và chỉ ở `127.0.0.1`, worker không chung mạng với `db` và không đọc `app.env`, `app` không chờ worker.
 * **Backup:** từ thư mục gốc, `docker run --rm -v "${PWD}:/w" -w /w ubuntu:24.04 bash deploy/backup/test/run-tests.sh` (34 kiểm tra) và `.../run-heartbeat-tests.sh` (9); kiểm `app.env` của bản thật: cùng lệnh `docker run` đó với `bash deploy/test/run-app-env-tests.sh` (19). `docker`, `rclone`, `age`, `curl`, `date` là lệnh giả lập trong `deploy/backup/test/stubs/`, không chạm tới B2 hay healthchecks thật; `stubs/rclone` từ chối `copyto` thiếu `--no-check-dest`, giống B2 thật với khóa không có quyền đọc.
 * **Phiên bản Java:** `mvnw` chạy bằng JDK khác 21 thì dừng ngay (`maven-enforcer-plugin`). Kiểm tra JDK Maven đang dùng: `.\mvnw.cmd -v`. Đổi `JAVA_HOME` xong phải mở lại terminal (và IntelliJ), vì cửa sổ cũ giữ giá trị cũ.
 * Chạy lệnh trong thư mục `backend/` (nơi có `pom.xml`) để ứng dụng tìm thấy `../.env`.
@@ -483,12 +487,12 @@ Máy chủ là máy ảo Ubuntu (Hyper-V trên máy bàn), vào bằng `ssh pis`
 |---|---|---|
 | `docker-compose.yml` | Script, mỗi lần phát hành | Chép từ `deploy/docker-compose.prod.yml`. **Không sửa tay** trên máy chủ |
 | `.env` | Script | Chỉ có `PIS_VERSION=...`; Compose tự đọc, nên mọi lệnh `docker compose` gõ tay đều đúng bản đang chạy |
-| `app.env` | **Bạn**, tạo một lần, quyền `600` | Bí mật; script không bao giờ ghi đè. Cả hai service đọc qua `env_file` |
+| `app.env` | **Bạn**, tạo một lần, quyền `600` | Bí mật; script không bao giờ ghi đè. `db` và `app` đọc qua `env_file`; worker không đọc file này |
 | `init/01-init-schemas.sql` | Script | Tạo schema `core`, `ai`, extension `vector` khi volume còn trống (giống CSDL dev; không có `pis_test`) |
-| `backups/` | Script | Bản dump trước mỗi lần phát hành, giữ 10 bản gần nhất |
+| `backups/` | Script | Bản dump trước mỗi lần phát hành, giữ 10 bản gần nhất; `compose-<bản cũ>.yml` để quay lui |
 | `incoming/` | `release.ps1` | File vừa chép lên; image `.tar` bị xóa sau khi nạp |
 
-**Hai quy tắc cứng của `docker-compose.prod.yml`:** Postgres **không** có `ports` (chỉ nối nội bộ trong mạng của compose); app chỉ nghe ở `127.0.0.1:8080` và ra ngoài bằng `tailscale serve` (HTTPS). Cổng Docker mở ra ngoài sẽ vượt qua UFW. Kiểm tra: `sudo ss -ltnp | grep -E ':(5432|8080)\b'` chỉ được có `127.0.0.1:8080`. Giới hạn RAM (máy ảo 4 GB): `db` 512 MB, `app` 1 GB với `-XX:MaxRAMPercentage=70`; log xoay vòng 3 file x 10 MB; `TZ=Asia/Ho_Chi_Minh` cho log. Health check của app gọi `GET /` qua `bash /dev/tcp` (image JRE không chắc có `curl`): Spring Boot chỉ mở cổng web sau khi khởi động xong (kể cả Flyway), nên 200 nghĩa là bản mới đã lên; actuator vẫn khóa token.
+**Hai quy tắc cứng của `docker-compose.prod.yml`:** Postgres và worker **không** có `ports` (chỉ nối nội bộ trong mạng của compose); app chỉ nghe ở `127.0.0.1:8080` và ra ngoài bằng `tailscale serve` (HTTPS). Cổng Docker mở ra ngoài sẽ vượt qua UFW. Kiểm tra: `sudo ss -ltnp | grep -E ':(5432|8000|8080)\b'` chỉ được có `127.0.0.1:8080`. Giới hạn RAM (máy ảo 4 GB): `db` 512 MB, `app` 1 GB với `-XX:MaxRAMPercentage=70`, `worker` 384 MB; log xoay vòng 3 file x 10 MB; `TZ=Asia/Ho_Chi_Minh` cho log. Health check của app gọi `GET /` qua `bash /dev/tcp` (image JRE không chắc có `curl`): Spring Boot chỉ mở cổng web sau khi khởi động xong (kể cả Flyway), nên 200 nghĩa là bản mới đã lên; actuator vẫn khóa token.
 
 **Cài đặt một lần trên máy chủ** (trong `ssh pis`). Mật khẩu CSDL và khóa JWT sinh ngẫu nhiên ngay trên máy chủ, không đi qua laptop hay chat:
 ```bash
@@ -516,16 +520,17 @@ git tag v0.1.2            # HEAD phải có đúng một tag vX.Y.Z
 git push origin v0.1.2
 powershell -ExecutionPolicy Bypass -File .\deploy\release.ps1
 ```
-`release.ps1` từ chối chạy nếu HEAD không có tag hoặc phần đưa vào image (`frontend`, `backend`, `deploy`, `db/init`, `Dockerfile`, `.dockerignore`) còn thay đổi chưa commit. Nó chạy `mvnw test`, `npm test`, `npm run lint`, `docker build`, `docker save -o` (không nối ống: PowerShell 5.1 làm hỏng dữ liệu nhị phân), `scp`, rồi `ssh -t pis` chạy `remote-release.sh`. Trước đó nó kiểm tra `deploy/backup/age-recipient.txt` chỉ chứa khóa công khai. File `.tar` trên laptop luôn được xóa, kể cả khi phát hành hỏng giữa chừng. Trên máy chủ, script: kiểm tra `app.env` (quyền 600, biến bắt buộc qua `check-app-env.sh`) và đồng hồ NTP; **dump CSDL bằng cấu hình cũ** (dump rỗng thì dừng; lần đầu bỏ qua); `docker load`; cài compose, `init/`, `.env` mới; `up -d`; chờ healthy tối đa 3 phút; **cài backup và heartbeat rồi chạy thử một lần backup** (mục [Backup](#backup)); giữ 3 image `pis` mới nhất. Bạn sẽ được hỏi passphrase SSH ba lần (trừ khi bật `ssh-agent`) và mật khẩu sudo một lần. Chỉ đổi script phát hành cũng cần tag mới (bản vá, ví dụ `v0.1.1`).
+`release.ps1` từ chối chạy nếu HEAD không có tag hoặc phần đưa vào image (`frontend`, `backend`, `worker`, `deploy`, `db/init`, `Dockerfile`, `.dockerignore`) còn thay đổi chưa commit. Nó chạy `mvnw test`, `npm test`, `npm run lint`, test worker, `docker build` hai image `pis` và `pis-worker` cùng số phiên bản, `docker save -o` (không nối ống: PowerShell 5.1 làm hỏng dữ liệu nhị phân), `scp`, rồi `ssh -t pis` chạy `remote-release.sh`. Trước đó nó kiểm tra `deploy/backup/age-recipient.txt` chỉ chứa khóa công khai. File `.tar` trên laptop luôn được xóa, kể cả khi phát hành hỏng giữa chừng. Trên máy chủ, script: kiểm tra `app.env` (quyền 600, biến bắt buộc qua `check-app-env.sh`) và đồng hồ NTP; **dump CSDL bằng cấu hình cũ** (dump rỗng thì dừng; lần đầu bỏ qua); `docker load`; cất file compose cũ vào `backups/`; cài compose, `init/`, `.env` mới; bật `app` và chờ healthy tối đa 3 phút; bật worker (**hỏng thì chỉ cảnh báo**, phần còn lại vẫn lên bản mới); **cài backup và heartbeat rồi chạy thử một lần backup** (mục [Backup](#backup)); giữ 3 image mới nhất của mỗi loại và bản vừa chạy trước đó. Bạn sẽ được hỏi passphrase SSH ba lần (trừ khi bật `ssh-agent`) và mật khẩu sudo một lần. Chỉ đổi script phát hành cũng cần tag mới (bản vá, ví dụ `v0.1.1`).
 
-**Quay lui** (làm tay; script in sẵn các lệnh này kèm tên bản cũ và file dump khi bản mới không healthy). Chỉ đổi image là chưa đủ nếu migration mới đã chạy, nên đường quay lui thật là image cũ cộng bản dump ngay trước lần phát hành (dữ liệu nhập sau thời điểm dump sẽ mất):
+**Quay lui** (làm tay; script in sẵn các lệnh này kèm tên bản cũ và file dump khi bản mới không healthy). Chỉ đổi image là chưa đủ nếu migration mới đã chạy, nên đường quay lui thật là image cũ, file compose cũ và bản dump ngay trước lần phát hành (dữ liệu nhập sau thời điểm dump sẽ mất). Phải trả lại cả file compose: v0.7.1 trở về trước chưa có worker, dùng compose mới thì Docker đi tìm image `pis-worker:0.7.1` không tồn tại và không bật gì cả:
 ```bash
 cd ~/pis
 sudo docker compose stop app
 sudo docker compose cp backups/pre-<ban moi>-<thoi diem>.dump db:/tmp/pis-restore.dump
 sudo docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists /tmp/pis-restore.dump' < /dev/null
+cp backups/compose-<ban cu>.yml docker-compose.yml
 printf 'PIS_VERSION=%s\n' <ban cu> > .env
-sudo docker compose up -d
+sudo docker compose up -d --remove-orphans
 ```
 Khôi phục từ bản sao lưu hằng đêm và diễn tập khôi phục: xem mục [Backup](#backup).
 
@@ -536,6 +541,30 @@ sudo docker compose cp backups/<file>.dump db:/tmp/check.dump
 sudo docker compose exec -T db pg_restore --list /tmp/check.dump < /dev/null | head -15
 sudo docker compose exec -T db rm -f /tmp/check.dump < /dev/null
 ```
+
+### Worker AI (PIS 2.0)
+Worker là chương trình Python (FastAPI) chuyên gọi mô hình: Ollama, sau này cả Claude. Java gửi sang mọi thứ nó cần, nó trả kết quả và không lưu gì (SRS H10). Hiện mới có khung và `GET /health`; các đường `/internal/...` làm từ bước 6.
+
+**Chạy trên laptop**, ở thư mục gốc. Cần Docker Desktop, không cần cài Python:
+```powershell
+docker compose up -d --build worker
+curl.exe http://localhost:8000/health     # {"status":"UP"}
+docker compose stop worker
+```
+Tài liệu API: `http://localhost:8000/docs`. PIS 1.0 không cần worker, nên bình thường chỉ bật `pg`.
+
+**Test:** `docker build --target test worker`, chạy trong image bằng đúng các thư viện đã ghim. `release.ps1` tự chạy lệnh này trước khi build.
+
+**Thư viện** ghim cả phiên bản lẫn mã băm, vì worker sẽ giữ khóa Claude: gói tải về khác mã băm đã ghi thì build dừng. Thêm thư viện thì sửa `requirements.in` (chạy thật) hoặc `requirements-dev.in` (chỉ để test), rồi ghim lại:
+```powershell
+pip install uv
+cd worker
+uv pip compile requirements.in --universal --python-version 3.14 --generate-hashes --exclude-newer "7 days" -o requirements.txt
+uv pip compile requirements-dev.in --universal --python-version 3.14 --generate-hashes --exclude-newer "7 days" -o requirements-dev.txt
+```
+Muốn nâng các bản đang ghim thì thêm `--upgrade`. `--exclude-newer "7 days"` bỏ qua bản ra chưa đầy một tuần, để tránh bản vừa phát hành đã bị cài mã độc (LiteLLM từng bị ngày 24/3/2026).
+
+**Trên máy chủ**, worker nằm trong mạng riêng với `app`, không có đường tới Postgres và không mở cổng. Xem nhanh: `cd ~/pis && sudo docker compose ps`, cột STATUS của `worker` phải có `(healthy)`. Tắt thử: `sudo docker compose stop worker`; web, nhắc việc, Telegram và heartbeat vẫn chạy như thường. Bật lại: `sudo docker compose start worker`.
 
 ### Ollama trên máy bàn (PIS 2.0)
 AI trong nhà chạy bằng Ollama trên máy bàn, dùng chung card đồ họa (RTX 3050, 6 GB) với game. Máy ảo gọi sang qua một mạng riêng, không đi qua mạng nhà.
@@ -720,7 +749,7 @@ Trang Dữ liệu phải hiện "Xóa toàn bộ đang tắt trên máy chủ n�
 ### Làm lại CSDL từ đầu
 ```powershell
 docker compose down -v
-docker compose up -d
+docker compose up -d pg
 ```
 Lệnh `down -v` **xóa toàn bộ dữ liệu** trong volume `pis_pgdata`, gồm cả `pis_db` và `pis_test`. Chỉ dùng khi không cần giữ dữ liệu. Sau khi dựng lại, Docker tạo lại cả hai database; bảng `app_user` trống và lần khởi động backend kế tiếp tự tạo lại tài khoản chủ từ `.env`.
 

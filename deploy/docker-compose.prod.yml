@@ -2,8 +2,8 @@
 # deploy/release.ps1 chep file nay thanh ~/pis/docker-compose.yml MOI LAN PHAT HANH: khong sua tay tren may chu.
 #   ~/pis/app.env : bi mat (tao tay mot lan, quyen 600, script khong bao gio ghi de).
 #   ~/pis/.env    : chi co PIS_VERSION, do script ghi; Compose tu doc file nay de dien ${PIS_VERSION}.
-# Hai quy tac cung: Postgres KHONG mo cong nao; app chi nghe o 127.0.0.1 (ra ngoai bang "tailscale serve").
-# Cong Docker mo ra ngoai se vuot qua UFW, nen tuyet doi khong them "ports" cho db.
+# Hai quy tac cung: Postgres va worker KHONG mo cong nao; app chi nghe o 127.0.0.1 (ra ngoai bang "tailscale serve").
+# Cong Docker mo ra ngoai se vuot qua UFW, nen tuyet doi khong them "ports" cho db va worker.
 
 name: pis
 
@@ -38,6 +38,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    networks: [default, ai]
     env_file: app.env
     environment:
       # Chi ban that ten la "server". Ban nao khac thi gan ten minh vao tin Telegram va trang web (SRS D7).
@@ -58,6 +59,18 @@ services:
       start_period: 60s
     mem_limit: 1g
     logging: *default-logging
+
+  # AI worker (PIS 2.0): chi app goi duoc, qua http://worker:8000. Khong o chung mang voi db nen khong co duong nao toi
+  # CSDL (BR-21). app KHONG depends_on worker: worker tat hay hong thi PIS 1.0 van chay. Health check nam trong image.
+  worker:
+    image: pis-worker:${PIS_VERSION}
+    restart: unless-stopped
+    networks: [ai]
+    mem_limit: 384m
+    logging: *default-logging
+
+networks:
+  ai:
 
 volumes:
   pgdata:

@@ -187,6 +187,8 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
 15. PIS 2.0: sửa H1, H2, H3, H7 theo số đo của Spike. Java đọc thời gian từ câu hỏi thay cho 4B; `bge-m3` chạy bằng CPU và nằm sẵn trong RAM (23/12/2026).
 16. PIS 2.0: chốt luật ba lệnh Telegram (TG1 đến TG6). `/tuan` theo trang Lịch, có cả sự kiện, thay cho mục "7 ngày tới" của trang Hôm nay (23/12/2026).
 17. PIS 2.0: bot nói giọng quản gia ("tôi" và "cậu chủ"), trả lời câu xã giao và tự gửi tin buổi sáng (QG1 đến QG5). Tin buổi sáng là phần tóm tắt của FR-PRO-01, làm sớm vì không cần AI; phần gợi ý ưu tiên vẫn để PIS 3.0. `/tre` kể thêm việc quá hạn gắn với một sự kiện hôm nay (23/12/2026).
+18. D7: bản không phải máy chủ ghi tên môi trường ở đầu mọi tin Telegram và trên thanh đầu trang web; không đặt tên thì là `dev` (24/12/2026).
+19. PIS 2.0: thêm luật cho worker AI (H10) khi dựng khung (24/12/2026).
 
 ---
 
@@ -500,6 +502,12 @@ Dữ liệu, câu hỏi và cách chấm nằm trong thư mục `experiment/`, k
 | Tài khoản, mật khẩu băm, `chat_id`, token, nhật ký gửi tin | Không | Không bao giờ |
 
 Dòng "Không gửi" chỉ mở được khi chủ tích chọn thêm ở màn xem trước, cho đúng lần gửi đó. Dòng "Không bao giờ" không mở được. Java lọc ở một chỗ (Context Builder), dùng chung cho nút này và đường MCP (C1). Khóa Claude nằm trong `worker.env`, tách khỏi `app.env`.
+
+**H10. Worker AI** (mới 24/12/2026). Worker là chương trình Python (FastAPI) chuyên gọi mô hình. Java gửi mọi dữ liệu nó cần trong lời gọi, nó trả kết quả và không lưu gì (BR-21).
+* Không mở cổng ra ngoài: trên máy chủ chỉ app gọi được.
+* Không thấy khóa JWT, token Telegram và mật khẩu CSDL của app. File `worker.env` thêm khi có bí mật đầu tiên, tức khóa Claude (H9).
+* Tắt hoặc hỏng thì phần còn lại của PIS vẫn chạy: app không chờ worker lúc khởi động, `/actuator/health` không hỏi worker nên heartbeat không báo động, và phát hành chỉ cảnh báo.
+* **Đề xuất, chờ chốt:** worker không vào CSDL, thay cho role riêng trên schema `ai` của lộ trình cũ. Java lưu vector, tìm và đọc đoạn chữ (H5, H6); worker chỉ đổi chữ thành vector và viết câu trả lời. Lý do: tìm theo chữ cần đọc tiêu đề và mô tả của task, sự kiện, đều nằm ở schema `core`; và chương trình giữ khóa Claude thì không nên có đường tới dữ liệu.
 
 ---
 

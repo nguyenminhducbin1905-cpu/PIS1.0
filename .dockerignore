@@ -21,4 +21,5 @@ backend/src/test
 DocumentTestDatabase
 db
 experiment
+worker
 *.md

@@ -2,7 +2,8 @@
 # Chay tren may chu (may ao). deploy/release.ps1 chep file nay len ~/pis/incoming/ va goi:
 #     bash pis/incoming/remote-release.sh <phien ban>
 # Moi lan phat hanh file nay bi ghi de: khong sua tay tren may chu.
-# Thu tu: kiem tra (ca app.env va dong ho, xem check-app-env.sh) -> dump CSDL (bang cau hinh CU) -> nap image -> cai cau hinh moi -> khoi dong -> cho healthy
+# Thu tu: kiem tra (ca app.env va dong ho, xem check-app-env.sh) -> dump CSDL (bang cau hinh CU) -> nap hai image
+#   -> cai cau hinh moi -> khoi dong app, cho healthy -> khoi dong worker (hong thi chi canh bao)
 #   -> cai backup + heartbeat (deploy/backup/) va chay thu mot lan backup -> don dep.
 # Quay lui KHONG tu dong: neu migration da chay, chi doi image la chua du; script in ra cac lenh quay lui de lam tay.
 set -euo pipefail
@@ -10,17 +11,36 @@ set -euo pipefail
 VERSION="${1:?Thieu phien ban, vi du: 0.1.0}"
 PIS_DIR="$HOME/pis"
 IN="$PIS_DIR/incoming"
+IMAGES=(pis pis-worker)
 KEEP_IMAGES=3
 KEEP_DUMPS=10
 HEALTH_TIMEOUT=180
+WORKER_TIMEOUT=60
 BACKUP_UNITS=(pis-backup.service pis-backup.timer pis-heartbeat.service pis-heartbeat.timer pis-heartbeat-pause.service)
-BACKUP_WARNING=""
+WARNINGS=()
 
 DUMP=""
 OLD_VERSION=""
+OLD_COMPOSE=""
+STATUS=""
 
 die() { echo "LOI: $*" >&2; exit 1; }
 step() { echo; echo "== $*"; }
+warn() { echo "CANH BAO: $*"; WARNINGS+=("$*"); }  # in ngay, va in lai o cuoi de khong bi troi mat
+
+# Cho mot service healthy, toi da <so giay>. Qua han thi tra 1; trang thai cuoi nam o STATUS.
+wait_healthy() {  # wait_healthy <service> <so giay>
+    local id waited
+    id="$(sudo docker compose ps -q "$1")"
+    for ((waited = 0; waited < $2; waited += 5)); do
+        STATUS="$(sudo docker inspect -f '{{.State.Health.Status}}' "$id" 2>/dev/null || true)"
+        if [ "$STATUS" = "healthy" ]; then
+            return 0
+        fi
+        sleep 5
+    done
+    return 1
+}
 
 # Cai file van ban cho root: bo \r (file soan tren Windows co the la CRLF), dat quyen, thay nguyen tu.
 # Moi viec chay ben trong "sudo sh -c" nen du lieu khong di qua terminal gia cua sudo-rs.
@@ -41,8 +61,11 @@ print_rollback() {
         echo "  sudo docker compose cp $DUMP db:/tmp/pis-restore.dump"
         echo "  sudo docker compose exec -T db sh -c 'pg_restore -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" --clean --if-exists /tmp/pis-restore.dump' < /dev/null"
     fi
+    if [ -n "$OLD_COMPOSE" ]; then
+        echo "  cp $OLD_COMPOSE docker-compose.yml"
+    fi
     echo "  printf 'PIS_VERSION=%s\\n' $OLD_VERSION > .env"
-    echo "  sudo docker compose up -d"
+    echo "  sudo docker compose up -d --remove-orphans"
 }
 
 cleanup_tmp() {
@@ -97,37 +120,42 @@ else
     echo "Chua co CSDL dang chay (lan phat hanh dau): bo qua dump."
 fi
 
-step "Nap image pis:$VERSION"
+step "Nap image ban $VERSION (app va worker)"
 sudo docker load -i "$IN/pis-$VERSION.tar"
-sudo docker image inspect "pis:$VERSION" > /dev/null || die "Khong thay image pis:$VERSION sau khi nap."
+for image in "${IMAGES[@]}"; do
+    sudo docker image inspect "$image:$VERSION" > /dev/null || die "Khong thay image $image:$VERSION sau khi nap."
+done
 
 step "Cai cau hinh moi"
-mkdir -p init
+mkdir -p init backups
+# Quay lui phai tra lai ca file compose cu: ban cu co the chua co mot service (v0.7.1 chua co worker), con file moi thi
+# doi image cua service do.
+if [ -n "$OLD_VERSION" ] && [ -f docker-compose.yml ]; then
+    OLD_COMPOSE="backups/compose-$OLD_VERSION.yml"
+    cp docker-compose.yml "$OLD_COMPOSE"
+fi
 install -m 644 "$IN/docker-compose.prod.yml" docker-compose.yml
 install -m 644 "$IN/01-init-schemas.sql" init/01-init-schemas.sql
 printf 'PIS_VERSION=%s\n' "$VERSION" > .env
 
-step "Khoi dong"
-sudo docker compose up -d
-
-step "Cho ung dung san sang (toi da ${HEALTH_TIMEOUT}s)"
-app_id="$(sudo docker compose ps -q app)"
-status=""
-for ((waited = 0; waited < HEALTH_TIMEOUT; waited += 5)); do
-    status="$(sudo docker inspect -f '{{.State.Health.Status}}' "$app_id" 2>/dev/null || true)"
-    if [ "$status" = "healthy" ]; then
-        break
-    fi
-    sleep 5
-done
-if [ "$status" != "healthy" ]; then
+step "Khoi dong app (cho toi da ${HEALTH_TIMEOUT}s)"
+if ! { sudo docker compose up -d app && wait_healthy app "$HEALTH_TIMEOUT"; }; then
     sudo docker compose logs --tail 80 app || true
     echo
-    echo "PHAT HANH THAT BAI: app khong healthy (trang thai: ${status:-khong ro})."
+    echo "PHAT HANH THAT BAI: app khong healthy (trang thai: ${STATUS:-khong ro})."
     print_rollback
     exit 1
 fi
 echo "App healthy."
+
+step "Khoi dong worker (phan AI, cho toi da ${WORKER_TIMEOUT}s)"
+# Lam sau app va tach rieng: worker hong thi web, nhac viec va Telegram van chay ban moi, chi phan AI nghi.
+if sudo docker compose up -d worker && wait_healthy worker "$WORKER_TIMEOUT"; then
+    echo "Worker healthy."
+else
+    sudo docker compose logs --tail 40 worker || true
+    warn "Worker khong healthy: phan AI nghi, phan con lai van chay. Xem: sudo docker compose logs worker"
+fi
 
 step "Cai backup va heartbeat"
 # /etc/pis/backup.env va /etc/pis/rclone.conf (bi mat) do ban tao tay mot lan; script nay KHONG BAO GIO ghi de.
@@ -145,20 +173,22 @@ if sudo test -f /etc/pis/backup.env && sudo test -f /etc/pis/rclone.conf; then
     if sudo systemctl start pis-backup.service; then
         echo "Backup thu: dat (tren healthchecks.io, pis-backup phai xanh)."
     else
-        BACKUP_WARNING="Backup thu THAT BAI (app van chay binh thuong). Xem: sudo journalctl -u pis-backup -n 50"
+        warn "Backup thu THAT BAI (app van chay binh thuong). Xem: sudo journalctl -u pis-backup -n 50"
     fi
 else
-    BACKUP_WARNING="Chua cau hinh backup: thieu /etc/pis/backup.env hoac /etc/pis/rclone.conf (xem README, muc Backup)."
-fi
-if [ -n "$BACKUP_WARNING" ]; then
-    echo "CANH BAO: $BACKUP_WARNING"
+    warn "Chua cau hinh backup: thieu /etc/pis/backup.env hoac /etc/pis/rclone.conf (xem README, muc Backup)."
 fi
 
 step "Don dep"
-# Giu KEEP_IMAGES image pis moi nhat theo phien ban; image dang chay thi Docker tu tu choi xoa.
-mapfile -t tags < <(sudo docker image ls pis --format '{{.Tag}}' | grep -v '^<none>$' | sort -V -r || true)
-for tag in "${tags[@]:KEEP_IMAGES}"; do
-    sudo docker image rm "pis:$tag" || true
+# Moi loai giu KEEP_IMAGES image moi nhat theo phien ban, va luon giu ban vua chay truoc do (con can de quay lui). Image
+# dang chay thi Docker tu tu choi xoa.
+for image in "${IMAGES[@]}"; do
+    mapfile -t tags < <(sudo docker image ls "$image" --format '{{.Tag}}' | grep -v '^<none>$' | sort -V -r || true)
+    for tag in "${tags[@]:KEEP_IMAGES}"; do
+        if [ "$tag" != "$OLD_VERSION" ]; then
+            sudo docker image rm "$image:$tag" || true
+        fi
+    done
 done
 mapfile -t dumps < <(ls -1t backups/pre-*.dump 2>/dev/null || true)
 for old in "${dumps[@]:KEEP_DUMPS}"; do
@@ -166,14 +196,14 @@ for old in "${dumps[@]:KEEP_DUMPS}"; do
 done
 rm -f "$IN/pis-$VERSION.tar"
 
-step "Xong: dang chay pis:$VERSION"
+step "Xong: dang chay ban $VERSION"
 sudo docker compose ps
 serve_status="$(sudo tailscale serve status 2>/dev/null || true)"
 if ! grep -q '127.0.0.1:8080' <<<"$serve_status"; then
     echo
     echo "Chua mo ra Tailscale. Chay mot lan: sudo tailscale serve --bg 8080"
 fi
-if [ -n "$BACKUP_WARNING" ]; then
+for warning in "${WARNINGS[@]}"; do
     echo
-    echo "CANH BAO: $BACKUP_WARNING"
-fi
+    echo "CANH BAO: $warning"
+done
