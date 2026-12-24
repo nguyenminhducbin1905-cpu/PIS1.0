@@ -18,13 +18,17 @@ services:
       timeout: 5s
       retries: 5
 
-  # AI worker cua PIS 2.0 (README, muc "Worker AI"). Chi nghe o chinh may nay.
+  # AI worker cua PIS 2.0 (README, muc "Worker AI"). Chi nghe o chinh may nay, khac mang voi pg nhu ban that.
   worker:
     build: ./worker
     container_name: pis_worker
     restart: unless-stopped
+    networks: [ai]
     ports:
       - "127.0.0.1:8000:8000"
+
+networks:
+  ai:
 
 volumes:
   pis_pgdata:

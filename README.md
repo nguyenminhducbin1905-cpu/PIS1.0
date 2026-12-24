@@ -564,7 +564,9 @@ uv pip compile requirements-dev.in --universal --python-version 3.14 --generate-
 ```
 Muốn nâng các bản đang ghim thì thêm `--upgrade`. `--exclude-newer "7 days"` bỏ qua bản ra chưa đầy một tuần, để tránh bản vừa phát hành đã bị cài mã độc (LiteLLM từng bị ngày 24/3/2026).
 
-**Trên máy chủ**, worker nằm trong mạng riêng với `app`, không có đường tới Postgres và không mở cổng. Xem nhanh: `cd ~/pis && sudo docker compose ps`, cột STATUS của `worker` phải có `(healthy)`. Tắt thử: `sudo docker compose stop worker`; web, nhắc việc, Telegram và heartbeat vẫn chạy như thường. Bật lại: `sudo docker compose start worker`.
+**Worker không vào CSDL** (SRS H10): nó không có tài khoản nào và khác mạng Docker với Postgres. Trên máy chủ Postgres cũng không mở cổng, nên worker không có đường tới.
+
+**Trên máy chủ**, worker không mở cổng, chỉ `app` gọi được. Xem nhanh: `cd ~/pis && sudo docker compose ps`, cột STATUS của `worker` phải có `(healthy)`. Tắt thử: `sudo docker compose stop worker`; web, nhắc việc, Telegram và heartbeat vẫn chạy như thường. Bật lại: `sudo docker compose start worker`.
 
 ### Ollama trên máy bàn (PIS 2.0)
 AI trong nhà chạy bằng Ollama trên máy bàn, dùng chung card đồ họa (RTX 3050, 6 GB) với game. Máy ảo gọi sang qua một mạng riêng, không đi qua mạng nhà.

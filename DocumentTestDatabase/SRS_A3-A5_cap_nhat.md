@@ -188,7 +188,7 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
 16. PIS 2.0: chốt luật ba lệnh Telegram (TG1 đến TG6). `/tuan` theo trang Lịch, có cả sự kiện, thay cho mục "7 ngày tới" của trang Hôm nay (23/12/2026).
 17. PIS 2.0: bot nói giọng quản gia ("tôi" và "cậu chủ"), trả lời câu xã giao và tự gửi tin buổi sáng (QG1 đến QG5). Tin buổi sáng là phần tóm tắt của FR-PRO-01, làm sớm vì không cần AI; phần gợi ý ưu tiên vẫn để PIS 3.0. `/tre` kể thêm việc quá hạn gắn với một sự kiện hôm nay (23/12/2026).
 18. D7: bản không phải máy chủ ghi tên môi trường ở đầu mọi tin Telegram và trên thanh đầu trang web; không đặt tên thì là `dev` (24/12/2026).
-19. PIS 2.0: thêm luật cho worker AI (H10) khi dựng khung (24/12/2026).
+19. PIS 2.0: thêm luật cho worker AI (H10), kèm một **thay đổi so với đề cương**. Đề cương ghi AI Worker (FastAPI, pgvector) lo cả nạp, lập chỉ mục và truy xuất. Nay worker không vào CSDL: nó tạo vector và viết câu trả lời, còn Java lưu vào pgvector và tìm (H5). Hai căn cứ: phải tìm cả theo chữ, mà tiêu đề và mô tả của task, sự kiện nằm ở schema `core`, nơi BR-21 không cho worker đọc (số đo ở H5); và worker sẽ giữ khóa Claude. pgvector vẫn lưu và tìm vector trong PostgreSQL, chỉ đổi bên gọi (24/12/2026).
 
 ---
 
@@ -453,7 +453,7 @@ Nguyên tắc: Java tính, AI diễn giải, không bịa. Mô hình 4B đọc c
 | `STATS` | `DashboardService` (S1 đến S10) | "Tháng trước xong bao nhiêu việc?" |
 | `AGENDA` | `EventService`, `AgendaTasks` (E6, T11), lọc thêm theo Project | "Tuần này dự án khóa luận còn hạn gì?" |
 | `TASKS` | `TaskService` | "Dự án khóa luận có những task nào?" |
-| `SEARCH` | tìm theo nghĩa (H5, H6) | "Cô hướng dẫn thích nhận báo cáo kiểu gì?" |
+| `SEARCH` | tìm theo nghĩa và theo chữ (H5, H6) | "Cô hướng dẫn thích nhận báo cáo kiểu gì?" |
 | `NONE` | không gọi gì | câu nằm ngoài dữ liệu của PIS |
 
 Trường mỗi hàm dùng: `STATS` dùng khoảng thời gian; `AGENDA` dùng khoảng thời gian và Project; `TASKS` dùng Project; `SEARCH` dùng từ khóa; `TODAY` và `NONE` không dùng trường nào. Khoảng thời gian do Java điền (H3), không nằm trong phiếu. 4B chọn `TODAY` mà câu hỏi nói một ngày khác thì Java đổi sang `AGENDA` của ngày đó. Trường thừa thì Java bỏ qua.
@@ -472,7 +472,12 @@ Trường mỗi hàm dùng: `STATS` dùng khoảng thời gian; `AGENDA` dùng k
 * Kèm nguồn là tên task, sự kiện hoặc Memory (BR-23).
 * `NONE`, hoặc `SEARCH` dưới ngưỡng (H6): Java trả lời "Không biết: PIS chưa có dữ liệu này" và **không gọi 4B lần nữa**. Có test đếm số lần gọi.
 
-**H5. Nguồn để tìm.** Bảng `ai.embedding` có `source_type` (`TASK`, `EVENT`, `MEMORY`), `source_id`, `content_hash`. Nội dung: tiêu đề và mô tả của task; tên và mô tả của sự kiện; Memory đã duyệt. Vector là dữ liệu phái sinh (BR-22): xóa nguồn thì xóa vector trong cùng transaction. Dòng có `content_hash` khác thì một bộ quét định kỳ làm lại vector, cùng kiểu với bộ quét nhắc việc (R12); nhờ vậy Ollama tắt cũng không làm lỗi thao tác sửa. Sửa Memory thì làm lại ngay, lỗi thì để bộ quét. Đoạn chữ đưa cho 4B luôn đọc từ bảng gốc, không đọc từ bảng vector.
+**H5. Nguồn để tìm** (sửa 24/12/2026). Bảng `ai.embedding` có ba khóa ngoại `task_id`, `event_id`, `memory_id` (đúng một cột có giá trị, cùng kiểu với bảng `reminder`) và `content_hash`. Nội dung: tiêu đề và mô tả của task; tên và mô tả của sự kiện; Memory đã duyệt. Java lưu vector và tìm, worker chỉ đổi chữ thành vector (H10). Đoạn chữ đưa cho 4B luôn đọc từ bảng gốc, không đọc từ bảng vector.
+* **Xóa nguồn thì xóa vector** (BR-22): ba khóa ngoại đều `ON DELETE CASCADE`, nên PostgreSQL xóa vector ngay trong transaction xóa nguồn, kể cả của subtask bị xóa theo task cha.
+* **Không gọi worker trong transaction.** Java lưu dòng gốc trước. Transaction xong mới gọi worker lấy vector, rồi ghi vector bằng một transaction ngắn, và chỉ ghi khi nội dung chưa đổi (so `content_hash`). Sửa Memory thì làm ngay; việc còn lại, và mọi lần lỗi, để một bộ quét định kỳ làm, cùng kiểu với bộ quét nhắc việc (R12). Nhờ vậy Ollama tắt cũng không làm lỗi thao tác sửa.
+* **Dòng đang chờ** là dòng chưa có vector hoặc còn vector của nội dung cũ, không cần cột trạng thái riêng. Tìm theo nghĩa bỏ qua dòng đang chờ; tìm theo chữ vẫn thấy.
+* **Không tạo chỉ mục HNSW hay IVFFlat.** Vài trăm dòng thì so hết vẫn nhanh. Không có chỉ mục thì pgvector tìm chính xác, nên Recall@K ở bước 8 đo đúng chất lượng của `bge-m3`.
+* **Tìm theo chữ không phân biệt dấu:** bỏ dấu cả câu hỏi lẫn dữ liệu bằng `unaccent`, tìm bằng full-text của PostgreSQL, rồi ghép với tìm theo nghĩa. Căn cứ, đo trên câu luyện ngày 24/12/2026 (`experiment/README.md`): câu không dấu thì tìm theo nghĩa thấy đúng đoạn ở 38 trên 56 lượt, tìm theo chữ ở 50; câu có dấu là 66 và 62 trên 66. Cách ghép và ngưỡng (H6) chốt ở bước 7.
 
 **H6. Ngưỡng độ giống.** Java so độ giống của đoạn gần nhất với ngưỡng; dưới ngưỡng thì trả lời theo H4. Trên ngưỡng thì 4B viết câu trả lời chỉ từ các đoạn tìm được, và phải nói không biết khi các đoạn đó thiếu đúng điều được hỏi (ngưỡng không chặn được trường hợp này). Ngưỡng chọn trên một bộ câu riêng, không lấy từ bộ dùng để chấm.
 
@@ -507,7 +512,8 @@ Dòng "Không gửi" chỉ mở được khi chủ tích chọn thêm ở màn x
 * Không mở cổng ra ngoài: trên máy chủ chỉ app gọi được.
 * Không thấy khóa JWT, token Telegram và mật khẩu CSDL của app. File `worker.env` thêm khi có bí mật đầu tiên, tức khóa Claude (H9).
 * Tắt hoặc hỏng thì phần còn lại của PIS vẫn chạy: app không chờ worker lúc khởi động, `/actuator/health` không hỏi worker nên heartbeat không báo động, và phát hành chỉ cảnh báo.
-* **Đề xuất, chờ chốt:** worker không vào CSDL, thay cho role riêng trên schema `ai` của lộ trình cũ. Java lưu vector, tìm và đọc đoạn chữ (H5, H6); worker chỉ đổi chữ thành vector và viết câu trả lời. Lý do: tìm theo chữ cần đọc tiêu đề và mô tả của task, sự kiện, đều nằm ở schema `core`; và chương trình giữ khóa Claude thì không nên có đường tới dữ liệu.
+* **Không vào CSDL** (chốt 24/12/2026, thay cho role riêng trên schema `ai` của lộ trình cũ): không có tài khoản, không có thư viện kết nối, và trên máy chủ không chung mạng với Postgres. Java lưu vector, tìm và đọc đoạn chữ (H5, H6); worker chỉ đổi chữ thành vector và viết câu trả lời. `ProdComposeTest` kiểm phần mạng mỗi lần phát hành.
+* **Vì sao vẫn cần worker** khi nó chỉ gọi mô hình: đó là ranh giới an toàn. Thành phần có đường ra Internet và giữ khóa Claude thì không có đường vào CSDL, nên một thư viện bị cài mã độc chỉ thấy phần Java đưa. Prompt và bộ đo thực nghiệm cũng viết bằng Python.
 
 ---
 
