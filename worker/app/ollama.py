@@ -28,12 +28,12 @@ class Reply:
     tokens_out: int
 
 
-def chat(messages: list[dict], schema: dict, limit: int, timeout: float) -> Reply:
-    """Mot loi goi mo hinh, tra loi theo khuon schema. limit: so token toi da. timeout: so giay cho cau tra loi."""
+def chat(messages: list[dict], limit: int, timeout: float, schema: dict | None = None) -> Reply:
+    """Mot loi goi mo hinh. limit: so token toi da. timeout: so giay cho cau tra loi. schema: khuon JSON, neu can."""
     reply = _post("/api/chat", {
         "model": MODEL,
         "messages": messages,
-        "format": schema,
+        **({"format": schema} if schema else {}),
         "stream": False,
         "think": False,
         # Ngu canh qua dai thi bao loi. Mac dinh Ollama lang le bo phan dau, dung cho ghi luat.

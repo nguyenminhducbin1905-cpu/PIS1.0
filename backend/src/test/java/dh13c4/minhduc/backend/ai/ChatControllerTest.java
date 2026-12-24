@@ -33,6 +33,8 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -298,7 +300,7 @@ class ChatControllerTest {
         remember("zz-Cô Hạnh nhận bài qua email.", 0.9);
         remember("zz-Bác Sơn thu tiền ngày 5.", 0.2);
         askAboutTheTeacher();
-        worker.answer("cô Hạnh nhận bài kiểu gì", "[1]", " Cô nhận bài qua email. ");
+        worker.answer("cô Hạnh nhận bài kiểu gì", " Cô nhận bài qua email. ");
 
         String body = ask("cô Hạnh nhận bài kiểu gì");
 
@@ -321,7 +323,7 @@ class ChatControllerTest {
         prepareVectors("zz-Viết báo cáo. Nộp hai quyển bìa xanh.", 0.8);
         prepareVectors("zz-Gặp cô Hạnh. Phòng 305", 0.7);
         askAboutTheTeacher();
-        worker.answer("cô Hạnh nhận bài kiểu gì", "[2,1]", "Hai quyển, ở phòng 305.");
+        worker.answer("cô Hạnh nhận bài kiểu gì", "Hai quyển, ở phòng 305.");
 
         String body = ask("cô Hạnh nhận bài kiểu gì");
 
@@ -347,25 +349,31 @@ class ChatControllerTest {
     }
 
     /** Nguong khong chan duoc doan gan giong ma thieu dung dieu duoc hoi: viec do cua 4B (H6). */
-    @Test
-    void theModelMaySayThatThePassagesDoNotAnswer() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"Không biết: PIS chưa có dữ liệu này", "Không biết: PIS chưa có dữ liệu này.", " "})
+    void theModelMaySayThatThePassagesDoNotAnswer(String refusal) throws Exception {
         remember("zz-Cô Hạnh dạy sáng thứ Hai.", 0.9);
         askAboutTheTeacher();
-        worker.answer("cô Hạnh nhận bài kiểu gì", "[]", "Cô nhận bài qua Zalo.");
+        worker.answer("cô Hạnh nhận bài kiểu gì", refusal);
 
         String body = ask("cô Hạnh nhận bài kiểu gì");
 
         assertThat(text(body)).isEqualTo("Không biết: PIS chưa có dữ liệu này");
         assertThat(sources(body)).isEmpty();
+        assertThat(lastLog().getModelCalls()).isEqualTo(2);
     }
 
+    /** "Không biết" cung co the la mot cau tra loi that; chi dung cau trong loi nhac moi la loi tu choi. */
     @Test
-    void onlyPassagesThatWereSentCountAsSources() throws Exception {
-        remember("zz-Cô Hạnh nhận bài qua email.", 0.9);
+    void anAnswerThatStartsLikeARefusalIsStillAnAnswer() throws Exception {
+        remember("zz-Cô Hạnh không biết bơi.", 0.9);
         askAboutTheTeacher();
-        worker.answer("cô Hạnh nhận bài kiểu gì", "[0,1,1,99]", "Qua email.");
+        worker.answer("cô Hạnh nhận bài kiểu gì", "Không biết bơi.");
 
-        assertThat(sources(ask("cô Hạnh nhận bài kiểu gì"))).containsExactly("MEMORY: zz-Cô Hạnh nhận bài qua email.");
+        String body = ask("cô Hạnh nhận bài kiểu gì");
+
+        assertThat(text(body)).isEqualTo("Không biết bơi.");
+        assertThat(sources(body)).containsExactly("MEMORY: zz-Cô Hạnh không biết bơi.");
     }
 
     /** BR-25: xoa Memory thi AI quen ngay, khong doi vong quet nao. */
@@ -373,7 +381,7 @@ class ChatControllerTest {
     void aDeletedMemoryIsForgottenAtOnce() throws Exception {
         long memory = remember("zz-Cô Hạnh nhận bài qua email.", 0.9);
         askAboutTheTeacher();
-        worker.answer("cô Hạnh nhận bài kiểu gì", "[1]", "Qua email.");
+        worker.answer("cô Hạnh nhận bài kiểu gì", "Qua email.");
         assertThat(text(ask("cô Hạnh nhận bài kiểu gì"))).isEqualTo("Qua email.");
 
         api.delete("/api/ai/memories/" + memory).andExpect(status().isNoContent());
@@ -387,7 +395,7 @@ class ChatControllerTest {
     void aMemorySavedAMomentAgoIsFoundByItsWords() throws Exception {
         saveMemory("zz-Nộp bài cho cô Hạnh qua email.");
         askAboutTheTeacher();
-        worker.answer("cô Hạnh nhận bài kiểu gì", "[1]", "Qua email.");
+        worker.answer("cô Hạnh nhận bài kiểu gì", "Qua email.");
 
         assertThat(sources(ask("cô Hạnh nhận bài kiểu gì")))
                 .containsExactly("MEMORY: zz-Nộp bài cho cô Hạnh qua email.");
@@ -489,6 +497,22 @@ class ChatControllerTest {
                 .andExpect(jsonPath("$.code").value("AI_TIMEOUT"));
 
         assertThat(lastLog().getOutcome()).isEqualTo(AiOutcome.TIMEOUT);
+    }
+
+    /** H7: tim xong ma 4B khong kip viet thi dua cac doan ra, va nhat ky van ghi la qua gio. */
+    @Test
+    void passagesAreShownWhenTheModelRunsOutOfTimeToWrite() throws Exception {
+        remember("zz-Cô Hạnh nhận bài qua email.", 0.9);
+        askAboutTheTeacher();
+        worker.failAnswersWith(504);
+
+        String body = ask("cô Hạnh nhận bài kiểu gì");
+
+        assertThat(text(body)).startsWith("AI chưa kịp viết câu trả lời");
+        assertThat(sources(body)).contains("MEMORY: zz-Cô Hạnh nhận bài qua email.");
+        assertThat(lastLog().getOutcome()).isEqualTo(AiOutcome.TIMEOUT);
+        assertThat(lastLog().getFunctions()).isEqualTo("SEARCH");
+        assertThat(lastLog().getModelCalls()).isEqualTo(1);
     }
 
     // ---- Nhat ky, dau vao ----

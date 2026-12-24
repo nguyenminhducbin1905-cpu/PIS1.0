@@ -10,7 +10,7 @@ from pydantic import BaseModel, ValidationError
 from app import ollama, prompt
 
 SYSTEM = prompt.text("slip.txt")
-EXAMPLES = [(example["question"], {"calls": example["calls"]})
+EXAMPLES = [(example["question"], json.dumps({"calls": example["calls"]}, ensure_ascii=False))
             for example in json.loads(prompt.text("slip_examples.json"))]
 LONGEST_SLIP = 200  # token
 
@@ -47,7 +47,7 @@ def messages(question: str, projects: list[str]) -> list[dict]:
 
 def fill(question: str, projects: list[str], timeout: float) -> tuple[list[Call], ollama.Reply]:
     """Cac loi goi 4B chon. Tra loi sai khuon (vi du bi cat giua chung) thi rong, Java coi nhu NONE."""
-    reply = ollama.chat(messages(question, projects), schema(projects), LONGEST_SLIP, timeout)
+    reply = ollama.chat(messages(question, projects), LONGEST_SLIP, timeout, schema(projects))
     try:
         return Slip.model_validate_json(reply.text).calls, reply
     except ValidationError:

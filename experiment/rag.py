@@ -1,8 +1,8 @@
-"""Buoc 7 cua PIS 2.0: chon cach tim, nguong, cach hoi 4B va mo hinh cho ham SEARCH. Chi dung cau luyen.
+"""Buoc 7 cua PIS 2.0: chon cach tim, nguong va cach tra loi cho ham SEARCH. Chi dung cau luyen.
 
   python experiment/rag.py vectors     vector cua moi doan va moi cau tim, ghi ra vectors.json (khoang 5 phut)
   python experiment/rag.py search      so cac cach tim, chon nguong. Dung vectors.json, khong can Ollama
-  python experiment/rag.py answers     4B tra loi bang cac doan tim duoc: so cach hoi va mo hinh (khoang 20 phut)
+  python experiment/rag.py answers     4B tra loi bang cac doan tim duoc, dung nhu PIS dang lam (khoang 4 phut)
 
 Ghi nhieu lenh lien nhau thi chay lan luot. vectors.json tao lai luc nao cung duoc nen khong commit. Luat chon viet truoc
 khi do: README.md, muc "Chon cach tim va cach tra loi". Chi dung thu vien chuan cua Python.
@@ -21,7 +21,7 @@ from statistics import median
 
 from check import HERE, practice, sources, tuning, work
 from reader import asks, expand, strip_marks
-from spike import EMBED, MODELS, RESULTS, VERSIONS, chat, connect, embed, fill, guarded, keywords, one_by_one, save, unload
+from spike import EMBED, MODELS, RESULTS, VERSIONS, connect, embed, fill, guarded, keywords, one_by_one, save, unload
 
 sys.path.append(str(HERE.parent / "worker"))
 from app import answer, ollama  # noqa: E402  goi thang ma cua worker, nen cai duoc do la cai PIS dang chay
@@ -72,9 +72,25 @@ def best(keyword, texts, similarities):
     return fused(ranked(similarities), ranked(by_words(keyword, texts)))[:KEPT]
 
 
+def used_in(answer, question, texts):
+    """Cau tra loi dua vao nhung doan nao (BR-23): doan trung chu voi no nhat, roi moi doan them duoc chu ma cac doan truoc
+    khong co. Chu da nam trong cau hoi thi khong tinh la them. Khong trung doan nao thi dua ra ca, de chu tu doi chieu."""
+    left, chosen = set(words(answer)) - set(words(question)), []
+    for i in ranked(by_words(answer, texts)):
+        found = left & set(words(texts[i]))
+        if found or not chosen:
+            chosen.append(i)
+            left -= found
+    return chosen or list(range(len(texts)))
+
+
 def check_ranking():
     """Bai kiem chung voi lop Java. Sai thi dung han: so do se khong con la cua PIS."""
-    for case in json.loads((HERE / "ranking.json").read_text(encoding="utf-8"))["cases"]:
+    exercises = json.loads((HERE / "ranking.json").read_text(encoding="utf-8"))
+    for case in exercises["sources"]:
+        if [case["passages"][i] for i in used_in(case["answer"], case["question"], case["passages"])] != case["used"]:
+            sys.exit("Cách ghi nguồn không còn đúng bài kiểm trong ranking.json: " + case["name"])
+    for case in exercises["cases"]:
         given = {}
         for passage in case["passages"]:
             given.setdefault(passage["text"], passage["similarity"])
@@ -224,39 +240,17 @@ def search(args):
     save("retrieval", {"env": saved["env"], "rows": rows, "closest": closest}, lines)
 
 
-# ---------- Chon cach hoi 4B va mo hinh ----------
+# ---------- Tra loi bang cac doan tim duoc ----------
 TODAY = "Thứ Tư, 16/12/2026"  # now trong work.json, viet nhu Java gui cho worker
-UNKNOWN = "Không biết: PIS chưa có dữ liệu này"  # cau Java in khi khong doan nao co dieu duoc hoi
+UNKNOWN = "Không biết: PIS chưa có dữ liệu này"
 
 
-def ask_plain(model, question, keyword, passages):
-    """(a) Cung cac doan, cung vi du, nhung 4B viet thang cau tra loi."""
-    messages = [{"role": "system", "content": (HERE / "prompts" / "answer_plain.txt").read_text(encoding="utf-8")}]
-    for asked, shown in answer.EXAMPLES:
-        messages += [{"role": "user", "content": asked}, {"role": "assistant", "content": shown["answer"] or UNKNOWN}]
-    messages.append({"role": "user", "content": answer.asked(question, passages, TODAY)})
-    return {"answer": chat(model, messages, answer.LONGEST_ANSWER, options={"temperature": 0})["text"].strip()}
-
-
-def ask_json(model, question, keyword, passages):
-    """(b) Chinh la worker: 4B chon doan truoc, roi moi viet cau tra loi."""
-    ollama.MODEL = model
+def ask(question, passages):
+    """Chinh la worker: cai duoc do la cai PIS dang chay."""
     try:
-        written, _ = answer.write(question, passages, TODAY, timeout=120)
+        return answer.write(question, passages, TODAY, timeout=120).text.strip()
     except ollama.OllamaError as error:
-        if error.status != 502:
-            sys.exit("\nMất kết nối giữa chừng (%s). Xem Ollama và đường hầm còn chạy không, rồi chạy lại." % error)
-        return {"used": [], "answer": "(sai khuôn)"}  # tinh la tra loi sai, khong dung ca lan do
-    return {"used": written.used, "answer": written.answer.strip() if written.used else UNKNOWN}
-
-
-def ask_json_with_keyword(model, question, keyword, passages):
-    """(c) Nhu (b), dua them tu khoa da dung de tim."""
-    return ask_json(model, "%s\nTừ khóa: %s" % (question, keyword), keyword, passages)
-
-
-JSON_WAY = "(b) JSON"
-ASK_WAYS = {"(a) viết thẳng": ask_plain, JSON_WAY: ask_json, "(c) JSON, thêm từ khóa": ask_json_with_keyword}
+        sys.exit("\nMất kết nối giữa chừng (%s). Xem Ollama và đường hầm còn chạy không, rồi chạy lại." % error)
 
 
 def asked_parts(question, calls, texts):
@@ -278,62 +272,63 @@ def right_answer(name, said):
 
 def answers(args):
     check_ranking()
-    saved, start = load_saved(), time.perf_counter()
+    saved, start, model = load_saved(), time.perf_counter(), ollama.MODEL
     _, _, levels, way, form = compare(saved)
     everywhere, memory_only = Store(saved, form), Store(saved, form, kinds=["memory"])
-    raw = {(row["model"], row["id"], row["version"]): row["text"] for row in split_rows()}
-    env, rows, extra = connect(MODELS), [], []
+    raw = {(row["id"], row["version"]): row["text"] for row in split_rows() if row["model"] == model}
+    env, rows, extra = connect([model]), [], []
 
-    def run(model, ways, store, question, keyword):
-        """Cau tra loi cua tung cach. Van hoi 4B khi duoi nguong, de biet nguong cuu duoc gi; luc cham moi tinh la bi chan."""
-        passages, replies = [store.texts[i] for i in WAYS[way](store, keyword)[:KEPT]], {}
-        blocked = store.closest(keyword) < levels[form, model]
-        for asking in ways:
-            began = time.perf_counter()
-            reply = ASK_WAYS[asking](model, question, keyword, passages)
-            replies[asking] = {**reply, "question": question, "keyword": keyword, "passages": passages, "blocked": blocked, "seconds": time.perf_counter() - began}
-        return replies
+    def run(store, question, keyword):
+        """Van hoi 4B khi duoi nguong, de biet nguong cuu duoc gi; luc cham moi tinh la bi chan."""
+        passages, began = [store.texts[i] for i in WAYS[way](store, keyword)[:KEPT]], time.perf_counter()
+        said = ask(question, passages)
+        return {"question": question, "keyword": keyword, "passages": passages, "answer": said,
+                "used": [] if said == UNKNOWN else [passages[i] for i in used_in(said, question, passages)],
+                "blocked": store.closest(keyword) < levels[form, model], "seconds": time.perf_counter() - began}
 
-    def judged(name, replies):
+    def judged(turn, replies):
         said = [UNKNOWN if reply["blocked"] else reply["answer"] for reply in replies]
-        return {"ok": right_answer(name, said), "ok_without_level": right_answer(name, [reply["answer"] for reply in replies]), "replies": replies}
+        return {"id": turn["id"], "version": turn["version"], "answerable": turn["id"] in practice["facts"],
+                "ok": right_answer(turn["id"], said), "ok_without_level": right_answer(turn["id"], [reply["answer"] for reply in replies]),
+                "replies": replies}
 
-    for model in MODELS:
-        turns = [turn for turn in saved["calls"] if turn["model"] == model]
-        for index, turn in enumerate(turns, 1):
-            print("\r%s: lượt %d/%d " % (model, index, len(turns)), end="", flush=True)
-            q, same = QUESTIONS[turn["id"]], {key: turn[key] for key in ("model", "id", "version")}
-            question, found, has_answer = expand(q[turn["version"]]), keywords(turn["calls"]), turn["id"] in practice["facts"]
-            if found and (has_answer or q in tuning["threshold"]):
-                parts = asked_parts(question, turn["calls"], raw.get((model, turn["id"], turn["version"])))
-                replies = [run(model, ASK_WAYS, everywhere, part, keyword) for part, keyword in zip(parts, found)]
-                rows += [{**same, "way": asking, "answerable": has_answer, **judged(q["id"], [reply[asking] for reply in replies])} for asking in ASK_WAYS]
-            elif not found and (has_answer or not any("SEARCH" in call["fn"] for slip in q.get("slips", []) for call in slip)):
-                # Luat 6: 4B khong chon SEARCH thi Java co nen tu tim them trong Memory khong
-                extra.append({**same, "answerable": has_answer, **judged(q["id"], [run(model, [JSON_WAY], memory_only, question, question)[JSON_WAY]])})
-        print()
+    turns = [turn for turn in saved["calls"] if turn["model"] == model]
+    for index, turn in enumerate(turns, 1):
+        print("\r%s: lượt %d/%d " % (model, index, len(turns)), end="", flush=True)
+        q, found, has_answer = QUESTIONS[turn["id"]], keywords(turn["calls"]), turn["id"] in practice["facts"]
+        question = expand(q[turn["version"]])
+        if found and (has_answer or q in tuning["threshold"]):
+            parts = asked_parts(question, turn["calls"], raw.get((turn["id"], turn["version"])))
+            rows.append(judged(turn, [run(everywhere, part, keyword) for part, keyword in zip(parts, found)]))
+        elif not found and (has_answer or not any("SEARCH" in call["fn"] for slip in q.get("slips", []) for call in slip)):
+            extra.append(judged(turn, [run(memory_only, question, question)]))  # luat 6
 
-    def cell(model, asking, answerable):
-        mine = [[row["ok"] for row in rows if (row["model"], row["way"], row["version"], row["answerable"]) == (model, asking, version, answerable)] for version in VERSIONS]
-        return "%d / %d trên %d / %d" % (sum(mine[0]), sum(mine[1]), len(mine[0]), len(mine[1]))
+    def cells(answerable, right):
+        mine = [[right(row) for row in rows if (row["version"], row["answerable"]) == (version, answerable)] for version in VERSIONS]
+        return " | ".join("%d trên %d" % (sum(filter(None, one)), sum(value is not None for value in one)) for one in mine)
 
-    lines = ["4B trả lời bằng các đoạn tìm được, trên các lượt mà nó đã chọn SEARCH. Mỗi ô: có dấu / không dấu.",
-             "Tìm bằng cách %s; đoạn viết theo cách: %s." % (way, form), "",
-             "| Mô hình | Cách hỏi | Câu có đáp án: đủ ý | Câu không có đáp án: nói không biết | Tổng số lượt đúng | Nếu không có ngưỡng | Giây mỗi câu trả lời |", "|---|---|---|---|---|---|---|"]
-    for model in MODELS:
-        for asking in ASK_WAYS:
-            mine = [row for row in rows if (row["model"], row["way"]) == (model, asking)]
-            lines.append("| %s | %s | %s | %s | %d trên %d | %d | %.1f |" % (
-                model, asking, cell(model, asking, True), cell(model, asking, False), sum(row["ok"] for row in mine), len(mine),
-                sum(row["ok_without_level"] for row in mine), median(reply["seconds"] for row in mine for reply in row["replies"])))
-    lines += ["", "Tìm thêm trong Memory khi phiếu không có SEARCH (luật 6), theo cách (b):", "",
-              "| Mô hình | Câu cần Memory: trả lời đủ ý | Câu không cần Memory: hiện thêm câu thừa |", "|---|---|---|"]
-    for model in MODELS:
-        needed, others = ([row["ok"] for row in extra if (row["model"], row["answerable"]) == (model, wanted)] for wanted in (True, False))
-        lines.append("| %s | %d trên %d | %d trên %d |" % (model, sum(needed), len(needed), len(others) - sum(others), len(others)))
-    print("Xong sau %.0f phút." % ((time.perf_counter() - start) / 60))
-    save("answers", {"env": env, "search": way, "form": form, "levels": {model: levels[form, model] for model in MODELS}, "prompt": answer.SYSTEM,
-                     "examples": answer.EXAMPLES, "rows": rows, "extra": extra}, lines)
+    def sourced(row):
+        """Trong cac luot dung: nguon Java ghi ra co doan can tim khong."""
+        wanted = {forms()[form][key] for key in QUESTIONS[row["id"]]["relevant"]}
+        return any(wanted & set(reply["used"]) for reply in row["replies"]) if row["ok"] else None
+
+    needed, others = ([row["ok"] for row in extra if row["answerable"] == wanted] for wanted in (True, False))
+    helped, spoiled = sum(needed), len(others) - sum(others)
+    lines = ["%s trả lời bằng các đoạn tìm được, trên các lượt mà nó đã chọn SEARCH." % model,
+             "Tìm bằng cách %s; đoạn viết theo cách: %s; ngưỡng %.3f." % (way, form, levels[form, model]), "",
+             "| Lượt | Có dấu | Không dấu |", "|---|---|---|",
+             "| Câu có đáp án: trả lời đủ ý | %s |" % cells(True, lambda row: row["ok"]),
+             "| Câu không có đáp án: nói không biết | %s |" % cells(False, lambda row: row["ok"]),
+             "| Trả lời đủ ý và ghi đúng nguồn | %s |" % cells(True, sourced), "",
+             "Tổng số lượt đúng: %d trên %d; nếu không có ngưỡng: %d. Mỗi câu trả lời: %.1f giây." % (
+                 sum(row["ok"] for row in rows), len(rows), sum(row["ok_without_level"] for row in rows),
+                 median(reply["seconds"] for row in rows for reply in row["replies"])), "",
+             "Luật 6, tìm thêm trong Memory khi phiếu không có SEARCH: câu cần Memory được trả lời đủ ý %d trên %d, câu không cần Memory bị hiện thêm câu thừa %d trên %d."
+             % (helped, len(needed), spoiled, len(others)),
+             "Được trừ hỏng là %d, nên %s." % (helped - spoiled, "làm" if helped - spoiled > SLACK else "không làm")]
+    print("\nXong sau %.0f phút." % ((time.perf_counter() - start) / 60))
+    save("answers", {"env": env, "search": way, "form": form, "level": levels[form, model], "prompt": answer.SYSTEM, "examples": answer.EXAMPLES,
+                     "rows": rows, "extra": extra}, lines)
 
 
 COMMANDS = {"vectors": vectors, "search": search, "answers": answers}

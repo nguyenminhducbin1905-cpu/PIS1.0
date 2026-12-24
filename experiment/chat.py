@@ -22,7 +22,7 @@ ACCOUNT = {"username": "exp", "password": "exp"}  # application-exp.properties
 NO_DATE = "(câu hỏi không nói ngày)"  # tro ly ghi vay khi tu lay khoang ngay mac dinh
 UNKNOWN = "Không biết: PIS chưa có dữ liệu này"
 KINDS = {"WORK": "Cần dữ liệu công việc", "MEMORY": "Cần Memory", "BOTH": "Cần cả hai", "FAR_TRAP": "Bẫy xa", "NEAR_TRAP": "Bẫy gần"}
-PATIENCE = 180  # giay cho PIS doi du lieu vua nap thanh vector
+PATIENCE = 600  # giay cho PIS doi du lieu vua nap thanh vector, bang CPU may ban
 
 
 def api(path, body=None, token=None):

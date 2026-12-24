@@ -49,7 +49,6 @@ class AnswerRequest(TimedRequest):
 
 
 class AnswerReply(ModelReply):
-    used: list[int] = Field(description="So thu tu (tu 1) cua cac doan co dieu duoc hoi; rong la khong doan nao co")
     answer: str
 
 
@@ -89,6 +88,5 @@ def embeddings(request: EmbeddingsRequest) -> EmbeddingsReply:
 @app.post("/internal/answer")
 def write_answer(request: AnswerRequest) -> AnswerReply:
     """Tra loi mot cau hoi chi bang cac doan duoc dua (SRS H6)."""
-    written, reply = answer.write(request.question, request.passages, request.today, request.timeout_seconds)
-    return AnswerReply(used=written.used, answer=written.answer, model=ollama.MODEL, tokens_in=reply.tokens_in,
-                       tokens_out=reply.tokens_out)
+    reply = answer.write(request.question, request.passages, request.today, request.timeout_seconds)
+    return AnswerReply(answer=reply.text, model=ollama.MODEL, tokens_in=reply.tokens_in, tokens_out=reply.tokens_out)

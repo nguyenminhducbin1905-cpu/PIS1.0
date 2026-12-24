@@ -1,7 +1,4 @@
-"""POST /internal/answer (SRS H6): 4B chi thay cac doan Java dua, chon doan truoc roi moi viet."""
-import json
-
-import pytest
+"""POST /internal/answer (SRS H6): 4B chi thay cac doan Java dua, va viet thang cau tra loi."""
 from fakes import fake_ollama
 from fastapi.testclient import TestClient
 
@@ -9,7 +6,7 @@ from app.main import app
 
 client = TestClient(app)
 PASSAGES = ["Bác Sơn thu tiền nhà ngày 5.", "Cô Hạnh nhận bài qua email."]
-WRITTEN = {"used": [2], "answer": "Qua email."}
+UNKNOWN = "Không biết: PIS chưa có dữ liệu này"
 
 
 def ask(question="cô Hạnh nhận bài kiểu gì", passages=PASSAGES, seconds=20.0):
@@ -17,15 +14,15 @@ def ask(question="cô Hạnh nhận bài kiểu gì", passages=PASSAGES, seconds
     return client.post("/internal/answer", json=body)
 
 
-def test_returns_the_answer_and_the_passages_it_rests_on(monkeypatch):
-    with fake_ollama(monkeypatch, json.dumps(WRITTEN)):
+def test_returns_what_the_model_wrote_and_what_it_cost(monkeypatch):
+    with fake_ollama(monkeypatch, "Qua email."):
         response = ask()
     assert response.status_code == 200
-    assert response.json() == {**WRITTEN, "model": "qwen3:4b-instruct", "tokensIn": 1166, "tokensOut": 25}
+    assert response.json() == {"answer": "Qua email.", "model": "qwen3:4b-instruct", "tokensIn": 1166, "tokensOut": 25}
 
 
 def test_the_model_sees_only_the_day_the_numbered_passages_and_the_question(monkeypatch):
-    with fake_ollama(monkeypatch, json.dumps(WRITTEN)) as received:
+    with fake_ollama(monkeypatch, "Qua email.") as received:
         ask()
     path, body = received[0]
     assert path == "/api/chat"
@@ -37,26 +34,19 @@ def test_the_model_sees_only_the_day_the_numbered_passages_and_the_question(monk
     assert body["options"] == {"num_ctx": 4096, "num_predict": 300, "temperature": 0}
 
 
-def test_it_can_only_point_at_passages_it_was_given(monkeypatch):
-    with fake_ollama(monkeypatch, json.dumps(WRITTEN)) as received:
+def test_it_writes_freely_instead_of_filling_a_form(monkeypatch):
+    with fake_ollama(monkeypatch, "Qua email.") as received:
         ask()
-    fields = received[0][1]["format"]["properties"]
-    assert [*fields] == ["used", "answer"]  # chon doan truoc, viet sau
-    assert fields["used"] == {"type": "array", "items": {"enum": [1, 2]}, "maxItems": 2}
+    assert "format" not in received[0][1]
 
 
-def test_the_examples_show_both_an_answer_and_a_refusal(monkeypatch):
-    with fake_ollama(monkeypatch, json.dumps(WRITTEN)) as received:
+def test_the_examples_show_both_an_answer_and_the_refusal_java_knows(monkeypatch):
+    with fake_ollama(monkeypatch, "Qua email.") as received:
         ask()
-    shown = [json.loads(said["content"]) for said in received[0][1]["messages"] if said["role"] == "assistant"]
-    assert {bool(example["used"]) for example in shown} == {True, False}
-    assert all(bool(example["used"]) == bool(example["answer"]) for example in shown)
-
-
-@pytest.mark.parametrize("content", ["", '{"used": [1], "answer": "Cô Hạnh nh', "Qua email."])
-def test_a_reply_cut_short_is_a_failure_not_a_refusal(monkeypatch, content):
-    with fake_ollama(monkeypatch, content):
-        assert ask().status_code == 502
+    messages = received[0][1]["messages"]
+    shown = [said["content"] for said in messages if said["role"] == "assistant"]
+    assert shown.count(UNKNOWN) == 2 and len(shown) == 5
+    assert UNKNOWN in messages[0]["content"]
 
 
 def test_422_without_any_passage():

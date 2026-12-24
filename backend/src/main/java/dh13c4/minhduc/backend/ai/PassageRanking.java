@@ -1,11 +1,13 @@
 package dh13c4.minhduc.backend.ai;
 
 import dh13c4.minhduc.backend.common.VietnameseText;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
@@ -15,7 +17,8 @@ import java.util.stream.Stream;
 /**
  * Chon cac doan dang doc nhat cho mot tu khoa (SRS H5), lop thuan: xep theo nghia (do giong co san cua tung doan), xep
  * theo chu khong phan biet dau (BM25), roi ghep hai thu hang bang RRF. Hai cach hut o hai cho khac nhau: theo nghia yeu
- * khi tu khoa thieu dau, theo chu yeu khi nguoi hoi dung chu khac luc ghi.
+ * khi tu khoa thieu dau, theo chu yeu khi nguoi hoi dung chu khac luc ghi. Cung cach so chu do cho biet cau tra loi cua
+ * 4B dua vao doan nao.
  *
  * <p>Ban mau la experiment/rag.py, ban da dung de chon cach tim. Hai ben phai cho cung ket qua tren bo bai
  * experiment/ranking.json (PassageRankingTest), nen khong sua rieng mot ben.
@@ -44,6 +47,24 @@ final class PassageRanking {
         addRanks(points, ranked(distinct, Passage::similarity));
         addRanks(points, ranked(distinct, wordScores(keyword, distinct)::get));
         return ranked(distinct, points::get).stream().limit(KEPT).toList();
+    }
+
+    /**
+     * Cau tra loi dua vao nhung doan nao (BR-23): doan trung chu voi no nhat, roi moi doan them duoc chu ma cac doan
+     * truoc khong co. Chu da nam trong cau hoi thi khong tinh la them. Khong trung doan nao thi dua ra ca, de chu tu doi
+     * chieu.
+     */
+    static List<Passage> usedIn(String answer, String question, List<Passage> passages) {
+        Set<String> left = words(answer).collect(Collectors.toSet());
+        words(question).forEach(left::remove);
+        List<Passage> used = new ArrayList<>();
+        for (Passage passage : ranked(passages, wordScores(answer, passages)::get)) {
+            Set<String> own = words(passage.content()).collect(Collectors.toSet());
+            if (left.removeAll(own) || used.isEmpty()) {
+                used.add(passage);
+            }
+        }
+        return used.isEmpty() ? passages : used;
     }
 
     private static void addRanks(Map<Passage, Double> points, List<Passage> ranked) {

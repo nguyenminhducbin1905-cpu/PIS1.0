@@ -18,7 +18,6 @@ Dùng cho Spike (bước 3), kiểm sau khi làm chat và Memory (bước 6, 7) 
 | `asks/test.json` | 20 câu mới do người khác viết (24/12/2026), để chấm cách xử lý câu hai ý đã chọn |
 | `prompts/slip.txt` | Prompt điền phiếu. Sửa ở đây khi chỉnh prompt |
 | `prompts/asks.txt` | Đoạn thêm vào `slip.txt` khi thử cách 4B chép các ý ra trước (lệnh 7) |
-| `prompts/answer_plain.txt` | Prompt trả lời của cách (a) khi chọn cách hỏi 4B ở bước 7 |
 | `ranking.json` | Bài kiểm của cách tìm trong `rag.py`. Lớp Java `PassageRanking` cũng phải qua đúng các bài này |
 | `reader.py` | Phần Java làm trước khi hỏi 4B: viết đủ chữ viết tắt, đọc khoảng thời gian và đếm số ý được hỏi (SRS H3) |
 | `reader.json` | Bài kiểm của `reader.py`. Lớp Java `QuestionReader` cũng phải qua đúng các bài này |
@@ -244,7 +243,7 @@ Vì câu hai ý yếu như vậy, cách điền phiếu cho loại câu này đ�
 * **Trên 30 câu chính thức thì hòa,** 94 trên 120 lượt ở cả hai cách. Câu hai ý được 2 lượt, câu còn lại mất 2 lượt. Luật cắt chia đúng hai phần ở cả 15 câu mới, nhưng chỉ ở 3 trên 6 câu hai ý chính thức. Bộ mới dễ cắt hơn, đúng như giới hạn đã ghi trước khi đo.
 * **Lỗi còn lại chủ yếu là 4B không biết phải tìm trong Memory.** Cách mới còn sai 44 trên 200 phiếu, trong đó 31 phiếu cần `SEARCH` mà không có: 4B bỏ mất ý đó (8) hoặc chọn hàm khác (`AGENDA` 8, `TODAY` 6, `NONE` 5, `STATS` 3, `TASKS` 1). Cắt câu không chữa được lỗi này.
 * **Mốc 25/30 của bước 7 còn ít dư.** Với bản có dấu, số phiếu sai làm hỏng câu trả lời là 3 (`qwen3:4b-instruct`) và 4 (`qwen3.5:4b`), như ngày 23/12, nên C3 cao nhất được 27 và 26 trên 30. Bản không dấu thì mức cao nhất của `qwen3:4b-instruct` từ 24 lên 26, của `qwen3.5:4b` vẫn là 23. Phiếu thừa một lời gọi mà đủ ý thì không tính là hỏng.
-* **Đáng thử ở bước 7: Java luôn tìm thêm trong Memory,** kể cả khi phiếu không có `SEARCH`. Tính trên giấy, mức cao nhất của bản có dấu khi đó là 29 và 28. Chưa chốt, phải thử trên câu luyện trước.
+* **Đáng thử ở bước 7: Java luôn tìm thêm trong Memory,** kể cả khi phiếu không có `SEARCH` (đã thử cùng ngày và không làm, xem luật 6 ở [mục sau](#chọn-cách-tìm-và-cách-trả-lời)). Tính trên giấy, mức cao nhất của bản có dấu khi đó là 29 và 28. Chưa chốt, phải thử trên câu luyện trước.
 * **`qwen3:4b-instruct` hơn trên câu mới,** 34 so với 28 trên 40 lượt; trên 30 câu chính thức thì hòa, 47 trên 60. Vẫn chọn mô hình ở bước 7, sau khi so phần viết câu trả lời.
 * **Đo lại ra đúng điểm cũ.** Cách cũ trên 30 câu chính thức đúng sai y hệt ngày 23/12 ở cả 360 lượt; 7 lượt đổi vài chữ trong từ khóa.
 * **Không lấy thời gian của lần đo này làm tốc độ bình thường.** Tới khoảng 16:01, máy bàn chỉ viết được khoảng 13 token mỗi giây, còn bình thường là 48 đến 51; nhiều khả năng vì card phải chia cho chương trình khác. Mô hình vẫn nằm trên card, vì tốc độ trở lại mà không phải nạp lại. Lúc chậm như vậy, câu bị cắt mất 4,3 giây (`qwen3:4b-instruct`) và 6,7 giây (`qwen3.5:4b`) để có phiếu, thay cho 1,3 và 2,0 giây.
@@ -260,7 +259,7 @@ Bước 7 phải chọn sáu thứ cho hàm `SEARCH`: cách tìm, tìm theo ch�
 |---|---|---|
 | 1 | `python experiment/rag.py vectors` | `vectors.json`: vector của mọi đoạn và mọi câu tìm. Khoảng 5 phút. Tạo lại lúc nào cũng được nên không commit |
 | 2 | `python experiment/rag.py search` | Bảng so các cách tìm (luật 1 đến 3) và ngưỡng (luật 4). Dùng `vectors.json`, không cần Ollama |
-| 3 | `python experiment/rag.py answers` | Bảng so cách hỏi 4B và mô hình (luật 5), và việc tìm thêm trong Memory (luật 6). Khoảng 20 phút, lúc không ai chơi game |
+| 3 | `python experiment/rag.py answers` | 4B trả lời đúng bao nhiêu lượt, nguồn có đúng không, và có nên tìm thêm trong Memory không (luật 6). Đo đúng cách PIS đang dùng, bằng chính mã của worker. Khoảng 4 phút, lúc không ai chơi game |
 
 Chạy liền một mạch: `python experiment/rag.py vectors search answers`. Mỗi lệnh tự áp luật chọn dưới đây để lấy đầu vào cho lệnh sau.
 
@@ -287,6 +286,38 @@ Chạy liền một mạch: `python experiment/rag.py vectors search answers`. M
 
 BM25 trong Java không kém full-text của PostgreSQL, và không phải cài thêm `unaccent`, nên SRS H5 đổi theo. k1 = 0 hơn ở vị trí đầu nhưng không chọn: nó bỏ qua độ dài đoạn, mà dữ liệu thật có mô tả dài hơn nhiều so với bộ tự bịa này.
 
+**Kết quả luật 1 đến 4** (24/12/2026, file `results/retrieval-20261224-190815`). Đoạn cần tìm nằm trong 5 đoạn đầu; mỗi ô: có dấu trên 105 lượt / không dấu trên 88 lượt.
+
+| Cách tìm | Tiêu đề và mô tả | Thêm địa điểm | Thêm địa điểm và Project |
+|---|---|---|---|
+| Theo nghĩa (`bge-m3`) | 105 / 67 | 105 / 66 | 105 / 69 |
+| Theo chữ (BM25) | 100 / 81 | 99 / 80 | 98 / 79 |
+| Ghép hai thứ hạng (RRF) | 103 / 77 | **103 / 77** | 101 / 77 |
+
+* **Luật 1: ghép hai thứ hạng.** Được 180 lượt, cách nhiều nhất (theo chữ) được 181, tức là hòa. Hai cách hụt ở hai chỗ khác nhau: theo nghĩa thấy hết câu có dấu nhưng hụt một phần tư câu không dấu, theo chữ thì ngược lại. Ghép lại còn đưa đoạn cần tìm lên đứng đầu nhiều hơn cả hai: 91 / 61, so với 85 / 52 và 78 / 55.
+* **Luật 2: giữ BM25** với k1 = 1,2 và b = 0,75, vì không bộ số nào hơn quá 5 lượt.
+* **Luật 3: thêm địa điểm, không thêm Project.** Thêm địa điểm không mất lượt nào (180 và 180); thêm Project thì còn 178.
+* **Luật 4: ngưỡng 0,480** với `qwen3:4b-instruct`, 0,503 với `qwen3.5:4b`; cả hai giữ được 38 trên 40 lượt có đáp án. Ngưỡng chỉ chặn được 8 và 12 trên 40 lượt không có đáp án, nên việc nói không biết chủ yếu dựa vào 4B.
+
+**Kết quả luật 5** (24/12/2026, file `results/answers-20261224-192517`, chạy ở commit `43857eb`). Chỉ gồm các lượt mà mô hình đó đã chọn `SEARCH`; mỗi ô: có dấu / không dấu.
+
+| Mô hình | Cách hỏi | Câu có đáp án: đủ ý | Câu không có đáp án: nói không biết | Tổng số lượt đúng | Giây mỗi câu |
+|---|---|---|---|---|---|
+| `qwen3:4b-instruct` | (a) viết thẳng | 48 / 31 trên 52 / 46 | 13 / 14 trên 13 / 14 | **106 trên 125** | 0,7 |
+| | (b) JSON | 30 / 12 | 13 / 14 | 69 | 0,8 |
+| | (c) JSON, thêm từ khóa | 28 / 14 | 13 / 14 | 69 | 0,7 |
+| `qwen3.5:4b` | (a) viết thẳng | 49 / 30 trên 53 / 42 | 13 / 7 trên 13 / 10 | 99 trên 118 | 1,0 |
+| | (b) JSON | 50 / 34 | 13 / 7 | 104 | 1,2 |
+| | (c) JSON, thêm từ khóa | 51 / 34 | 13 / 7 | 105 | 1,2 |
+
+* **Tính lại trên cùng 152 lượt** (56 câu có đáp án và 20 câu không có, mỗi câu hai bản; câu có đáp án mà quên `SEARCH` là sai): `qwen3:4b-instruct` viết thẳng đúng 119, `qwen3.5:4b` đúng 118 với cách (b) và 119 với cách (c). Số lượt đưa ra câu sai hoặc thiếu ý là 5 so với 11 và 11.
+* **Luật 5 không lường trước kết quả này.** Ba cặp hòa nhau (106, 105, 104), nhưng hai điều chọn khi hòa kéo về hai phía: "chọn cách (b)" thì phải dùng `qwen3.5:4b`, "chọn mô hình đang dùng" thì phải dùng cách (a). **Chốt `qwen3:4b-instruct`, viết thẳng:** nhiều lượt đúng nhất, nói sai ít hơn một nửa (nói sai tệ hơn nói không biết), và nhanh hơn. Lý do duy nhất để chuộng cách (b) là ghi được nguồn chính xác, mà việc đó Java làm được.
+* **Java ghi nguồn** bằng cách so chữ của câu trả lời với 5 đoạn (`used_in` trong `rag.py`, `PassageRanking.usedIn` trong Java, cùng qua các bài `sources` của `ranking.json`): 78 trên 79 lượt đúng có đoạn cần tìm trong phần nguồn. Lượt còn lại 4B trả lời bằng tên một task, và nguồn ghi đúng task đó.
+* **Vì sao khuôn JSON làm hỏng `qwen3:4b-instruct`:** phải chọn số của đoạn trước khi viết thì nó để trống ở 35 lượt, dù đoạn cần tìm nằm ngay trong 5 đoạn.
+* Lời nhắc của cách (a) nay là `worker/app/prompts/answer.txt`. Cách (b), (c) đã bỏ khỏi mã; muốn chạy lại phép so này thì lấy commit `43857eb`.
+
+**Kết quả luật 6** (24/12/2026, file `results/answers-20261224-200354`, đo bằng chính mã của worker): **không làm.** Khi phiếu không có `SEARCH` mà Java tự tìm thêm trong Memory thì được 4 trên 14 lượt cần Memory, nhưng hỏng 17 trên 113 lượt không cần: câu trả lời bằng số liệu bị chèn thêm một điều không ai hỏi. Cùng lần chạy đó, cả 125 câu trả lời của luật 5 ra lại giống hệt từng chữ.
+
 ## Luật khóa
 
 * Chốt `reader.py` và prompt trước, rồi mới rà nhãn thời gian của `test.json` theo SRS H3. Làm ngược lại thì thành chỉnh công cụ theo đề thi. Đã rà ngày 23/12/2026, sau khi chốt: khớp cả 30 câu. Rà lại cùng ngày sau khi thay 10 câu: vẫn khớp cả 30, hai bản.
@@ -311,7 +342,7 @@ cd backend
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=exp"
 ```
 
-Lần đầu, chờ backend tạo bảng xong rồi nạp dữ liệu ở một cửa sổ khác: `python experiment/seed.py`. Script từ chối nạp vào database khác `pis_exp`, và chỉ nạp phần còn thiếu nên chạy lại bao nhiêu lần cũng được. Nạp xong, backend tự đổi mọi mục thành vector trong khoảng một phút; xem đã đủ chưa ở cuối tab Memory của trang Trợ lý.
+Lần đầu, chờ backend tạo bảng xong rồi nạp dữ liệu ở một cửa sổ khác: `python experiment/seed.py`. Script từ chối nạp vào database khác `pis_exp`, và chỉ nạp phần còn thiếu nên chạy lại bao nhiêu lần cũng được. Nạp xong, backend tự đổi mọi mục thành vector trong vài phút; xem đã đủ chưa ở cuối tab Memory của trang Trợ lý.
 
 Muốn xem bằng trang web thì chạy `npm run dev` như thường rồi đăng nhập `exp` / `exp`. Thanh đầu trang có nhãn `exp`.
 

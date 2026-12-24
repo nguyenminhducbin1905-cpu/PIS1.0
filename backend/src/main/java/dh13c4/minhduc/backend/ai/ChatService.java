@@ -68,7 +68,7 @@ public class ChatService {
             List<SlipCall> calls = slips.fill(question, names(projects), today, run);
             ChatResponse response =
                     new ChatResponse(calls.stream().map(call -> work.answer(call, projects, run)).toList());
-            save(run, AiOutcome.ANSWERED,
+            save(run, run.outcome(),
                     calls.stream().map(call -> call.fn().name()).collect(Collectors.joining("+")));
             return response;
         } catch (AiUnavailableException unavailable) {

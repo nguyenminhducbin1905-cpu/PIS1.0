@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -14,8 +15,12 @@ import org.springframework.stereotype.Component;
  * Tra loi ham SEARCH (SRS H5, H6): tim cac doan dang doc nhat trong Memory, task va su kien, roi nho 4B tra loi chi
  * bang cac doan do. Doan gan nhat con duoi nguong thi noi khong biet luon, khong hoi 4B.
  */
+@Slf4j
 @Component
 class SearchAnswers {
+
+    private static final String UNWRITTEN =
+            "AI chưa kịp viết câu trả lời, thưa cậu. Đây là những đoạn gần câu hỏi nhất mà tôi tìm được.";
 
     private final PassageStore passages;
     private final AiWorker worker;
@@ -51,17 +56,22 @@ class SearchAnswers {
             return found(call, WorkAnswers.UNKNOWN, List.of());
         }
         LocalDate today = LocalDate.now(clock.withZone(accountTimeZone.current()));
-        Written reply = worker.answer(call.question(), best.stream().map(Passage::content).toList(),
-                WorkText.day(today), run.remaining());
+        Written reply;
+        try {
+            reply = worker.answer(call.question(), best.stream().map(Passage::content).toList(),
+                    WorkText.day(today), run.remaining());
+        } catch (AiUnavailableException unavailable) {
+            // Tim xong roi moi hong (H7): de chu tu doc cac doan con hon bat hoi lai tu dau.
+            log.warn("Da tim duoc doan, 4B khong viet duoc: {} ({})", unavailable.outcome(), unavailable.getMessage());
+            run.unfinished(unavailable.outcome());
+            return found(call, UNWRITTEN, best);
+        }
         run.add(reply.model(), reply.tokensIn(), reply.tokensOut());
-        List<Passage> used = reply.used().stream()
-                .filter(number -> number >= 1 && number <= best.size())
-                .distinct()
-                .map(number -> best.get(number - 1))
-                .toList();
-        return used.isEmpty() || reply.answer().isBlank()
+        String said = reply.answer().strip();
+        // Khong doan nao co dieu duoc hoi thi loi nhac bao 4B viet dung cau UNKNOWN (WorkerPromptTest).
+        return said.isEmpty() || said.startsWith(WorkAnswers.UNKNOWN)
                 ? found(call, WorkAnswers.UNKNOWN, List.of())
-                : found(call, reply.answer().strip(), used);
+                : found(call, said, PassageRanking.usedIn(said, call.question(), best));
     }
 
     /** Co doan du gan nghia thi moi hoi 4B. Doan vua luu chua kip co vector thi chua biet, nen cu de 4B doc. */

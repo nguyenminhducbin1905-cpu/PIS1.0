@@ -58,6 +58,7 @@ final class FakeWorker implements AutoCloseable {
     private final Map<String, Double> similarities = new ConcurrentHashMap<>();
     private final List<Asked> asked = new CopyOnWriteArrayList<>();
     private volatile int status = 200;
+    private volatile int answerStatus = 200;
     private volatile Duration delay = Duration.ZERO;
 
     FakeWorker() throws IOException {
@@ -76,9 +77,9 @@ final class FakeWorker implements AutoCloseable {
         slips.put(question, calls);
     }
 
-    /** Cau tra loi 4B se viet cho mot cau hoi, va so cua cac doan no dua vao. */
-    void answer(String question, String used, String answer) {
-        answers.put(question, "\"used\":" + used + ",\"answer\":\"" + answer + "\"");
+    /** Cau tra loi 4B se viet cho mot cau hoi. */
+    void answer(String question, String answer) {
+        answers.put(question, answer);
     }
 
     /**
@@ -91,6 +92,11 @@ final class FakeWorker implements AutoCloseable {
 
     void failWith(int newStatus) {
         status = newStatus;
+    }
+
+    /** Chi hong luc viet cau tra loi: phieu va vector van xong. */
+    void failAnswersWith(int newStatus) {
+        answerStatus = newStatus;
     }
 
     void delay(Duration newDelay) {
@@ -109,6 +115,7 @@ final class FakeWorker implements AutoCloseable {
         similarities.clear();
         asked.clear();
         status = 200;
+        answerStatus = 200;
         delay = Duration.ZERO;
     }
 
@@ -135,9 +142,10 @@ final class FakeWorker implements AutoCloseable {
         } catch (InterruptedException stopped) {
             return;
         }
-        String reply = status == 200 ? reply(path, body) : "{\"detail\":\"loi gia\"}";
+        int code = path.equals(ANSWER) && status == 200 ? answerStatus : status;
+        String reply = code == 200 ? reply(path, body) : "{\"detail\":\"loi gia\"}";
         byte[] bytes = reply.getBytes(StandardCharsets.UTF_8);
-        exchange.sendResponseHeaders(status, bytes.length);
+        exchange.sendResponseHeaders(code, bytes.length);
         try (OutputStream out = exchange.getResponseBody()) {
             out.write(bytes);
         }
@@ -147,7 +155,8 @@ final class FakeWorker implements AutoCloseable {
         String cost = ",\"model\":\"mo-hinh-gia\",\"tokensIn\":1000,\"tokensOut\":20}";
         return switch (path) {
             case ROUTE -> "{\"calls\":" + slips.getOrDefault(body.question(), "[{\"fn\":\"NONE\"}]") + cost;
-            case ANSWER -> "{" + answers.getOrDefault(body.question(), "\"used\":[],\"answer\":\"\"") + cost;
+            case ANSWER -> "{\"answer\":\"" + answers.getOrDefault(body.question(), WorkAnswers.UNKNOWN) + "\""
+                    + cost;
             case EMBEDDINGS -> "{\"vectors\":"
                     + body.texts().stream().map(this::vector).collect(Collectors.joining(",", "[", "]")) + "}";
             default -> throw new IllegalArgumentException(path);

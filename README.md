@@ -405,7 +405,7 @@ Hỏi bằng câu bình thường về việc, lịch, số liệu và những �
 2. `QuestionReader` viết đủ chữ viết tắt, cắt câu hai ý và đọc ngày. Đây là bản Java của `experiment/reader.py`: `QuestionReaderTest` chạy đúng các bài trong `experiment/reader.json`, nên sửa luật đọc thì sửa cả hai nơi.
 3. `SlipFiller` nhờ worker (`AiWorker`) hỏi 4B chọn hàm và Project, kiểm lại phiếu rồi điền ngày.
 4. `WorkAnswers` lấy số liệu và ghép câu trả lời. Cách ghi từng dòng (`today/WorkText`) dùng chung với bot Telegram.
-5. Riêng hàm `SEARCH` thì `SearchAnswers` làm: `PassageStore` đọc các đoạn chữ kèm độ giống, `PassageRanking` chọn 5 đoạn đáng đọc nhất, rồi 4B viết câu trả lời từ các đoạn đó. Không đoạn nào đủ gần thì trả lời không biết, không hỏi 4B. `PassageRanking` là bản Java của `experiment/rag.py`: hai bên cùng qua các bài trong `experiment/ranking.json`.
+5. Riêng hàm `SEARCH` thì `SearchAnswers` làm: `PassageStore` đọc các đoạn chữ kèm độ giống, `PassageRanking` chọn 5 đoạn đáng đọc nhất, rồi 4B viết câu trả lời từ các đoạn đó, và Java so chữ của câu trả lời với từng đoạn để ghi nguồn. Không đoạn nào đủ gần thì trả lời không biết, không hỏi 4B. 4B không kịp viết thì trang hiện nguyên các đoạn đó. `PassageRanking` là bản Java của `experiment/rag.py`: hai bên cùng qua các bài trong `experiment/ranking.json`.
 6. `AiLog` ghi một dòng vào `ai.ai_log`: kết cục, hàm, số token, thời gian. Không có nội dung câu hỏi.
 
 **Vector** do `EmbeddingSync` giữ cho khớp: lưu Memory xong thì làm ngay, còn lại một vòng quét mỗi phút tìm các mục mới hoặc vừa sửa. Lần đầu lên bản có Memory, vòng này tự đổi hết task và sự kiện đang có. AI tắt thì mục đó chờ tới vòng sau; tìm theo chữ vẫn thấy nó. Ba cấu hình trong `application.properties`: `app.ai.min-similarity` (ngưỡng, chọn theo `experiment/README.md`), `app.ai.search-in` (tìm trong những nguồn nào), `app.ai.embedding.*`.
@@ -591,7 +591,7 @@ Worker là chương trình Python (FastAPI) chuyên gọi mô hình: Ollama, sau
 | `GET /health` | Worker còn sống. Không hỏi Ollama: AI nghỉ để nhường card cho game không phải là worker hỏng |
 | `POST /internal/route` | Điền phiếu cho một câu hỏi. 503: không nối được Ollama; 504: quá giờ; 502: Ollama báo lỗi |
 | `POST /internal/embeddings` | Đổi các đoạn chữ thành vector bằng `bge-m3`. Lỗi như trên |
-| `POST /internal/answer` | Trả lời một câu hỏi chỉ bằng các đoạn được đưa: `used` (số của các đoạn đã dùng, rỗng là không đoạn nào có) và `answer`. Lỗi như trên |
+| `POST /internal/answer` | Trả lời một câu hỏi chỉ bằng các đoạn được đưa (`answer`). Không đoạn nào có điều được hỏi thì `answer` là câu "Không biết: PIS chưa có dữ liệu này". Lỗi như trên |
 
 | Biến | Laptop | Máy chủ |
 |---|---|---|

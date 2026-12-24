@@ -14,6 +14,7 @@ final class AiRun {
     private int modelCalls;
     private int tokensIn;
     private int tokensOut;
+    private AiOutcome outcome = AiOutcome.ANSWERED;
 
     AiRun(Duration limit) {
         this.limit = limit;
@@ -34,6 +35,15 @@ final class AiRun {
         modelCalls++;
         tokensIn += in;
         tokensOut += out;
+    }
+
+    /** 4B hong giua chung nhung van co cai de dua cho chu: nhat ky ghi dung ly do, khong ghi la da tra loi. */
+    void unfinished(AiOutcome reason) {
+        outcome = reason;
+    }
+
+    AiOutcome outcome() {
+        return outcome;
     }
 
     String model() {

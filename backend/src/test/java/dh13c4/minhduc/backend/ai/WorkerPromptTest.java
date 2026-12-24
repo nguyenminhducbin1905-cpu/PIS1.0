@@ -47,6 +47,14 @@ class WorkerPromptTest {
                 .toList());
     }
 
+    /** Java nhan ra loi tu choi cua 4B bang dung cau nay, nen loi nhac va cac vi du phai day no viet dung cau do. */
+    @Test
+    void theAnswerPromptTeachesTheRefusalJavaKnows() throws IOException {
+        assertThat(Files.readString(WORKER.resolve("answer.txt"))).contains(WorkAnswers.UNKNOWN);
+        assertThat(Files.readString(WORKER.resolve("answer_examples.json")))
+                .contains("\"answer\": \"" + WorkAnswers.UNKNOWN + "\"");
+    }
+
     private static Map<String, String> withProject(Map<String, String> call) {
         Map<String, String> complete = new LinkedHashMap<>(call);
         if (call.get("fn").equals("AGENDA")) {

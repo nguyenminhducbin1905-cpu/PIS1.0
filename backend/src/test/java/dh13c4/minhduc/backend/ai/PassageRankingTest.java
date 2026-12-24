@@ -29,12 +29,28 @@ class PassageRankingTest {
         }
     }
 
-    private record Cases(List<Case> cases) {
+    private record Source(String name, String question, String answer, List<String> passages, List<String> used) {
+
+        @Override
+        public String toString() {
+            return name;
+        }
+    }
+
+    private record Exercises(List<Case> cases, List<Source> sources) {
+    }
+
+    private static Exercises exercises() throws IOException {
+        String json = Files.readString(Path.of("..", "experiment", "ranking.json"));
+        return JsonMapper.builder().build().readValue(json, Exercises.class);
     }
 
     static Stream<Case> cases() throws IOException {
-        String json = Files.readString(Path.of("..", "experiment", "ranking.json"));
-        return JsonMapper.builder().build().readValue(json, Cases.class).cases().stream();
+        return exercises().cases().stream();
+    }
+
+    static Stream<Source> sources() throws IOException {
+        return exercises().sources().stream();
     }
 
     @ParameterizedTest(name = "{0}")
@@ -46,5 +62,15 @@ class PassageRankingTest {
 
         assertThat(PassageRanking.best(item.keyword(), passages)).extracting(Passage::content)
                 .containsExactlyElementsOf(item.best());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("sources")
+    void namesTheSameSourcesAsTheMeasuredVersion(Source item) {
+        List<Passage> passages = new ArrayList<>();
+        item.passages().forEach(text -> passages.add(new Passage(PassageKind.MEMORY, passages.size() + 1, text, null)));
+
+        assertThat(PassageRanking.usedIn(item.answer(), item.question(), passages)).extracting(Passage::content)
+                .containsExactlyElementsOf(item.used());
     }
 }

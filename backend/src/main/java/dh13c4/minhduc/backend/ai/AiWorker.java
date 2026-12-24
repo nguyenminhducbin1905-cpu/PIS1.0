@@ -29,8 +29,7 @@ class AiWorker {
     record Routed(List<RoutedCall> calls, String model, int tokensIn, int tokensOut) {
     }
 
-    /** used: so thu tu (tu 1) cua cac doan co dieu duoc hoi; rong nghia la khong doan nao co. */
-    record Written(List<Integer> used, String answer, String model, int tokensIn, int tokensOut) {
+    record Written(String answer, String model, int tokensIn, int tokensOut) {
     }
 
     private record Embedded(List<float[]> vectors) {

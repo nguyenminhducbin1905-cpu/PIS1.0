@@ -48,12 +48,12 @@ class AiWorkerTest {
 
     @Test
     void sendsOnlyTheChosenPassagesWhenAskingForAnAnswer() {
-        server.answer("cô nhận bài kiểu gì", "[2]", "Qua email.");
+        server.answer("cô nhận bài kiểu gì", "Qua email.");
 
         Written reply = worker.answer(
                 "cô nhận bài kiểu gì", List.of("Đoạn một.", "Đoạn hai."), "Thứ Tư, 16/12/2026", WITHIN);
 
-        assertThat(reply).isEqualTo(new Written(List.of(2), "Qua email.", "mo-hinh-gia", 1000, 20));
+        assertThat(reply).isEqualTo(new Written("Qua email.", "mo-hinh-gia", 1000, 20));
         assertThat(server.asked()).containsExactly(new FakeWorker.Asked("/internal/answer", "cô nhận bài kiểu gì",
                 List.of("Đoạn một.", "Đoạn hai."), "Thứ Tư, 16/12/2026", 5.0, null));
     }
