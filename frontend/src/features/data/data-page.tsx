@@ -275,8 +275,8 @@ export function DataPage() {
           {summary.wipeEnabled && (
             <>
               <p className="text-sm text-muted-foreground">
-                Xóa mọi Goal, Project, Task, Tag, sự kiện, nhắc việc và lịch sử;
-                giữ tài khoản. Không hoàn tác được trong PIS.
+                Xóa mọi Goal, Project, Task, Tag, sự kiện, nhắc việc, lịch sử và
+                Memory; giữ tài khoản. Không hoàn tác được trong PIS.
               </p>
               {outcome && (
                 <WipeOutcomeNotice outcome={outcome} summary={summary} />

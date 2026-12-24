@@ -93,7 +93,8 @@ used = [{f["from"] for q in test for f in q.get("facts", []) if f["from"] in mem
 expect(all(r in known for group in used for r in group), "Co nguon khong ton tai")
 expect(sum(map(len, used)) == len(set.union(*used)), "Mot Memory lam dap an cho hai bo")
 scored = [(q["id"], strip_marks(q["text"])) for q in test + search + fresh]
-others = [(q["id"], strip_marks(q["text"])) for q in training] + [("vi du prompt", strip_marks(e["question"])) for e in tuning["slipExamples"]]
+shown = json.loads((HERE.parent / "worker" / "app" / "prompts" / "answer_examples.json").read_text(encoding="utf-8"))
+others = [(q["id"], strip_marks(q["text"])) for q in training] + [("vi du prompt", strip_marks(e["question"])) for e in tuning["slipExamples"] + shown]
 for index, (name, text) in enumerate(scored):
     for other, other_text in scored[index + 1:] + others:
         expect(SequenceMatcher(None, text, other_text).ratio() < 0.85, "%s gan trung voi %s: %s" % (name, other, other_text))

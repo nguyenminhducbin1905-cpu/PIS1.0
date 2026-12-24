@@ -11,7 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Dac ta chay duoc cua 12 quy tac xoa khoa ngoai (SRS A3, V1). Ghi va xoa thang bang SQL, KHONG qua service:
+ * Dac ta chay duoc cua 15 quy tac xoa khoa ngoai (SRS A3, V1, V10). Ghi va xoa thang bang SQL, KHONG qua service:
  * day la hanh vi cua chinh DB, phai dung ca khi Java co loi hoac khi xoa bang tay. Chay tren pis_test, rollback.
  */
 @SpringBootTest
@@ -22,7 +22,7 @@ class ForeignKeyDeleteRulesTest {
     private static final String CASCADE = "c";
     private static final String SET_NULL = "n";
 
-    /** Moi khoa ngoai cua schema core va quy tac xoa da chot; them hay doi khoa ngoai ma quen dac ta thi ca danh muc do. */
+    /** Moi khoa ngoai cua schema core va ai, kem quy tac xoa da chot; them hay doi khoa ngoai ma quen dac ta thi ca danh muc do. */
     private static final Map<String, String> SPECIFIED_DELETE_RULES = Map.ofEntries(
             Map.entry("fk_project_goal", SET_NULL),
             Map.entry("fk_task_project", SET_NULL),
@@ -35,7 +35,10 @@ class ForeignKeyDeleteRulesTest {
             Map.entry("fk_reminder_task", CASCADE),
             Map.entry("fk_reminder_event", CASCADE),
             Map.entry("fk_notification_reminder", SET_NULL),
-            Map.entry("fk_reschedule_task", CASCADE));
+            Map.entry("fk_reschedule_task", CASCADE),
+            Map.entry("fk_embedding_task", CASCADE),
+            Map.entry("fk_embedding_event", CASCADE),
+            Map.entry("fk_embedding_memory", CASCADE));
 
     private static final String T1 = "'2031-03-20 09:00:00+00'";
     private static final String T2 = "'2031-03-20 10:00:00+00'";
@@ -198,6 +201,27 @@ class ForeignKeyDeleteRulesTest {
         assertThat(count("select count(*) from core.task_reschedule_history where task_id = ?", task)).isZero();
     }
 
+    /** Xoa nguon thi AI quen ngay (BR-22, BR-25): khong con vector nao de tim thay, ke ca cua subtask xoa theo. */
+    @Test
+    void deletingASourceDeletesItsVector() {
+        long task = insertTask(null);
+        long subtask = insertSubtask(task);
+        long event = insertEvent(null, null);
+        long memory = jdbc.queryForObject("insert into ai.memory (content, source, created_at, updated_at)"
+                + " values ('zz-test-memory', 'MANUAL', now(), now()) returning memory_id", Long.class);
+        insertVector("task_id", task);
+        insertVector("task_id", subtask);
+        insertVector("event_id", event);
+        insertVector("memory_id", memory);
+
+        delete("task", "task_id", task);
+        delete("calendar_event", "event_id", event);
+        jdbc.update("delete from ai.memory where memory_id = ?", memory);
+
+        assertThat(jdbc.queryForObject("select count(*) from ai.embedding where task_id in (?, ?) or event_id = ?"
+                + " or memory_id = ?", Long.class, task, subtask, event, memory)).isZero();
+    }
+
     // ---- Day chuyen: cac quy tac noi tiep nhau ----
 
     @Test
@@ -264,6 +288,11 @@ class ForeignKeyDeleteRulesTest {
     private long insertNotification(long reminderId) {
         return jdbc.queryForObject("insert into core.notification_log (reminder_id, message, status) "
                 + "values (?, 'zz-test', 'SENT') returning notification_id", Long.class, reminderId);
+    }
+
+    private void insertVector(String column, long id) {
+        jdbc.update("insert into ai.embedding (" + column + ", content_hash, embedding)"
+                + " values (?, 'zz', array_fill(0, array[1024])::vector)", id);
     }
 
     /** Ten bang, ten cot la hang so trong test nay (khong den tu nguoi dung), nen ghep chuoi la an toan. */

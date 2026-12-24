@@ -1,13 +1,14 @@
-// PIS 1.0 - Logical ERD (dán vào https://dbdiagram.io/d)
-// Quy ước tên bảng: snake_case chữ thường, khớp với các migration trong backend/src/main/resources/db/migration (V1 đến V8)
+// PIS - Logical ERD (dán vào https://dbdiagram.io/d)
+// Quy ước tên bảng: snake_case chữ thường, khớp với các migration trong backend/src/main/resources/db/migration (V1 đến V10)
 // (migration là nguồn chuẩn của CSDL; file này là bản thiết kế/sơ đồ để vẽ ERD).
 // Các ghi chú 'CHECK ...' ở đây là ràng buộc THẬT trong migration (DBML chỉ ghi chú, không sinh CHECK).
 // Luật nghiệp vụ đi kèm: DocumentTestDatabase/SRS_A3-A5_cap_nhat.md.
 // Phạm vi 1.0: Goal -> Project -> Task, Tag, Calendar Event, Reminder + Telegram, lịch sử dời hạn.
+// Phạm vi 2.0 (schema ai): Memory, vector để tìm kiếm, nhật ký hỏi AI.
 // Đã bỏ khỏi 1.0 (hướng phát triển): note, note_tag, habit, habit_log, import_job.
 Project PIS_1_0_Logical {
   database_type: 'PostgreSQL'
-  Note: 'Logical design - 3NF, đủ PK/FK, quy tắc xóa, chỉ mục. Toàn bộ 10 bảng thuộc schema core. Một tài khoản chủ duy nhất nên không có user_id theo dòng.'
+  Note: 'Logical design - 3NF, đủ PK/FK, quy tắc xóa, chỉ mục. 10 bảng của PIS 1.0 thuộc schema core, 3 bảng của PIS 2.0 thuộc schema ai. Một tài khoản chủ duy nhất nên không có user_id theo dòng.'
 }
 
 Table app_user {
@@ -155,6 +156,38 @@ Table notification_log {
   }
 }
 
+Table ai.memory {
+  memory_id bigint [pk, increment]
+  content varchar(1000) [not null]
+  source varchar(20) [not null, note: 'CHECK IN (MANUAL, CHAT): nhập tay, hoặc nhờ trợ lý nhớ']
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  Note: 'Điều chủ muốn trợ lý nhớ lâu dài. Chỉ chủ thêm, sửa, xóa; AI chỉ đọc (V10, SRS H12)'
+}
+
+Table ai.embedding {
+  embedding_id bigint [pk, increment]
+  task_id bigint [unique]
+  event_id bigint [unique]
+  memory_id bigint [unique]
+  content_hash char(64) [not null, note: 'sha256 của đoạn chữ lúc đổi; khác mã hiện tại nghĩa là vector đã cũ']
+  embedding vector(1024) [not null, note: 'bge-m3']
+  Note: 'CHECK: đúng một trong ba khóa ngoại có giá trị. Bảng phái sinh, tạo lại được từ dữ liệu gốc (V10, SRS H5)'
+}
+
+Table ai.ai_log {
+  ai_log_id bigint [pk, increment]
+  asked_at timestamptz [not null]
+  outcome varchar(20) [not null, note: 'CHECK IN (ANSWERED, OFFLINE, TIMEOUT, FAILED)']
+  functions varchar(50) [note: 'các hàm đã chạy, ví dụ AGENDA+SEARCH']
+  model varchar(100)
+  model_calls int [not null]
+  tokens_in int [not null]
+  tokens_out int [not null]
+  duration_ms int [not null]
+  Note: 'Nhật ký mỗi câu hỏi có gọi AI, không có nội dung câu hỏi hay câu trả lời (V9, SRS H11)'
+}
+
 // ===== NHÓM BẢNG =====
 TableGroup core_work {
   app_user
@@ -172,6 +205,12 @@ TableGroup calendar_reminder {
   notification_log
 }
 
+TableGroup ai_assistant {
+  ai.memory
+  ai.embedding
+  ai.ai_log
+}
+
 // ===== FOREIGN KEYS (kèm quy tắc xóa) =====
 Ref fk_project_goal: project.goal_id > goal.goal_id [delete: set null]
 Ref fk_task_project: task.project_id > project.project_id [delete: set null]
@@ -185,3 +224,6 @@ Ref fk_event_task: calendar_event.task_id > task.task_id [delete: set null]
 Ref fk_reminder_task: reminder.task_id > task.task_id [delete: cascade]
 Ref fk_reminder_event: reminder.event_id > calendar_event.event_id [delete: cascade]
 Ref fk_notification_reminder: notification_log.reminder_id > reminder.reminder_id [delete: set null]
+Ref fk_embedding_task: ai.embedding.task_id > task.task_id [delete: cascade]
+Ref fk_embedding_event: ai.embedding.event_id > calendar_event.event_id [delete: cascade]
+Ref fk_embedding_memory: ai.embedding.memory_id > ai.memory.memory_id [delete: cascade]

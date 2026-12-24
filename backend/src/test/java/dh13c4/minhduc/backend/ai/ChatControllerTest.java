@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import dh13c4.minhduc.backend.event.CalendarEvent;
 import dh13c4.minhduc.backend.event.CalendarEventRepository;
+import dh13c4.minhduc.backend.memory.MemoryRepository;
 import dh13c4.minhduc.backend.project.Project;
 import dh13c4.minhduc.backend.project.ProjectRepository;
 import dh13c4.minhduc.backend.support.ApiCalls;
@@ -28,6 +29,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -87,6 +89,15 @@ class ChatControllerTest {
     private AiLogRepository logs;
 
     @Autowired
+    private EmbeddingSync embeddings;
+
+    @Autowired
+    private MemoryRepository memories;
+
+    @Autowired
+    private PassageStore passages;
+
+    @Autowired
     private JdbcTemplate jdbc;
 
     @Autowired
@@ -133,7 +144,7 @@ class ChatControllerTest {
                 .doesNotContain("zz-hom-khac");
         assertThat(worker.asked()).singleElement().satisfies(call -> {
             assertThat(call.question()).isEqualTo("mai có gì không");
-            assertThat(call.projects()).containsSubsequence("zz-khoa-luan", "zz-nha-tro");
+            assertThat(call.sent()).containsSubsequence("zz-khoa-luan", "zz-nha-tro");
             assertThat(call.timeoutSeconds()).isBetween(10.0, 20.0);
         });
     }
@@ -280,7 +291,109 @@ class ChatControllerTest {
                 .containsPattern("\\nInbox: \\d+\\n[\\s\\S]*• zz-inbox");
     }
 
-    // ---- NONE, SEARCH, hai y ----
+    // ---- SEARCH ----
+
+    @Test
+    void searchAnswersFromTheMemoryAndShowsWhereItCameFrom() throws Exception {
+        remember("zz-Cô Hạnh nhận bài qua email.", 0.9);
+        remember("zz-Bác Sơn thu tiền ngày 5.", 0.2);
+        askAboutTheTeacher();
+        worker.answer("cô Hạnh nhận bài kiểu gì", "[1]", " Cô nhận bài qua email. ");
+
+        String body = ask("cô Hạnh nhận bài kiểu gì");
+
+        assertThat(understood(body)).containsExactly("tìm \"cách nộp bài cho cô Hạnh\" trong Memory, việc và lịch");
+        assertThat(text(body)).isEqualTo("Cô nhận bài qua email.");
+        assertThat(sources(body)).containsExactly("MEMORY: zz-Cô Hạnh nhận bài qua email.");
+        assertThat(worker.asked()).extracting(FakeWorker.Asked::path)
+                .containsExactly(FakeWorker.ROUTE, FakeWorker.EMBEDDINGS, FakeWorker.ANSWER);
+        assertThat(worker.asked(FakeWorker.ANSWER).getFirst().today()).isEqualTo("Thứ Tư, 14/07/2032");
+        assertThat(lastLog().getFunctions()).isEqualTo("SEARCH");
+        assertThat(lastLog().getModelCalls()).as("doi chu thanh vector khong tinh la mot lan hoi 4B").isEqualTo(2);
+        assertThat(lastLog().getTokensIn()).isEqualTo(2000);
+    }
+
+    @Test
+    void searchReadsTasksAndEventsWithTheirDetails() throws Exception {
+        long report = task("zz-Viết báo cáo", thesis, null, TaskStatus.TODO, null, null);
+        jdbc.update("update core.task set description = 'Nộp hai quyển bìa xanh.' where task_id = ?", report);
+        event("zz-Gặp cô Hạnh", thesis, today.plusDays(1), "09:00", "10:00", "Phòng 305", null);
+        prepareVectors("zz-Viết báo cáo. Nộp hai quyển bìa xanh.", 0.8);
+        prepareVectors("zz-Gặp cô Hạnh. Phòng 305", 0.7);
+        askAboutTheTeacher();
+        worker.answer("cô Hạnh nhận bài kiểu gì", "[2,1]", "Hai quyển, ở phòng 305.");
+
+        String body = ask("cô Hạnh nhận bài kiểu gì");
+
+        assertThat(worker.asked(FakeWorker.ANSWER).getFirst().sent())
+                .contains("zz-Viết báo cáo. Nộp hai quyển bìa xanh.", "zz-Gặp cô Hạnh. Phòng 305");
+        assertThat(sources(body)).containsExactlyInAnyOrder(
+                "TASK: zz-Viết báo cáo. Nộp hai quyển bìa xanh.", "EVENT: zz-Gặp cô Hạnh. Phòng 305");
+    }
+
+    /** H4, H6: duoi nguong thi Java tra loi luon. */
+    @Test
+    void whenNothingIsCloseTheModelIsNotAskedAgain() throws Exception {
+        remember("zz-Bác Sơn thu tiền ngày 5.", 0.1);
+        prepareVectors("zz-khong-lien-quan", 0);
+        askAboutTheTeacher();
+
+        String body = ask("cô Hạnh nhận bài kiểu gì");
+
+        assertThat(text(body)).isEqualTo("Không biết: PIS chưa có dữ liệu này");
+        assertThat(sources(body)).isEmpty();
+        assertThat(worker.asked(FakeWorker.ANSWER)).isEmpty();
+        assertThat(lastLog().getModelCalls()).isEqualTo(1);
+    }
+
+    /** Nguong khong chan duoc doan gan giong ma thieu dung dieu duoc hoi: viec do cua 4B (H6). */
+    @Test
+    void theModelMaySayThatThePassagesDoNotAnswer() throws Exception {
+        remember("zz-Cô Hạnh dạy sáng thứ Hai.", 0.9);
+        askAboutTheTeacher();
+        worker.answer("cô Hạnh nhận bài kiểu gì", "[]", "Cô nhận bài qua Zalo.");
+
+        String body = ask("cô Hạnh nhận bài kiểu gì");
+
+        assertThat(text(body)).isEqualTo("Không biết: PIS chưa có dữ liệu này");
+        assertThat(sources(body)).isEmpty();
+    }
+
+    @Test
+    void onlyPassagesThatWereSentCountAsSources() throws Exception {
+        remember("zz-Cô Hạnh nhận bài qua email.", 0.9);
+        askAboutTheTeacher();
+        worker.answer("cô Hạnh nhận bài kiểu gì", "[0,1,1,99]", "Qua email.");
+
+        assertThat(sources(ask("cô Hạnh nhận bài kiểu gì"))).containsExactly("MEMORY: zz-Cô Hạnh nhận bài qua email.");
+    }
+
+    /** BR-25: xoa Memory thi AI quen ngay, khong doi vong quet nao. */
+    @Test
+    void aDeletedMemoryIsForgottenAtOnce() throws Exception {
+        long memory = remember("zz-Cô Hạnh nhận bài qua email.", 0.9);
+        askAboutTheTeacher();
+        worker.answer("cô Hạnh nhận bài kiểu gì", "[1]", "Qua email.");
+        assertThat(text(ask("cô Hạnh nhận bài kiểu gì"))).isEqualTo("Qua email.");
+
+        api.delete("/api/ai/memories/" + memory).andExpect(status().isNoContent());
+        memories.flush(); // khi chay that thi transaction xoa da xong truoc cau hoi sau
+
+        assertThat(ask("cô Hạnh nhận bài kiểu gì")).doesNotContain("email");
+    }
+
+    /** Doan vua luu chua kip co vector thi tim theo chu van thay, va khong bi nguong chan (H5). */
+    @Test
+    void aMemorySavedAMomentAgoIsFoundByItsWords() throws Exception {
+        saveMemory("zz-Nộp bài cho cô Hạnh qua email.");
+        askAboutTheTeacher();
+        worker.answer("cô Hạnh nhận bài kiểu gì", "[1]", "Qua email.");
+
+        assertThat(sources(ask("cô Hạnh nhận bài kiểu gì")))
+                .containsExactly("MEMORY: zz-Nộp bài cho cô Hạnh qua email.");
+    }
+
+    // ---- NONE, hai y ----
 
     @Test
     void aQuestionOutsidePisIsAnsweredWithoutAskingTheModelAgain() throws Exception {
@@ -299,7 +412,7 @@ class ChatControllerTest {
 
         assertThat(understood(body)).containsExactly(
                 "lịch và việc có hạn Thứ Năm, 15/07/2032, dự án zz-nha-tro",
-                "tìm \"lời dặn của cô Hạnh\" trong Memory");
+                "tìm \"lời dặn của cô Hạnh\" trong Memory, việc và lịch");
         assertThat(worker.questions()).containsExactly("mai có lịch gì", "cô Hạnh dặn gì");
         assertThat(lastLog().getFunctions()).isEqualTo("AGENDA+SEARCH");
         assertThat(lastLog().getModelCalls()).isEqualTo(2);
@@ -320,6 +433,36 @@ class ChatControllerTest {
         assertThat(understood(command)).isEmpty();
         assertThat(worker.asked()).isEmpty();
         assertThat(logs.count()).isEqualTo(before);
+    }
+
+    /** H12: chi ra ban nhap, chu bam Luu thi moi thanh Memory. */
+    @Test
+    void aRequestToRememberBecomesADraftAndIsNotSaved() throws Exception {
+        worker.failWith(503);
+        long before = memories.count();
+
+        String body = ask("nhớ giúp tôi là cô Hạnh nhận bài qua email");
+
+        assertThat(JsonPath.<String>read(body, "$.answers[0].memoryDraft")).isEqualTo("Cô Hạnh nhận bài qua email");
+        assertThat(understood(body)).isEmpty();
+        assertThat(worker.asked()).isEmpty();
+        assertThat(memories.count()).isEqualTo(before);
+    }
+
+    // ---- Tao lai vector ----
+
+    @Test
+    void theVectorsCanBeThrownAwayAndMadeAgain() throws Exception {
+        remember("zz-một", 0);
+        api.get("/api/ai/embeddings").andExpect(status().isOk());
+        PassageStore.Progress full = passages.progress();
+        assertThat(full.ready()).isEqualTo(full.total()).isPositive();
+
+        api.post("/api/ai/embeddings/rebuild", null).andExpect(status().isAccepted());
+
+        api.get("/api/ai/embeddings").andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(full.total()))
+                .andExpect(jsonPath("$.ready").value(0));
     }
 
     // ---- Hong ----
@@ -380,6 +523,36 @@ class ChatControllerTest {
     }
 
     // ---- Ham phu ----
+
+    private void askAboutTheTeacher() {
+        worker.slip("cô Hạnh nhận bài kiểu gì",
+                "[{\"fn\":\"SEARCH\",\"keyword\":\"cách nộp bài cho cô Hạnh\"}]");
+        worker.similarity("cách nộp bài cho cô Hạnh", 1);
+    }
+
+    private long saveMemory(String content) throws Exception {
+        String body = api.post("/api/ai/memories", "{\"content\":\"" + content + "\",\"source\":\"MANUAL\"}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return JsonPath.<Number>read(body, "$.id").longValue();
+    }
+
+    /** Luu mot Memory va lam vector cho no, nhu khi app chay that. */
+    private long remember(String content, double similarity) throws Exception {
+        long id = saveMemory(content);
+        prepareVectors(content, similarity);
+        return id;
+    }
+
+    private void prepareVectors(String passage, double similarity) {
+        worker.similarity(passage, similarity);
+        embeddings.sweep();
+        worker.forgetCalls();
+    }
+
+    private static List<String> sources(String body) {
+        List<Map<String, String>> sources = JsonPath.read(body, "$.answers[0].sources");
+        return sources.stream().map(source -> source.get("kind") + ": " + source.get("text")).toList();
+    }
 
     private String ask(String question) throws Exception {
         return send(question).andExpect(status().isOk()).andReturn().getResponse()

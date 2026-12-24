@@ -51,12 +51,12 @@ class SlipFiller {
 
     private List<SlipCall> route(String question, List<String> projects, LocalDate today, AiRun run) {
         Routed reply = worker.route(question, projects, run.remaining());
-        run.add(reply);
-        return withTime(checked(reply.calls(), projects), question, today);
+        run.add(reply.model(), reply.tokensIn(), reply.tokensOut());
+        return withTime(checked(reply.calls(), projects, question), question, today);
     }
 
     /** Phieu sai khuon o mot cho la bo ca phieu, khong doan phan con lai. */
-    private static List<SlipCall> checked(List<RoutedCall> routed, List<String> projects) {
+    private static List<SlipCall> checked(List<RoutedCall> routed, List<String> projects, String question) {
         List<SlipCall> calls = new ArrayList<>();
         for (RoutedCall call : routed) {
             AiFunction fn = Arrays.stream(AiFunction.values())
@@ -68,11 +68,13 @@ class SlipFiller {
                     || fn == AiFunction.SEARCH && (call.keyword() == null || call.keyword().isBlank())) {
                 return List.of();
             }
+            boolean searching = fn == AiFunction.SEARCH;
             calls.add(new SlipCall(
                     fn,
                     fn.usesProject() ? call.project() : null,
-                    fn == AiFunction.SEARCH ? call.keyword() : null,
-                    null));
+                    searching ? call.keyword() : null,
+                    null,
+                    searching ? question : null));
         }
         return calls.size() > MAX_CALLS ? List.of() : calls;
     }
@@ -86,7 +88,7 @@ class SlipFiller {
             if (!found.isEmpty() && !found.getFirst().contains(today)) {
                 calls = calls.stream()
                         .map(call -> call.fn() == AiFunction.TODAY
-                                ? new SlipCall(AiFunction.AGENDA, null, null, null)
+                                ? new SlipCall(AiFunction.AGENDA, null, null, null, null)
                                 : call)
                         .toList();
             }

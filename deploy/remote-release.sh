@@ -58,8 +58,10 @@ print_rollback() {
     echo "  cd $PIS_DIR"
     echo "  sudo docker compose stop app"
     if [ -n "$DUMP" ]; then
+        # Khong dung "pg_restore --clean": dump cu khong biet bang cua ban moi, ma ai.embedding tro vao core.task nen Postgres
+        # khong cho go core.task. Xoa ca hai schema roi nap lai, trong mot giao dich: dump hong thi CSDL van nguyen.
         echo "  sudo docker compose cp $DUMP db:/tmp/pis-restore.dump"
-        echo "  sudo docker compose exec -T db sh -c 'pg_restore -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" --clean --if-exists /tmp/pis-restore.dump' < /dev/null"
+        echo "  sudo docker compose exec -T db sh -c 'pg_restore -f /tmp/pis-restore.sql /tmp/pis-restore.dump && psql -q -o /dev/null -1 -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -c \"DROP SCHEMA IF EXISTS core, ai CASCADE\" -f /tmp/pis-restore.sql' < /dev/null"
     fi
     if [ -n "$OLD_COMPOSE" ]; then
         echo "  cp $OLD_COMPOSE docker-compose.yml"

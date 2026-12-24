@@ -36,7 +36,7 @@ class SlipFillerTest {
         slips.put("tuần này nhà trọ có gì không", List.of(call("AGENDA", "Nhà trọ")));
 
         assertThat(fill("tuần này nhà trọ có gì k")).containsExactly(new SlipCall(
-                AiFunction.AGENDA, "Nhà trọ", null, span("2026-12-14", "2026-12-20")));
+                AiFunction.AGENDA, "Nhà trọ", null, span("2026-12-14", "2026-12-20"), null));
     }
 
     @Test
@@ -52,7 +52,7 @@ class SlipFillerTest {
     void aQuestionWithoutDatesLeavesTheTimeOpen() {
         slips.put("sắp tới có gì", List.of(call("AGENDA")));
 
-        assertThat(fill("sắp tới có gì")).containsExactly(new SlipCall(AiFunction.AGENDA, null, null, null));
+        assertThat(fill("sắp tới có gì")).containsExactly(new SlipCall(AiFunction.AGENDA, null, null, null, null));
     }
 
     @Test
@@ -61,8 +61,8 @@ class SlipFillerTest {
         slips.put("hôm nay làm gì", List.of(call("TODAY")));
 
         assertThat(fill("mai mình học gì")).containsExactly(
-                new SlipCall(AiFunction.AGENDA, null, null, span("2026-12-17", "2026-12-17")));
-        assertThat(fill("hôm nay làm gì")).containsExactly(new SlipCall(AiFunction.TODAY, null, null, null));
+                new SlipCall(AiFunction.AGENDA, null, null, span("2026-12-17", "2026-12-17"), null));
+        assertThat(fill("hôm nay làm gì")).containsExactly(new SlipCall(AiFunction.TODAY, null, null, null, null));
     }
 
     @Test
@@ -71,8 +71,8 @@ class SlipFillerTest {
         slips.put("cô Hạnh dặn gì", List.of(search("lời dặn của cô Hạnh")));
 
         assertThat(fill("mai có lịch gì, cô Hạnh dặn gì")).containsExactly(
-                new SlipCall(AiFunction.AGENDA, null, null, span("2026-12-17", "2026-12-17")),
-                new SlipCall(AiFunction.SEARCH, null, "lời dặn của cô Hạnh", null));
+                new SlipCall(AiFunction.AGENDA, null, null, span("2026-12-17", "2026-12-17"), null),
+                new SlipCall(AiFunction.SEARCH, null, "lời dặn của cô Hạnh", null, "cô Hạnh dặn gì"));
         assertThat(asked).containsExactly("mai có lịch gì", "cô Hạnh dặn gì");
     }
 
@@ -83,7 +83,7 @@ class SlipFillerTest {
         slips.put("mai họp với ai, cuộc họp đó lúc mấy giờ", List.of(call("AGENDA")));
 
         assertThat(fill("mai họp với ai, cuộc họp đó lúc mấy giờ")).containsExactly(
-                new SlipCall(AiFunction.AGENDA, null, null, span("2026-12-17", "2026-12-17")));
+                new SlipCall(AiFunction.AGENDA, null, null, span("2026-12-17", "2026-12-17"), null));
         assertThat(asked).containsExactly(
                 "mai họp với ai", "cuộc họp đó lúc mấy giờ", "mai họp với ai, cuộc họp đó lúc mấy giờ");
     }
@@ -137,7 +137,7 @@ class SlipFillerTest {
     void fieldsAFunctionDoesNotUseAreDropped() {
         slips.put("việc nào trễ", List.of(new RoutedCall("TODAY", "Nhà trọ", "việc trễ")));
 
-        assertThat(fill("việc nào trễ")).containsExactly(new SlipCall(AiFunction.TODAY, null, null, null));
+        assertThat(fill("việc nào trễ")).containsExactly(new SlipCall(AiFunction.TODAY, null, null, null, null));
     }
 
     @Test

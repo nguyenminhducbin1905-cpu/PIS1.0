@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { answerLines, pageLink } from "./assistant-view"
+import { answerLines, matchesSearch, pageLink } from "./assistant-view"
 
 describe("assistant-view", () => {
   it("dong ngay tren danh sach la tieu de, dong thut vao thuoc muc o tren", () => {
@@ -29,6 +29,16 @@ describe("assistant-view", () => {
       "/tasks?project=7"
     )
     expect(pageLink({ fn: "TASKS", text: "" })?.to).toBe("/tasks")
+  })
+
+  it("tim trong Memory khong phan biet dau, chu hoa va thu tu cac chu", () => {
+    const content = "Cô Hạnh nhận bản thảo dạng PDF gửi qua email."
+
+    expect(matchesSearch(content, "")).toBe(true)
+    expect(matchesSearch(content, " co hanh pdf ")).toBe(true)
+    expect(matchesSearch(content, "EMAIL cô")).toBe(true)
+    expect(matchesSearch("Bố đi giày cỡ 41.", "di giay")).toBe(true)
+    expect(matchesSearch(content, "cô Hạnh Zalo")).toBe(false)
   })
 
   it("cau khong co du lieu va cau xa giao thi khong co link", () => {

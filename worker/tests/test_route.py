@@ -1,12 +1,11 @@
 """POST /internal/route voi mot Ollama gia (SRS H1, H7): gui dung cai da do, moi kieu hong co ma rieng cho Java."""
 import json
 import socket
-from contextlib import contextmanager
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Event, Thread
 from urllib.parse import urlsplit
 
 import pytest
+from fakes import fake_ollama
 from fastapi.testclient import TestClient
 
 from app import ollama
@@ -14,34 +13,6 @@ from app.main import app
 
 client = TestClient(app)
 AGENDA = {"calls": [{"fn": "AGENDA", "project": "Nhà trọ"}, {"fn": "SEARCH", "keyword": "bác Sơn thu tiền ngày nào"}]}
-
-
-@contextmanager
-def fake_ollama(monkeypatch, content, status=200, hold=None):
-    """Tra content cho moi loi goi va ghi lai noi dung nhan duoc. hold: giu cau tra loi toi khi duoc tha."""
-    received = []
-
-    class Handler(BaseHTTPRequestHandler):
-        def do_POST(self):
-            received.append((self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
-            if hold:
-                hold.wait(5)
-            reply = {"message": {"content": content}, "prompt_eval_count": 1166, "eval_count": 25}
-            self.send_response(status)
-            self.end_headers()
-            self.wfile.write(json.dumps(reply if status == 200 else content).encode())
-
-        def log_message(self, *args):
-            pass
-
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
-    monkeypatch.setattr(ollama, "OLLAMA", urlsplit("http://127.0.0.1:%d" % server.server_port))
-    try:
-        yield received
-    finally:
-        server.shutdown()
-        server.server_close()
 
 
 def ask(question="tuần này nhà trọ có gì", projects=("Nhà trọ", "Khóa luận"), seconds=20.0):

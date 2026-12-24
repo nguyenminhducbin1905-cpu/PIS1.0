@@ -422,7 +422,7 @@ final class QuestionReader {
      * Chu co dau trong mau khop ca ban khong dau, nhung khong khop dau khac: "thứ tư" khop "thu tu", khong khop
      * "thứ tự".
      */
-    private static String wholeWords(String words) {
+    static String wholeWords(String words) {
         StringBuilder pattern = new StringBuilder();
         for (char c : words.toCharArray()) {
             String plain = stripMarks(String.valueOf(c));

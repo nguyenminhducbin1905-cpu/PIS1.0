@@ -16,6 +16,7 @@ const TABLE_LABELS: Record<string, string> = {
   notification_log: "Nhật ký gửi tin",
   task_reschedule_history: "Lịch sử dời hạn",
   ai_log: "Nhật ký hỏi AI",
+  memory: "Memory",
 }
 
 export function tableLabel(name: string): string {

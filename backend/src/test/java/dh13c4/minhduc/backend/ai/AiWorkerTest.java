@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import dh13c4.minhduc.backend.ai.AiWorker.Routed;
 import dh13c4.minhduc.backend.ai.AiWorker.RoutedCall;
+import dh13c4.minhduc.backend.ai.AiWorker.Written;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
@@ -42,7 +43,32 @@ class AiWorkerTest {
         assertThat(reply).isEqualTo(
                 new Routed(List.of(new RoutedCall("AGENDA", "Nhà trọ", null)), "mo-hinh-gia", 1000, 20));
         assertThat(server.asked()).containsExactly(new FakeWorker.Asked(
-                "/internal/route", "mai có gì", List.of("Nhà trọ", "Khóa luận"), 5.0, null));
+                "/internal/route", "mai có gì", List.of("Nhà trọ", "Khóa luận"), null, 5.0, null));
+    }
+
+    @Test
+    void sendsOnlyTheChosenPassagesWhenAskingForAnAnswer() {
+        server.answer("cô nhận bài kiểu gì", "[2]", "Qua email.");
+
+        Written reply = worker.answer(
+                "cô nhận bài kiểu gì", List.of("Đoạn một.", "Đoạn hai."), "Thứ Tư, 16/12/2026", WITHIN);
+
+        assertThat(reply).isEqualTo(new Written(List.of(2), "Qua email.", "mo-hinh-gia", 1000, 20));
+        assertThat(server.asked()).containsExactly(new FakeWorker.Asked("/internal/answer", "cô nhận bài kiểu gì",
+                List.of("Đoạn một.", "Đoạn hai."), "Thứ Tư, 16/12/2026", 5.0, null));
+    }
+
+    @Test
+    void vectorsComeBackInTheOrderOfTheTexts() {
+        server.similarity("gần", 0.6);
+
+        List<float[]> vectors = worker.embed(List.of("gần", "xa"), WITHIN);
+
+        assertThat(vectors).hasSize(2).allSatisfy(vector -> assertThat(vector).hasSize(1024));
+        assertThat(vectors.get(0)).startsWith(0.6f, 0.8f);
+        assertThat(vectors.get(1)).startsWith(0f, 1f);
+        assertThat(server.asked()).containsExactly(new FakeWorker.Asked(
+                "/internal/embeddings", null, List.of("gần", "xa"), null, 5.0, null));
     }
 
     @ParameterizedTest

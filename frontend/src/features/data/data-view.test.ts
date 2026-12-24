@@ -37,6 +37,6 @@ describe("data-view", () => {
 
   it("ten bang chua co nhan thi hien ten goc", () => {
     expect(tableLabel("calendar_event")).toBe("Sự kiện")
-    expect(tableLabel("memory")).toBe("memory")
+    expect(tableLabel("bang_moi")).toBe("bang_moi")
   })
 })

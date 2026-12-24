@@ -29,7 +29,20 @@ class AiWorker {
     record Routed(List<RoutedCall> calls, String model, int tokensIn, int tokensOut) {
     }
 
+    /** used: so thu tu (tu 1) cua cac doan co dieu duoc hoi; rong nghia la khong doan nao co. */
+    record Written(List<Integer> used, String answer, String model, int tokensIn, int tokensOut) {
+    }
+
+    private record Embedded(List<float[]> vectors) {
+    }
+
     private record RouteRequest(String question, List<String> projects, double timeoutSeconds) {
+    }
+
+    private record AnswerRequest(String question, List<String> passages, String today, double timeoutSeconds) {
+    }
+
+    private record EmbedRequest(List<String> texts, double timeoutSeconds) {
     }
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -50,20 +63,38 @@ class AiWorker {
 
     /** Hoi 4B dien phieu cho mot cau (SRS H1). within: phan gio han con lai. */
     Routed route(String question, List<String> projects, Duration within) {
-        String body = JSON.writeValueAsString(new RouteRequest(question, projects, within.toMillis() / 1000.0));
-        HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + "/internal/route"))
+        return post("/internal/route", new RouteRequest(question, projects, seconds(within)), within, Routed.class);
+    }
+
+    /** Nho 4B tra loi cau hoi chi bang cac doan duoc dua (SRS H6). today: vi co doan chi dung toi mot ngay nao do. */
+    Written answer(String question, List<String> passages, String today, Duration within) {
+        return post("/internal/answer", new AnswerRequest(question, passages, today, seconds(within)), within,
+                Written.class);
+    }
+
+    /** Doi tung doan chu thanh vector (SRS H5), theo dung thu tu. */
+    List<float[]> embed(List<String> texts, Duration within) {
+        return post("/internal/embeddings", new EmbedRequest(texts, seconds(within)), within, Embedded.class).vectors();
+    }
+
+    private <T> T post(String path, Object body, Duration within, Class<T> type) {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + path))
                 .timeout(within.plus(GRACE))
                 .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+                .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body), StandardCharsets.UTF_8))
                 .build();
         HttpResponse<String> response = send(request);
         return switch (response.statusCode()) {
-            case 200 -> JSON.readValue(response.body(), Routed.class);
+            case 200 -> JSON.readValue(response.body(), type);
             case 503 -> throw new AiUnavailableException(AiOutcome.OFFLINE, "Worker khong noi duoc Ollama");
             case 504 -> throw new AiUnavailableException(AiOutcome.TIMEOUT, "Ollama tra loi qua cham");
             default -> throw new AiUnavailableException(
                     AiOutcome.FAILED, "Worker bao loi " + response.statusCode() + ", xem log worker");
         };
+    }
+
+    private static double seconds(Duration duration) {
+        return duration.toMillis() / 1000.0;
     }
 
     private HttpResponse<String> send(HttpRequest request) {

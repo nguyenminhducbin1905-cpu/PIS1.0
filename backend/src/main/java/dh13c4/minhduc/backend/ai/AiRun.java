@@ -1,6 +1,5 @@
 package dh13c4.minhduc.backend.ai;
 
-import dh13c4.minhduc.backend.ai.AiWorker.Routed;
 import java.time.Duration;
 
 /**
@@ -29,11 +28,12 @@ final class AiRun {
         return left;
     }
 
-    void add(Routed reply) {
-        model = reply.model();
+    /** Mot loi goi 4B vua xong. Doi chu thanh vector thi khong tinh. */
+    void add(String usedModel, int in, int out) {
+        model = usedModel;
         modelCalls++;
-        tokensIn += reply.tokensIn();
-        tokensOut += reply.tokensOut();
+        tokensIn += in;
+        tokensOut += out;
     }
 
     String model() {

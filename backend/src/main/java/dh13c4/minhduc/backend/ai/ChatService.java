@@ -15,9 +15,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
- * Tra loi mot cau hoi tren trang Tro ly. Lenh va cau xa giao thi Java tra loi luon, khong hoi AI (SRS QG5), nen van
- * dung duoc khi AI nghi. Con lai: 4B dien phieu (H1), Java chay phieu va in ket qua (H2, H4), roi ghi mot dong nhat ky
- * (H11).
+ * Tra loi mot cau hoi tren trang Tro ly. Lenh, cau xa giao (SRS QG5) va loi nho ghi lai mot dieu (H12) thi Java tra loi
+ * luon, khong hoi AI, nen van dung duoc khi AI nghi. Con lai: 4B dien phieu (H1), Java chay phieu va in ket qua (H2,
+ * H4), roi ghi mot dong nhat ky (H11).
  *
  * <p>Khong mo transaction o day: goi mo hinh mat vai giay, khong duoc giu ket noi CSDL trong luc cho.
  */
@@ -54,8 +54,9 @@ public class ChatService {
     }
 
     public ChatResponse ask(String question) {
-        return quickAnswers.withoutAi(question)
-                .map(text -> new ChatResponse(List.of(AnswerResponse.withoutAi(text))))
+        return quickAnswers.withoutAi(question).map(AnswerResponse::withoutAi)
+                .or(() -> RememberRequest.of(question).map(AnswerResponse::memoryDraft))
+                .map(answer -> new ChatResponse(List.of(answer)))
                 .orElseGet(() -> askAi(question));
     }
 
@@ -66,7 +67,7 @@ public class ChatService {
         try {
             List<SlipCall> calls = slips.fill(question, names(projects), today, run);
             ChatResponse response =
-                    new ChatResponse(calls.stream().map(call -> work.answer(call, projects)).toList());
+                    new ChatResponse(calls.stream().map(call -> work.answer(call, projects, run)).toList());
             save(run, AiOutcome.ANSWERED,
                     calls.stream().map(call -> call.fn().name()).collect(Collectors.joining("+")));
             return response;

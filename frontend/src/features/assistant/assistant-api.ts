@@ -11,12 +11,15 @@ import type { components } from "@/lib/api/schema"
 type Schemas = components["schemas"]
 
 export type Answer = Schemas["AnswerResponse"]
+export type Source = Schemas["SourceResponse"]
 type ChatResponse = Schemas["ChatResponse"]
 
 /** Mot cau hoi cung cau tra loi cua no: dang cho, da xong, hoac loi. */
 export type Exchange = MutationState<ChatResponse, Error, string>
 
-const ASSISTANT_KEY = ["assistant"] as const
+/** Goc chung cua moi thu thuoc cuoc tro chuyen: cau hoi, va ban nhap Memory da luu. */
+export const ASSISTANT_KEY = ["assistant"] as const
+const ASK_KEY = [...ASSISTANT_KEY, "ask"]
 
 /**
  * Hoi tro ly (SRS H1). Moi cau hoi la mot mutation duoc giu lai (gcTime), nen danh sach mutation chinh la cuoc tro
@@ -24,7 +27,7 @@ const ASSISTANT_KEY = ["assistant"] as const
  */
 export function useAsk() {
   return useMutation({
-    mutationKey: ASSISTANT_KEY,
+    mutationKey: ASK_KEY,
     mutationFn: (question: string) =>
       api.post<ChatResponse>("/api/ai/chat", { question }),
     gcTime: Infinity,
@@ -34,7 +37,7 @@ export function useAsk() {
 /** Cuoc tro chuyen tu luc mo trang web, cau cu o truoc. */
 export function useConversation(): Exchange[] {
   return useMutationState({
-    filters: { mutationKey: ASSISTANT_KEY },
+    filters: { mutationKey: ASK_KEY },
     select: (mutation) => mutation.state as Exchange,
   })
 }

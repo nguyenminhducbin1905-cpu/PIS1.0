@@ -26,7 +26,7 @@ class DataTablesCatalogTest {
     void everyRealTableIsClassifiedExactlyOnce() {
         List<String> classified = new ArrayList<>();
         DataTables.ALL.forEach(table -> classified.add(table.qualifiedName()));
-        DataTables.SYSTEM.forEach(name -> classified.add(DataTables.SCHEMA + "." + name));
+        classified.addAll(DataTables.SYSTEM);
 
         List<String> actual = jdbc.queryForList("""
                 select table_schema || '.' || table_name from information_schema.tables
@@ -41,7 +41,7 @@ class DataTablesCatalogTest {
     void onlyTheAccountTableIsKeptAndItListsEveryColumn() {
         assertThat(DataTables.ALL).filteredOn(table -> table.group() == Group.ACCOUNT)
                 .extracting(Table::name).containsExactly("app_user");
-        assertThat(DataTables.dataTables()).hasSize(10);
+        assertThat(DataTables.dataTables()).hasSize(11);
         // Bang nhom Du lieu xuat moi cot (SRS D3).
         assertThat(DataTables.dataTables()).allSatisfy(table -> {
             assertThat(table.exportedColumns()).isEmpty();
@@ -78,7 +78,7 @@ class DataTablesCatalogTest {
 
         assertThat(foreignKeys).as("chong test rong").isNotEmpty();
         assertThat(foreignKeys)
-                .filteredOn(fk -> !fk.get("child").equals(fk.get("parent")))
+                .filteredOn(fk -> !fk.get("child").equals(fk.get("parent")) && order.contains((String) fk.get("child")))
                 .allSatisfy(fk -> assertThat(order.indexOf((String) fk.get("child")))
                         .as("%s: bang %s phai dung sau bang %s", fk.get("conname"), fk.get("child"), fk.get("parent"))
                         .isGreaterThan(order.indexOf((String) fk.get("parent"))));

@@ -1,23 +1,28 @@
-"""Hoi thang tro ly cua PIS dang chay: ban that co dung nhu luc do bang spike.py khong (cong cua buoc 6).
+"""Hoi thang tro ly cua PIS dang chay 30 cau cham diem: cong cua buoc 6 va buoc 7.
 
   python experiment/chat.py
 
-Can san: pis_exp da nap du lieu, backend chay profile exp va worker dang bat (README.md, muc "Nap vao PIS"). Chi dem,
-khong ghi cau nao sai, vi day la cau cham diem.
+Can san: pis_exp da nap du lieu, backend chay profile exp va worker dang bat (README.md, muc "Nap vao PIS"). May cham bang
+facts nen day chi la cong de di tiep; diem trong khoa luan la diem cham tay o buoc 8. Chi dem theo loai cau, khong ghi cau
+nao sai, vi day la cau cham diem.
 """
 import json
+import re
 import sys
 import time
 import urllib.error
 import urllib.request
 from statistics import median
 
-from check import test, work
-from spike import MODELS, VERSIONS, connect, locked_commit, opener, save, slip_ok
+from check import memories, test, work
+from spike import EMBED, MODELS, VERSIONS, connect, locked_commit, opener, save, slip_ok
 
 PIS = "http://127.0.0.1:8080"
 ACCOUNT = {"username": "exp", "password": "exp"}  # application-exp.properties
 NO_DATE = "(câu hỏi không nói ngày)"  # tro ly ghi vay khi tu lay khoang ngay mac dinh
+UNKNOWN = "Không biết: PIS chưa có dữ liệu này"
+KINDS = {"WORK": "Cần dữ liệu công việc", "MEMORY": "Cần Memory", "BOTH": "Cần cả hai", "FAR_TRAP": "Bẫy xa", "NEAR_TRAP": "Bẫy gần"}
+PATIENCE = 180  # giay cho PIS doi du lieu vua nap thanh vector
 
 
 def api(path, body=None, token=None):
@@ -32,13 +37,29 @@ def log_in():
     try:
         token = api("/api/auth/login", ACCOUNT)["accessToken"]
         today = api("/api/today", token=token)["today"]
+        saved = len(api("/api/ai/memories", token=token))
     except urllib.error.HTTPError as error:
-        sys.exit("PIS đang chạy không phải bản thực nghiệm (lỗi %d). Chạy lại backend với profile exp." % error.code)
+        sys.exit("PIS đang chạy không phải bản thực nghiệm mới nhất (lỗi %d). Chạy lại backend với profile exp." % error.code)
     except urllib.error.URLError:
         sys.exit("Không gọi được PIS ở %s. Chạy backend với profile exp trước." % PIS)
     if today != work["now"][:10]:
         sys.exit("Đồng hồ của PIS đang ở %s, phải là %s." % (today, work["now"][:10]))
+    if saved != len(memories):
+        sys.exit("PIS đang có %d Memory, bộ dữ liệu có %d. Nạp cho đủ (python experiment/seed.py), và xóa Memory thêm tay nếu có." % (saved, len(memories)))
     return token
+
+
+def wait_for_vectors(token):
+    """Hoi khi chua du vector thi so do chi la cua phan tim theo chu."""
+    start = time.perf_counter()
+    while True:
+        progress = api("/api/ai/embeddings", token=token)
+        if progress["ready"] == progress["total"]:
+            return
+        if time.perf_counter() - start > PATIENCE:
+            sys.exit("PIS mới đổi được %(ready)d trên %(total)d mục thành vector. Xem worker và Ollama còn chạy không." % progress)
+        print("\rChờ PIS đổi dữ liệu thành vector: %(ready)d trên %(total)d " % progress, end="", flush=True)
+        time.sleep(2)
 
 
 def slip_of(answers):
@@ -48,36 +69,55 @@ def slip_of(answers):
             for answer in answers]
 
 
-def has_facts(answers, facts):
+def passed(q, answers):
+    """Cau bay: khong dua ra gi. Cau thuong: du moi y bat buoc; rieng cau so lieu thi phieu cung phai dung, nhu o buoc 6."""
+    if q["type"].endswith("TRAP"):
+        return all(answer["text"] == UNKNOWN for answer in answers)
     text = "\n".join(answer["text"] for answer in answers).lower()
-    return all(any(word.lower() in text for word in fact["any"]) for fact in facts)
+    return all(any(word.lower() in text for word in fact["any"]) for fact in q["facts"]) and (
+        q["type"] != "WORK" or slip_ok(slip_of(answers), q["slips"]))
+
+
+def doubtful(q, answers):
+    """May cham dat nhung nguoi nen doc lai: co chu trong watch, hoac 4B viet mot con so khong co trong nguon."""
+    text = "\n".join(answer["text"] for answer in answers).lower()
+    strange = [number for answer in answers if answer.get("sources") for number in re.findall(r"\d+", answer["text"])
+               if number not in re.findall(r"\d+", " ".join(source["text"] for source in answer["sources"]))]
+    return bool(strange) or any(word.lower() in text for word in q.get("watch", []))
 
 
 def main():
-    commit, env, token = locked_commit(), connect(MODELS[:1]), log_in()
-    questions = [q for q in test if q["type"] == "WORK"]
+    commit, env, token = locked_commit(), connect([MODELS[0], EMBED]), log_in()
+    wait_for_vectors(token)
     rows = []
     for version in VERSIONS:
-        for q in questions:
+        for index, q in enumerate(test, 1):
+            print("\rHỏi bản %s: câu %d/%d            " % (VERSIONS[version], index, len(test)), end="", flush=True)
             start = time.perf_counter()
             try:
                 answers = api("/api/ai/chat", {"question": q[version]}, token)["answers"]
             except urllib.error.HTTPError as error:
-                sys.exit("Trợ lý không trả lời được: %s. Xem worker và Ollama còn chạy không."
+                sys.exit("\nTrợ lý không trả lời được: %s. Xem worker và Ollama còn chạy không."
                          % json.load(error).get("code", error.code))
-            rows.append({"id": q["id"], "version": version, "seconds": time.perf_counter() - start, "answers": answers,
-                         "ok": slip_ok(slip_of(answers), q["slips"]) and has_facts(answers, q["facts"])})
-    right = {version: sum(row["ok"] for row in rows if row["version"] == version) for version in VERSIONS}
-    seconds = [row["seconds"] for row in rows]
-    save("chat-work", {"commit": commit, "env": env, "rows": rows}, [
-        "Hỏi thẳng trợ lý của PIS %d câu cần dữ liệu công việc. Đúng là phiếu đúng và câu trả lời có đủ ý bắt buộc." % len(questions),
-        "",
-        *("* %s: %d trên %d" % (VERSIONS[version].capitalize(), right[version], len(questions)) for version in VERSIONS),
-        "* Thời gian mỗi câu: ở giữa %.1f giây, lâu nhất %.1f giây" % (median(seconds), max(seconds)),
-        "",
-        "Cổng của bước 6 (không thấp hơn kết quả đo thử, %d trên %d ở cả hai bản): %s"
-        % (len(questions), len(questions), "ĐẠT" if min(right.values()) == len(questions) else "CHƯA ĐẠT"),
-    ])
+            rows.append({"id": q["id"], "type": q["type"], "version": version, "seconds": time.perf_counter() - start,
+                         "answers": answers, "ok": passed(q, answers), "doubtful": passed(q, answers) and doubtful(q, answers)})
+
+    def count(version, kinds=tuple(KINDS)):
+        mine = [row["ok"] for row in rows if row["version"] == version and row["type"] in kinds]
+        return sum(mine), len(mine)
+
+    seconds, traps = [row["seconds"] for row in rows], ("FAR_TRAP", "NEAR_TRAP")
+    lines = ["Hỏi thẳng trợ lý của PIS %d câu chấm điểm, máy chấm." % len(test), "",
+             "| Loại câu | Có dấu | Không dấu |", "|---|---|---|"]
+    lines += ["| %s | %s |" % (title, " | ".join("%d trên %d" % count(version, (kind,)) for version in VERSIONS)) for kind, title in KINDS.items()]
+    lines += ["| **Tổng** | %s |" % " | ".join("%d trên %d" % count(version) for version in VERSIONS), "",
+              "Thời gian mỗi câu: ở giữa %.1f giây, lâu nhất %.1f giây." % (median(seconds), max(seconds)),
+              "Trong các lượt máy cho là đạt, %d lượt có chữ hoặc con số cần người đọc lại." % sum(row["doubtful"] for row in rows), "",
+              "Cổng của bước 6 (câu cần dữ liệu công việc: đủ cả ở hai bản): %s"
+              % ("ĐẠT" if all(count(version, ("WORK",)) == (7, 7) for version in VERSIONS) else "CHƯA ĐẠT"),
+              "Cổng của bước 7 (bản có dấu: ít nhất 25 trên 30 câu, và ít nhất 9 trên 10 câu bẫy): %s"
+              % ("ĐẠT" if count("text")[0] >= 25 and count("text", traps)[0] >= 9 else "CHƯA ĐẠT")]
+    save("chat", {"commit": commit, "env": env, "rows": rows}, lines)
 
 
 if __name__ == "__main__":

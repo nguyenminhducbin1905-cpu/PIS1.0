@@ -18,15 +18,17 @@ Dùng cho Spike (bước 3), kiểm sau khi làm chat và Memory (bước 6, 7) 
 | `asks/test.json` | 20 câu mới do người khác viết (24/12/2026), để chấm cách xử lý câu hai ý đã chọn |
 | `prompts/slip.txt` | Prompt điền phiếu. Sửa ở đây khi chỉnh prompt |
 | `prompts/asks.txt` | Đoạn thêm vào `slip.txt` khi thử cách 4B chép các ý ra trước (lệnh 7) |
+| `prompts/answer_plain.txt` | Prompt trả lời của cách (a) khi chọn cách hỏi 4B ở bước 7 |
+| `ranking.json` | Bài kiểm của cách tìm trong `rag.py`. Lớp Java `PassageRanking` cũng phải qua đúng các bài này |
 | `reader.py` | Phần Java làm trước khi hỏi 4B: viết đủ chữ viết tắt, đọc khoảng thời gian và đếm số ý được hỏi (SRS H3) |
 | `reader.json` | Bài kiểm của `reader.py`. Lớp Java `QuestionReader` cũng phải qua đúng các bài này |
 | `check.py` | Kiểm bộ này trước khi khóa, gồm cả bài kiểm của `reader.py`: `python experiment/check.py` |
 | `spike.py` | Đo mô hình trong nhà: phiếu, cách tìm, tốc độ, VRAM. Xem mục [Đo thử](#đo-thử-bước-3) |
 | `blind.py` | Chấm mù Claude với mô hình trong nhà |
 | `results/` | Kết quả đo, mỗi lần chạy hai file `.md` và `.json`. Commit cùng dự án |
-| `seed.py` | Nạp `work.json` vào database riêng `pis_exp` |
+| `seed.py` | Nạp `work.json` và `memories.json` vào database riêng `pis_exp`. Phần nào đã có thì giữ nguyên |
 | `rag.py` | Chọn cách tìm, ngưỡng và cách viết câu trả lời cho hàm `SEARCH`. Xem mục [Chọn cách tìm và cách trả lời](#chọn-cách-tìm-và-cách-trả-lời) |
-| `chat.py` | Hỏi thẳng trợ lý của PIS đang chạy, kiểm nó có đúng như lúc đo. Xem mục [Nạp vào PIS](#nạp-vào-pis) |
+| `chat.py` | Hỏi thẳng trợ lý của PIS đang chạy 30 câu chấm điểm: cổng của bước 6 và 7. Xem mục [Nạp vào PIS](#nạp-vào-pis) |
 
 "Hôm nay" luôn là **09:00 thứ Tư 16/12/2026** (`now` trong `work.json`), nên đáp án không đổi theo ngày chạy.
 
@@ -258,6 +260,9 @@ Bước 7 phải chọn sáu thứ cho hàm `SEARCH`: cách tìm, tìm theo ch�
 |---|---|---|
 | 1 | `python experiment/rag.py vectors` | `vectors.json`: vector của mọi đoạn và mọi câu tìm. Khoảng 5 phút. Tạo lại lúc nào cũng được nên không commit |
 | 2 | `python experiment/rag.py search` | Bảng so các cách tìm (luật 1 đến 3) và ngưỡng (luật 4). Dùng `vectors.json`, không cần Ollama |
+| 3 | `python experiment/rag.py answers` | Bảng so cách hỏi 4B và mô hình (luật 5), và việc tìm thêm trong Memory (luật 6). Khoảng 20 phút, lúc không ai chơi game |
+
+Chạy liền một mạch: `python experiment/rag.py vectors search answers`. Mỗi lệnh tự áp luật chọn dưới đây để lấy đầu vào cho lệnh sau.
 
 **Luật chọn, viết ngày 24/12/2026, trước khi có vector và trước khi 4B viết câu trả lời nào.** Một lượt là một câu, một bản, một mô hình. Hơn kém nhau không quá 5 lượt thì coi là hòa, như các lần chọn trước.
 
@@ -265,7 +270,7 @@ Bước 7 phải chọn sáu thứ cho hàm `SEARCH`: cách tìm, tìm theo ch�
 2. **Tìm theo chữ** bằng BM25 với hai số thường dùng (k1 = 1,2 và b = 0,75), bỏ dấu cả hai bên, Java tự tính. Chỉ đổi hai số này nếu bộ số khác hơn quá 5 lượt.
 3. **Viết một đoạn ra sao.** Đang là tiêu đề và mô tả (SRS H5). Thêm địa điểm của sự kiện, trừ khi vì vậy mà mất quá 5 lượt: thiếu địa điểm thì câu "gặp cô Hạnh ở đâu" bị trả lời là PIS chưa có dữ liệu, trong khi có. Thêm tên Project thì ngược lại, chỉ thêm khi được hơn 5 lượt.
 4. **Ngưỡng** theo mục [Chọn ngưỡng độ giống](#chọn-ngưỡng-độ-giống), tính trên độ giống theo nghĩa (cosine) của đoạn gần nhất với từ khóa. Lượt nào 4B không chọn `SEARCH` thì lấy chính câu hỏi làm từ khóa.
-5. **Cách hỏi 4B và mô hình.** So ba cách: (a) 4B viết thẳng câu trả lời; (b) 4B trả JSON, gồm số của các đoạn có điều được hỏi rồi mới tới câu trả lời; (c) như (b), đưa thêm từ khóa đã dùng để tìm. Lượt của câu có đáp án đúng khi đủ các ý trong `facts` của `asks/practice.json`; lượt của câu không có đáp án đúng khi trả lời không biết. Chọn cặp nhiều lượt đúng nhất. Hòa thì chọn cách (b), vì nhờ JSON mới ghi được nguồn chính xác dưới câu trả lời (BR-23) mà không phải đưa thêm gì, và chọn `qwen3:4b-instruct`, vì đang dùng.
+5. **Cách hỏi 4B và mô hình.** So ba cách: (a) 4B viết thẳng câu trả lời; (b) 4B trả JSON, gồm số của các đoạn có điều được hỏi rồi mới tới câu trả lời; (c) như (b), đưa thêm từ khóa đã dùng để tìm. Cả ba cách đều nhận 5 đoạn đầu và ngày hôm nay, vì có điều chỉ đúng tới một ngày nào đó ("từ tháng 12 cô chuyển buổi gặp sang thứ Sáu"). Cách (b) và (c) gọi thẳng mã của worker, nên cái được đo là cái PIS dùng. Lời nhắc nằm trong `worker/app/prompts/`; riêng cách (a) dùng `prompts/answer_plain.txt`. Lượt của câu có đáp án đúng khi đủ các ý trong `facts` của `asks/practice.json`; lượt của câu không có đáp án đúng khi trả lời không biết. Chọn cặp nhiều lượt đúng nhất. Hòa thì chọn cách (b), vì nhờ JSON mới ghi được nguồn chính xác dưới câu trả lời (BR-23) mà không phải đưa thêm gì, và chọn `qwen3:4b-instruct`, vì đang dùng.
 6. **Tìm thêm trong Memory khi phiếu không có `SEARCH`.** Được khi câu cần Memory trả lời đủ ý; hỏng khi câu không cần Memory lại hiện thêm một câu trả lời từ Memory. Chỉ làm khi số lượt được trừ số lượt hỏng lớn hơn 5, tính trên mô hình đã chọn.
 
 **Đã biết trước khi viết luật.** Tìm theo chữ đã được so trên 197 từ khóa có sẵn (106 có dấu, 91 không dấu), trong 324 đoạn. Mỗi ô: số lượt đúng trong 5 đoạn đầu, có dấu / không dấu.
@@ -306,17 +311,22 @@ cd backend
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=exp"
 ```
 
-Lần đầu, chờ backend tạo bảng xong rồi nạp dữ liệu ở một cửa sổ khác: `python experiment/seed.py`. Script từ chối nạp vào database khác `pis_exp`, hoặc khi `pis_exp` đã có dữ liệu. Memory nạp được từ bước 7, khi có bảng `ai.memory`.
+Lần đầu, chờ backend tạo bảng xong rồi nạp dữ liệu ở một cửa sổ khác: `python experiment/seed.py`. Script từ chối nạp vào database khác `pis_exp`, và chỉ nạp phần còn thiếu nên chạy lại bao nhiêu lần cũng được. Nạp xong, backend tự đổi mọi mục thành vector trong khoảng một phút; xem đã đủ chưa ở cuối tab Memory của trang Trợ lý.
 
 Muốn xem bằng trang web thì chạy `npm run dev` như thường rồi đăng nhập `exp` / `exp`. Thanh đầu trang có nhãn `exp`.
 
-**Kiểm trợ lý có đúng như lúc đo không** (cổng của bước 6), khi backend `exp` đang chạy:
+**Kiểm trợ lý** (cổng của bước 6 và 7), khi backend `exp` đang chạy:
 
 ```powershell
 docker compose up -d --build worker
+python experiment/seed.py
 python experiment/chat.py
 ```
 
-Script tự mở đường hầm tới Ollama, hỏi thẳng trợ lý 7 câu loại `WORK`, mỗi câu hai bản, rồi chỉ đếm số câu đúng. Đạt khi đúng cả 7 ở hai bản, bằng kết quả đo thử. Kết quả nằm trong `results/`.
+Script tự mở đường hầm tới Ollama, chờ PIS đổi xong dữ liệu thành vector, hỏi 30 câu chấm điểm, mỗi câu hai bản, rồi chỉ in số câu đạt theo loại. Kết quả nằm trong `results/`.
+
+* Câu thường đạt khi đủ các ý trong `facts`; câu cần dữ liệu công việc thì phiếu cũng phải đúng. Câu bẫy đạt khi trả lời không biết.
+* **Đây là máy chấm, chỉ để biết đi tiếp được chưa.** Máy không nhận ra một ý sai nằm cạnh ý đúng, nên in thêm số lượt cần người đọc lại: có chữ trong `watch`, hoặc 4B viết một con số không có trong nguồn. Điểm trong khóa luận là điểm chấm tay, theo mục [Chấm 30 câu](#chấm-30-câu), ở bước 8.
+* Cổng của bước 6: 7 trên 7 câu cần dữ liệu công việc ở cả hai bản. Cổng của bước 7: 25 trên 30 câu và 9 trên 10 câu bẫy, bản có dấu.
 
 **Bước 6 qua cổng ngày 24/12/2026** (file `results/chat-work-20261224-172304`, commit `ad6e8cf`): đúng 7/7 câu có dấu và 7/7 câu không dấu. Nửa số câu trả lời xong trong 0,7 giây; lâu nhất là câu đầu tiên, 3,7 giây, vì phải nạp mô hình vào card.

@@ -4,15 +4,14 @@ Loi nhac va cac vi du trong prompts/ giu nguyen ban da do o buoc 3 (experiment/p
 WorkerPromptTest cua backend so hai noi: sua mot chu la so do khong con dung cho PIS nua.
 """
 import json
-from pathlib import Path
 
 from pydantic import BaseModel, ValidationError
 
-from app import ollama
+from app import ollama, prompt
 
-PROMPTS = Path(__file__).parent / "prompts"
-SYSTEM = (PROMPTS / "slip.txt").read_text(encoding="utf-8")
-EXAMPLES = json.loads((PROMPTS / "slip_examples.json").read_text(encoding="utf-8"))
+SYSTEM = prompt.text("slip.txt")
+EXAMPLES = [(example["question"], {"calls": example["calls"]})
+            for example in json.loads(prompt.text("slip_examples.json"))]
 LONGEST_SLIP = 200  # token
 
 
@@ -43,11 +42,7 @@ def schema(projects: list[str]) -> dict:
 
 
 def messages(question: str, projects: list[str]) -> list[dict]:
-    said = [{"role": "system", "content": SYSTEM.replace("{projects}", ", ".join(projects))}]
-    for example in EXAMPLES:
-        said += [{"role": "user", "content": example["question"]},
-                 {"role": "assistant", "content": json.dumps({"calls": example["calls"]}, ensure_ascii=False)}]
-    return [*said, {"role": "user", "content": question}]
+    return prompt.messages(SYSTEM.replace("{projects}", ", ".join(projects)), EXAMPLES, question)
 
 
 def fill(question: str, projects: list[str], timeout: float) -> tuple[list[Call], ollama.Reply]:

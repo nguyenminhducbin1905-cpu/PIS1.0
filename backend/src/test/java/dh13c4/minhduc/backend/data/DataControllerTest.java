@@ -83,6 +83,7 @@ class DataControllerTest {
     private long reminder;
     private long notification;
     private long aiLog;
+    private long memory;
 
     @BeforeEach
     void seed() throws Exception {
@@ -110,6 +111,9 @@ class DataControllerTest {
         aiLog = insert("insert into ai.ai_log (asked_at, outcome, functions, model, model_calls, tokens_in, tokens_out,"
                 + " duration_ms) values (?, 'ANSWERED', 'AGENDA', 'zz-export-model', 1, 1166, 25, 654)"
                 + " returning ai_log_id", Timestamp.from(NOW));
+        memory = insert("insert into ai.memory (content, source, created_at, updated_at)"
+                + " values ('zz-export-memory', 'CHAT', ?, ?) returning memory_id",
+                Timestamp.from(NOW), Timestamp.from(NOW));
     }
 
     @AfterEach
@@ -122,6 +126,7 @@ class DataControllerTest {
         jdbc.update("delete from core.project where project_id = ?", project);
         jdbc.update("delete from core.goal where goal_id = ?", goal);
         jdbc.update("delete from ai.ai_log where ai_log_id = ?", aiLog);
+        jdbc.update("delete from ai.memory where memory_id = ?", memory);
     }
 
     @Test
@@ -171,6 +176,8 @@ class DataControllerTest {
                 .containsEntry("reminder_id", (int) reminder);
         assertThat(row(body, "ai_log", "ai_log_id", aiLog)).containsEntry("asked_at", NOW.toString())
                 .containsEntry("functions", "AGENDA").containsEntry("duration_ms", 654);
+        assertThat(row(body, "memory", "memory_id", memory)).containsEntry("content", "zz-export-memory")
+                .containsEntry("source", "CHAT").containsEntry("created_at", NOW.toString());
 
         List<Long> taskIds = JsonPath.<List<Number>>read(body, "$.tables[?(@.name == 'task')].rows[*].task_id")
                 .stream().map(Number::longValue).toList();

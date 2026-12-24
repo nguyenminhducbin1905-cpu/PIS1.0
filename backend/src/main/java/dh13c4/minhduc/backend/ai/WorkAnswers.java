@@ -35,13 +35,12 @@ import org.springframework.stereotype.Component;
 /**
  * Tra loi mot loi goi cua phieu (SRS H2, H4). So va danh sach lay tu dung service cua web roi in theo khuon co san;
  * khong con so nao do 4B viet. Dong "Tôi hiểu" noi ro da xem gi, vi 4B chon nham ham thi so van dung nhung cho cau
- * khac.
+ * khac. Rieng SEARCH thi chuyen cho {@link SearchAnswers}, vi cau tra loi do 4B viet tu cac doan tim duoc.
  */
 @Component
 class WorkAnswers {
 
     static final String UNKNOWN = "Không biết: PIS chưa có dữ liệu này";
-    static final String NO_SEARCH_YET = "Tôi chưa tìm trong Memory được, phần này làm ở bước 7 của PIS 2.0";
     private static final String INBOX = "Inbox";
 
     private final TodayService todayService;
@@ -49,6 +48,7 @@ class WorkAnswers {
     private final EventService eventService;
     private final AgendaTasks agendaTasks;
     private final ProjectTasks projectTasks;
+    private final SearchAnswers searchAnswers;
     private final AccountTimeZone accountTimeZone;
 
     WorkAnswers(
@@ -57,17 +57,19 @@ class WorkAnswers {
             EventService eventService,
             AgendaTasks agendaTasks,
             ProjectTasks projectTasks,
+            SearchAnswers searchAnswers,
             AccountTimeZone accountTimeZone) {
         this.todayService = todayService;
         this.dashboardService = dashboardService;
         this.eventService = eventService;
         this.agendaTasks = agendaTasks;
         this.projectTasks = projectTasks;
+        this.searchAnswers = searchAnswers;
         this.accountTimeZone = accountTimeZone;
     }
 
     /** @param projects moi Project, xep theo ten; call.project() la ten mot trong so do, hoac rong */
-    AnswerResponse answer(SlipCall call, List<ProjectResponse> projects) {
+    AnswerResponse answer(SlipCall call, List<ProjectResponse> projects, AiRun run) {
         ProjectResponse project = projects.stream()
                 .filter(candidate -> candidate.name().equals(call.project()))
                 .findFirst()
@@ -77,8 +79,8 @@ class WorkAnswers {
             case STATS -> stats(call.time());
             case AGENDA -> agenda(call.time(), project);
             case TASKS -> project == null ? allTasks(projects) : tasksOf(project);
-            case SEARCH -> plain(call.fn(), "tìm \"" + call.keyword() + "\" trong Memory", NO_SEARCH_YET);
-            case NONE -> plain(call.fn(), "câu này nằm ngoài dữ liệu của PIS", UNKNOWN);
+            case SEARCH -> searchAnswers.answer(call, run);
+            case NONE -> AnswerResponse.of(call.fn(), "câu này nằm ngoài dữ liệu của PIS", UNKNOWN);
         };
     }
 
@@ -93,7 +95,7 @@ class WorkAnswers {
         WorkText.addInProgress(lines, page);
         lines.add("");
         lines.add("Xong trong 7 ngày: " + page.doneLast7Days());
-        return plain(AiFunction.TODAY, "việc hôm nay, " + WorkText.day(page.today()), text(lines));
+        return AnswerResponse.of(AiFunction.TODAY, "việc hôm nay, " + WorkText.day(page.today()), text(lines));
     }
 
     // ---- STATS ----
@@ -111,7 +113,7 @@ class WorkAnswers {
         lines.add("");
         addPostponements(lines, page.postponements());
         return new AnswerResponse("số liệu " + range(page.from(), page.to(), asked == null), AiFunction.STATS,
-                page.from(), page.to(), null, null, text(lines));
+                page.from(), page.to(), null, null, text(lines), null, null);
     }
 
     /** Cac han trong ky (S7), cung cach goi ten voi trang Thong ke. */
@@ -151,7 +153,8 @@ class WorkAnswers {
         String understood = "lịch và việc có hạn " + range(agenda.from(), agenda.to(), asked == null)
                 + (project == null ? "" : ", dự án " + project.name());
         return new AnswerResponse(understood, AiFunction.AGENDA, agenda.from(), agenda.to(),
-                project == null ? null : project.id(), project == null ? null : project.name(), text(lines));
+                project == null ? null : project.id(), project == null ? null : project.name(), text(lines),
+                null, null);
     }
 
     /** Su kien va viec cua mot Project; viec gan mot su kien bi loc di thi thanh dong rieng, khong bien mat theo. */
@@ -191,7 +194,7 @@ class WorkAnswers {
                 + WorkText.date(EventTimes.toLocalDateTime(item.task().completedAt(), zone).toLocalDate())
                 + (item.parentTitle() == null ? "" : ", thuộc \"" + item.parentTitle() + "\"") + ")"));
         return new AnswerResponse("các việc của dự án " + project.name(), AiFunction.TASKS, null, null, project.id(),
-                project.name(), text(lines));
+                project.name(), text(lines), null, null);
     }
 
     /** Cau hoi khong ro Project nao: moi viec dang mo, gom theo Project con hoat dong; Inbox o cuoi. */
@@ -202,7 +205,7 @@ class WorkAnswers {
                 .filter(project -> project.status() == WorkStatus.ACTIVE)
                 .forEach(project -> addOpenTasks(lines, project.name(), in(project.id(), tasks)));
         addOpenTasks(lines, INBOX, in(null, tasks));
-        return plain(AiFunction.TASKS, "các việc đang mở của mọi dự án", text(lines));
+        return AnswerResponse.of(AiFunction.TASKS, "các việc đang mở của mọi dự án", text(lines));
     }
 
     private static List<TodayTaskResponse> in(Long projectId, List<TodayTaskResponse> tasks) {
@@ -238,10 +241,6 @@ class WorkAnswers {
     }
 
     // ---- Dung chung ----
-
-    private static AnswerResponse plain(AiFunction fn, String understood, String text) {
-        return new AnswerResponse(understood, fn, null, null, null, null, text);
-    }
 
     private static String text(List<String> lines) {
         return String.join("\n", lines).strip();

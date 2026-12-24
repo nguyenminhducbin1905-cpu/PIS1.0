@@ -1,4 +1,5 @@
-import type { Answer } from "./assistant-api"
+import { stripMarks } from "@/lib/strip-marks"
+import type { Answer, Source } from "./assistant-api"
 
 export type AnswerLine = {
   kind: "heading" | "text" | "item" | "detail" | "gap"
@@ -47,6 +48,24 @@ export function pageLink(answer: Answer): { to: string; label: string } | null {
     default:
       return null
   }
+}
+
+/** Moi loai nguon goi la gi va xem o trang nao. */
+export const SOURCE_PAGES: Record<
+  Source["kind"],
+  { to: string; label: string }
+> = {
+  MEMORY: { to: "/assistant?view=memory", label: "Memory" },
+  TASK: { to: "/tasks", label: "Task" },
+  EVENT: { to: "/calendar", label: "Lịch" },
+}
+
+/** Loc danh sach Memory: moi chu dang go deu co trong noi dung, khong phan biet dau va thu tu. */
+export function matchesSearch(content: string, search: string): boolean {
+  const plain = stripMarks(content)
+  return stripMarks(search)
+    .split(/\s+/)
+    .every((word) => plain.includes(word))
 }
 
 /** Ma loi cua POST /api/ai/chat (SRS H7). Cung giong noi voi cac cau tra loi khac (QG1). */

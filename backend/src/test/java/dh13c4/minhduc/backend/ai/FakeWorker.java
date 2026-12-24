@@ -13,26 +13,49 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Worker gia tren localhost (SRS H10): tra phieu da xep san theo tung cau hoi va ghi lai moi loi goi, de dem so lan hoi
- * 4B. Cau chua xep thi tra phieu NONE.
+ * Worker gia tren localhost (SRS H10): tra phieu va cau tra loi da xep san theo tung cau hoi, va ghi lai moi loi goi,
+ * de dem so lan hoi 4B. Cau chua xep thi tra phieu NONE, va cau tra loi la khong biet.
  */
 final class FakeWorker implements AutoCloseable {
 
-    /** Mot loi goi da nhan. upgrade: header Upgrade, phai rong vi uvicorn khong nhan HTTP/2. */
-    record Asked(String path, String question, List<String> projects, double timeoutSeconds, String upgrade) {
+    /**
+     * Mot loi goi da nhan. sent: ten Project (route), cac doan (answer) hoac cac doan chu can doi (embeddings).
+     * upgrade: header Upgrade, phai rong vi uvicorn khong nhan HTTP/2.
+     */
+    record Asked(
+            String path, String question, List<String> sent, String today, double timeoutSeconds, String upgrade) {
     }
 
-    private record Body(String question, List<String> projects, double timeoutSeconds) {
+    private record Body(
+            String question,
+            List<String> projects,
+            List<String> passages,
+            List<String> texts,
+            String today,
+            double timeoutSeconds) {
+
+        private List<String> sent() {
+            return projects != null ? projects : passages != null ? passages : texts;
+        }
     }
+
+    static final String ROUTE = "/internal/route";
+    static final String ANSWER = "/internal/answer";
+    static final String EMBEDDINGS = "/internal/embeddings";
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final int DIMENSIONS = 1024;
 
     private final HttpServer server;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     private final Map<String, String> slips = new ConcurrentHashMap<>();
+    private final Map<String, String> answers = new ConcurrentHashMap<>();
+    private final Map<String, Double> similarities = new ConcurrentHashMap<>();
     private final List<Asked> asked = new CopyOnWriteArrayList<>();
     private volatile int status = 200;
     private volatile Duration delay = Duration.ZERO;
@@ -53,6 +76,19 @@ final class FakeWorker implements AutoCloseable {
         slips.put(question, calls);
     }
 
+    /** Cau tra loi 4B se viet cho mot cau hoi, va so cua cac doan no dua vao. */
+    void answer(String question, String used, String answer) {
+        answers.put(question, "\"used\":" + used + ",\"answer\":\"" + answer + "\"");
+    }
+
+    /**
+     * Vector cua mot doan chu, noi bang do giong cua no voi cau dang tim: dat tu khoa la 1 va moi doan mot do giong.
+     * Doan chua dat thi khong giong gi (0).
+     */
+    void similarity(String text, double similarity) {
+        similarities.put(text, similarity);
+    }
+
     void failWith(int newStatus) {
         status = newStatus;
     }
@@ -61,9 +97,16 @@ final class FakeWorker implements AutoCloseable {
         delay = newDelay;
     }
 
+    /** Quen cac loi goi cu, giu cac cau da xep. */
+    void forgetCalls() {
+        asked.clear();
+    }
+
     /** Quen het cac cau da xep, loi va loi goi cu. */
     void reset() {
         slips.clear();
+        answers.clear();
+        similarities.clear();
         asked.clear();
         status = 200;
         delay = Duration.ZERO;
@@ -73,28 +116,49 @@ final class FakeWorker implements AutoCloseable {
         return List.copyOf(asked);
     }
 
+    List<Asked> asked(String path) {
+        return asked.stream().filter(call -> call.path().equals(path)).toList();
+    }
+
+    /** Cac cau 4B da phai dien phieu. */
     List<String> questions() {
-        return asked.stream().map(Asked::question).toList();
+        return asked(ROUTE).stream().map(Asked::question).toList();
     }
 
     private void handle(HttpExchange exchange) throws IOException {
         Body body = JSON.readValue(exchange.getRequestBody().readAllBytes(), Body.class);
-        asked.add(new Asked(exchange.getRequestURI().getPath(), body.question(), body.projects(),
-                body.timeoutSeconds(), exchange.getRequestHeaders().getFirst("Upgrade")));
+        String path = exchange.getRequestURI().getPath();
+        asked.add(new Asked(path, body.question(), body.sent(), body.today(), body.timeoutSeconds(),
+                exchange.getRequestHeaders().getFirst("Upgrade")));
         try {
             Thread.sleep(delay);
         } catch (InterruptedException stopped) {
             return;
         }
-        String reply = status == 200
-                ? "{\"calls\":" + slips.getOrDefault(body.question(), "[{\"fn\":\"NONE\"}]")
-                        + ",\"model\":\"mo-hinh-gia\",\"tokensIn\":1000,\"tokensOut\":20}"
-                : "{\"detail\":\"loi gia\"}";
+        String reply = status == 200 ? reply(path, body) : "{\"detail\":\"loi gia\"}";
         byte[] bytes = reply.getBytes(StandardCharsets.UTF_8);
         exchange.sendResponseHeaders(status, bytes.length);
         try (OutputStream out = exchange.getResponseBody()) {
             out.write(bytes);
         }
+    }
+
+    private String reply(String path, Body body) {
+        String cost = ",\"model\":\"mo-hinh-gia\",\"tokensIn\":1000,\"tokensOut\":20}";
+        return switch (path) {
+            case ROUTE -> "{\"calls\":" + slips.getOrDefault(body.question(), "[{\"fn\":\"NONE\"}]") + cost;
+            case ANSWER -> "{" + answers.getOrDefault(body.question(), "\"used\":[],\"answer\":\"\"") + cost;
+            case EMBEDDINGS -> "{\"vectors\":"
+                    + body.texts().stream().map(this::vector).collect(Collectors.joining(",", "[", "]")) + "}";
+            default -> throw new IllegalArgumentException(path);
+        };
+    }
+
+    /** Hai so dau quyet dinh do giong (cosine) voi vector [1,0,0...]; cac so con lai la 0. */
+    private String vector(String text) {
+        double similarity = similarities.getOrDefault(text, 0.0);
+        return "[" + similarity + "," + Math.sqrt(1 - similarity * similarity)
+                + IntStream.range(2, DIMENSIONS).mapToObj(index -> ",0").collect(Collectors.joining()) + "]";
     }
 
     @Override

@@ -46,10 +46,11 @@ class SchemaCheckConstraintsTest {
             "ck_reminder_minutes_before_due",
             "ck_notification_status", "ck_notification_type",
             "ck_reschedule_source", "ck_reschedule_changed",
-            "ck_ai_log_outcome");
+            "ck_ai_log_outcome", "ck_memory_source", "ck_embedding_source");
 
     private static final Set<String> SPECIFIED_UNIQUES = Set.of(
-            "app_user_username_key", "app_user_telegram_chat_id_key", "tag_name_key");
+            "app_user_username_key", "app_user_telegram_chat_id_key", "tag_name_key",
+            "uq_embedding_task", "uq_embedding_event", "uq_embedding_memory");
 
     /** Chi muc duy nhat co dieu kien (WHERE): khong nam trong pg_constraint nen danh muc doc rieng. */
     private static final Set<String> SPECIFIED_UNIQUE_INDEXES = Set.of("uq_reminder_before_due_task");
@@ -136,7 +137,12 @@ class SchemaCheckConstraintsTest {
                 // ai_log (V9)
                 Arguments.of("nhat ky hoi AI: ket cuc la", "ck_ai_log_outcome",
                         "insert into ai.ai_log (asked_at, outcome, model_calls, tokens_in, tokens_out, duration_ms)"
-                                + " values (now(), 'BUSY', 0, 0, 0, 0)"));
+                                + " values (now(), 'BUSY', 0, 0, 0, 0)"),
+                // memory, embedding (V10)
+                Arguments.of("Memory: nguon la", "ck_memory_source",
+                        "insert into ai.memory (content, source, created_at, updated_at) values ('zz-test', 'AI', now(), now())"),
+                Arguments.of("vector: khong thuoc nguon nao", "ck_embedding_source",
+                        "insert into ai.embedding (content_hash, embedding) values ('zz', array_fill(0, array[1024])::vector)"));
     }
 
     /** constraints: mot ten, hoac nhieu ten cach nhau boi | khi dong sai vi pham nhieu CHECK cung luc. */
@@ -172,6 +178,16 @@ class SchemaCheckConstraintsTest {
         assertViolates(CHECK_VIOLATION, "ck_reminder_target",
                 () -> jdbc.update("insert into core.reminder (task_id, event_id, remind_at) values (?, ?, " + T1 + ")",
                         task, event));
+    }
+
+    @Test
+    void aVectorBelongsToExactlyOneSource() {
+        long task = insertTask();
+        long event = insertEvent();
+
+        assertViolates(CHECK_VIOLATION, "ck_embedding_source",
+                () -> jdbc.update("insert into ai.embedding (task_id, event_id, content_hash, embedding)"
+                        + " values (?, ?, 'zz', array_fill(0, array[1024])::vector)", task, event));
     }
 
     /** Trang thai la (V6 da them SKIPPED vao danh sach). Co finished_at de chi vi pham dung ck_reminder_status. */

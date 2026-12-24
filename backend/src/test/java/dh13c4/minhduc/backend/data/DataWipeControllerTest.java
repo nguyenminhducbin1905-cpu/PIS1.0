@@ -76,6 +76,14 @@ class DataWipeControllerTest {
                 task, Timestamp.from(AT));
         jdbc.update("insert into ai.ai_log (asked_at, outcome, model_calls, tokens_in, tokens_out, duration_ms)"
                 + " values (?, 'OFFLINE', 0, 0, 0, 3)", Timestamp.from(AT));
+        long memory = id("insert into ai.memory (content, source, created_at, updated_at)"
+                + " values ('zz-wipe-memory', 'MANUAL', ?, ?) returning memory_id",
+                Timestamp.from(AT), Timestamp.from(AT));
+        for (String source : List.of("task_id:" + task, "event_id:" + event, "memory_id:" + memory)) {
+            String[] key = source.split(":");
+            jdbc.update("insert into ai.embedding (" + key[0] + ", content_hash, embedding)"
+                    + " values (?, 'zz', array_fill(0, array[1024])::vector)", Long.valueOf(key[1]));
+        }
     }
 
     @Test
@@ -99,6 +107,7 @@ class DataWipeControllerTest {
         }
         assertThat(count("core.app_user")).isEqualTo(before.get("core.app_user")).isPositive();
         assertThat(count("core.flyway_schema_history")).isEqualTo(migrations);
+        assertThat(count("ai.embedding")).as("vector mat theo du lieu goc").isZero();
         assertThat(JsonPath.<Integer>read(body, "$.recheckAfterSeconds")).isEqualTo(DataWipeService.recheckAfterSeconds());
 
         // Tai khoan giu nguyen nen phien dang nhap van dung duoc.

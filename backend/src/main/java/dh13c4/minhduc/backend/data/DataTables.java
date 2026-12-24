@@ -57,10 +57,14 @@ public final class DataTables {
             Table.data(SCHEMA, "reminder", "reminder_id"),
             Table.data(SCHEMA, "notification_log", "notification_id"),
             Table.data(SCHEMA, "task_reschedule_history", "reschedule_id"),
-            Table.data(AI_SCHEMA, "ai_log", "ai_log_id"));
+            Table.data(AI_SCHEMA, "ai_log", "ai_log_id"),
+            Table.data(AI_SCHEMA, "memory", "memory_id"));
 
-    /** Bang he thong cua schema core: khong xuat, khong xoa. */
-    public static final List<String> SYSTEM = List.of("flyway_schema_history");
+    /**
+     * Khong xuat va khong co lenh xoa rieng: lich su Flyway, va vector. Vector tao lai duoc tu du lieu goc nen khong
+     * can xuat, va mat theo khi dong goc bi xoa (ON DELETE CASCADE, SRS A3), nen Xoa toan bo khong de sot.
+     */
+    public static final List<String> SYSTEM = List.of("core.flyway_schema_history", "ai.embedding");
 
     private DataTables() {
     }
