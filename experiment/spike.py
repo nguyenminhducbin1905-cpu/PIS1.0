@@ -21,7 +21,7 @@ from functools import partial
 from itertools import permutations
 from statistics import median
 
-from check import HERE, NOW, WAITING, errors, memories, practice, spans, test, tuning, work
+from check import HERE, NOW, WAITING, errors, fresh, memories, practice, spans, test, tuning, work
 from reader import asks, expand, read_times
 
 OLLAMA = "http://127.0.0.1:11434"
@@ -197,54 +197,85 @@ def show(calls):
     return " + ".join(map(one, calls)) or "(sai khuôn)"
 
 
+def one_by_one(model, question, usual, seed=1):
+    """Cach da chon cho cau hai y (README, muc Cau hoi hai y): Java cat cau, hoi 4B tung y. usual la phieu khi hoi ca cau."""
+    asked = asks(expand(question))
+    if len(asked) == 1:
+        return usual
+    each = [fill(model, part, seed) for part in asked]
+    calls = [call for reply in each for call in reply["calls"]]
+    chosen = [call["fn"] for call in calls]
+    # Chi ghep khi mot y ra SEARCH va y kia ra du lieu cong viec. Con lai, ke ca khi mot y khong dien duoc, dung phieu cua ca cau
+    joined = len(chosen) == 2 and chosen.count("SEARCH") == 1 and "NONE" not in chosen
+    return {**usual, "calls": calls if joined else usual["calls"], "text": [reply["text"] for reply in each],
+            "seconds": sum(reply["seconds"] for reply in each) + (0 if joined else usual["seconds"])}
+
+
 def slip(args):
-    questions, name, commit = tuning["slipQuestions"], "tuning", None
+    """Ty le phieu dung cua hai cach: hoi ca cau (cach cu) va cat cau hai y (cach moi)."""
     if args.official:
-        questions, name, commit = test, "official", locked_commit()
-    models = [args.model] if args.model else MODELS
-    questions, runs = questions[:args.max], args.runs or (3 if args.official else 1)
-    env, answers = connect(models), []
+        commit, name, runs = locked_commit(), "official", args.runs or 3
+        double, single = [[q for q in fresh if len(q["slips"][0]) == size] for size in (2, 1)]
+        groups = {"%d câu hai ý mới" % len(double): double, "%d câu nhiều vế mới" % len(single): single, "%d câu chính thức" % len(test): test}
+    else:
+        commit, name, runs, groups = None, "tuning", args.runs or 1, {"câu luyện": tuning["slipQuestions"]}
+    groups = {title: group[:args.max] for title, group in groups.items()}
+    models, questions = [args.model] if args.model else MODELS, [q for group in groups.values() for q in group]
+    env, answers = connect([*models, EMBED] if args.official else models), []
     for model in models:
         fill(model, "xin chào")  # nap san mo hinh, khong tinh gio
         for index, q in enumerate(questions, 1):
             print("\r%s: câu %d/%d " % (model, index, len(questions)), end="", flush=True)
             for version in VERSIONS:
                 for run in range(1, runs + 1):
-                    reply = fill(model, q[version], run)
-                    answers.append({"model": model, "version": version, "id": q["id"], "run": run, "ok": slip_ok(reply["calls"], q["slips"]), **reply})
+                    usual = fill(model, q[version], run)
+                    for way, reply in (("cũ", usual), ("mới", one_by_one(model, q[version], usual, run))):
+                        answers.append({"model": model, "version": version, "id": q["id"], "run": run, "way": way, "ok": slip_ok(reply["calls"], q["slips"]), **reply})
         print()
+    if args.official:
+        mark_found(answers, questions)
 
-    def of(model, version, q):
-        return [a for a in answers if (a["model"], a["version"], a["id"]) == (model, version, q["id"])]
+    def of(model, way, version, q):
+        return [a for a in answers if (a["model"], a["way"], a["version"], a["id"]) == (model, way, version, q["id"])]
 
-    def right(model, version, group):  # mot cau la dung khi dung qua nua so lan chay
-        return [q for q in group if sum(a["ok"] for a in of(model, version, q)) * 2 > runs]
+    def right(model, way, version, group, column="ok"):  # mot cau la dung khi dung qua nua so lan chay
+        return [q for q in group if sum(a[column] for a in of(model, way, version, q)) * 2 > runs]
 
-    lines = ["Phiếu, bộ %s: %d câu, mỗi bản chạy %d lần" % ("chấm điểm" if args.official else "chỉnh prompt", len(questions), runs), "",
-             "| Mô hình | Có dấu | Không dấu | Câu đổi ý giữa các lần | Giây mỗi phiếu | Token vào |", "|---|---|---|---|---|---|"]
+    def cell(model, way, group, column="ok"):
+        return "%s trên %d" % (" / ".join(str(len(right(model, way, version, group, column))) for version in VERSIONS), len(group))
+
+    def table(columns):
+        """columns: ten cot -> (nhom cau, cot diem)."""
+        rows = ["| Mô hình | Cách | %s |" % " | ".join(columns), "|---|---|" + "---|" * len(columns)]
+        return rows + ["| %s | %s | %s |" % (model, way, " | ".join(cell(model, way, *column) for column in columns.values())) for model in models for way in ("cũ", "mới")]
+
+    lines = ["Phiếu đúng, mỗi bản chạy %d lần. Mỗi ô: có dấu / không dấu. Cách cũ hỏi 4B cả câu, cách mới cắt câu hai ý rồi hỏi từng ý." % runs, ""]
+    columns = {}
+    for title, group in groups.items():
+        columns[title] = (group, "ok")
+        if any(q.get("relevant") for q in group):
+            columns[title + ", tìm thấy cả điều cần tìm"] = (group, "right")
+    lines += table(columns)
     for model in models:
         mine = [a for a in answers if a["model"] == model]
-        changed = sum(len({show(a["calls"]) for a in of(model, version, q)}) > 1 for q in questions for version in VERSIONS)
-        lines.append("| %s | %d/%d | %d/%d | %d | %.1f | %d |" % (
-            model, len(right(model, "text", questions)), len(questions), len(right(model, "plain", questions)), len(questions),
-            changed, median(a["seconds"] for a in mine), median(a["tokens_in"] for a in mine)))
+        changed = sum(len({show(a["calls"]) for a in of(model, way, version, q)}) > 1 for way in ("cũ", "mới") for q in questions for version in VERSIONS)
+        cut = [q for q in questions if len(asks(expand(q["text"]))) > 1]
+        seconds = [median(a["seconds"] for q in cut for version in VERSIONS for a in of(model, way, version, q)) if cut else 0 for way in ("cũ", "mới")]
+        lines += ["", "%s: %.1f giây mỗi phiếu, %d token vào; câu bị cắt mất %.1f giây theo cách cũ, %.1f giây theo cách mới; %d phiếu đổi ý giữa các lần." % (
+            model, median(a["seconds"] for a in mine if a["way"] == "cũ"), median(a["tokens_in"] for a in mine), *seconds, changed)]
     if args.official:
-        groups = {}  # theo loai cau, roi theo nguoi viet
+        kinds = {}  # 30 cau chinh thuc theo loai cau, roi theo nguoi viet
         for title in (lambda q: q["type"], lambda q: "do %s viết" % q["writer"]):
-            for q in questions:
-                groups.setdefault(title(q), []).append(q)
-        lines += ["", "| Mô hình | Bản | %s |" % " | ".join(groups), "|---|---|" + "---|" * len(groups)]
+            for q in test[:args.max]:
+                kinds.setdefault(title(q), ([], "ok"))[0].append(q)
+        lines += ["", "%d câu chính thức theo loại và theo người viết:" % len(test), "", *table(kinds)]
+    else:  # chi liet ke cau sai cua bo luyen. Nhin tung cau cua bo cham diem roi sua prompt la lo de
         for model in models:
-            for version, label in VERSIONS.items():
-                cells = ["%d/%d" % (len(right(model, version, group)), len(group)) for group in groups.values()]
-                lines.append("| %s | %s | %s |" % (model, label, " | ".join(cells)))
-    else:  # chi liet ke cau sai cua bo chinh prompt. Nhin tung cau cua bo cham diem roi sua prompt la lo de
-        for model in models:
-            lines += ["", "Câu sai của %s:" % model]
+            lines += ["", "Câu sai của %s theo cách mới:" % model]
             for q in questions:
                 for version in VERSIONS:
-                    if not right(model, version, [q]):
-                        lines.append("- %s \"%s\" → %s" % (q["id"], q[version], show(of(model, version, q)[0]["calls"])))
+                    if not right(model, "mới", version, [q]):
+                        lines.append("- %s \"%s\" → %s" % (q["id"], q[version], show(of(model, "mới", version, q)[0]["calls"])))
     save("slip-" + name, {"commit": commit, "env": env, "runs": runs, "prompt": slip_messages(""), "schema": slip_schema(), "answers": answers}, lines)
 
 
@@ -265,6 +296,17 @@ def sources():
 
 def keywords(calls):
     return [call["keyword"] for call in calls if call["fn"] == "SEARCH" and call["keyword"].strip()]
+
+
+def mark_found(rows, questions):
+    """found: cau co `relevant` thi doan do phai nam trong 5 doan dau, tim bang tu khoa 4B viet. right: phieu dung va tim thay."""
+    ids, vectors = list(sources()), embed(list(sources().values()))
+    texts = sorted({word for row in rows for word in keywords(row["calls"])})
+    vector, relevant = dict(zip(texts, embed(texts))), {q["id"]: q.get("relevant") for q in questions}
+    for row in rows:
+        near = nearest([vector[word] for word in keywords(row["calls"])], vectors) if keywords(row["calls"]) else []
+        row["found"] = not relevant[row["id"]] or any(ids[i] in relevant[row["id"]] for i in near)
+        row["right"] = row["ok"] and row["found"]
 
 
 def search(args):
@@ -315,20 +357,12 @@ SLACK = 5  # hon kem nhau khong qua chung nay luot thi coi la hoa. Dat truoc khi
 
 def usual_ways(model, question):
     """Cach 1, 3 va 5: deu dung prompt dang dung. Nhiet do 0 nen cau mot y khong phai hoi lai."""
-    asked = asks(expand(question))
     usual = fill(model, question)
-    if len(asked) == 1:
+    if len(asks(expand(question))) == 1:
         return usual, usual, usual
     forced = fill(model, question, least=2)
     forced["calls"] = [call for index, call in enumerate(forced["calls"]) if call not in forced["calls"][:index]]
-    each = [fill(model, part) for part in asked]
-    calls = [call for reply in each for call in reply["calls"]]
-    chosen = [call["fn"] for call in calls]
-    # Chi ghep khi mot y ra SEARCH va y kia ra du lieu cong viec. Con lai, ke ca khi mot y khong dien duoc, dung phieu cua ca cau
-    joined = len(chosen) == 2 and chosen.count("SEARCH") == 1 and "NONE" not in chosen
-    split = {"calls": calls if joined else usual["calls"], "text": [reply["text"] for reply in each],
-             "seconds": sum(reply["seconds"] for reply in each) + (0 if joined else usual["seconds"])}
-    return usual, forced, split
+    return usual, forced, one_by_one(model, question, usual)
 
 
 def ways(args):
@@ -357,15 +391,9 @@ def ways(args):
                 listed = new[q["id"], version]
                 for way, reply in zip(WAYS, [usual, listed, forced, listed if len(asks(expand(q[version]))) > 1 else usual, split]):
                     rows.append({"model": model, "version": version, "id": q["id"], "kind": kind, "way": way, "calls": reply["calls"],
-                                 "text": reply["text"], "seconds": reply["seconds"], "slip": slip_ok(reply["calls"], q["slips"])})
+                                 "text": reply["text"], "seconds": reply["seconds"], "ok": slip_ok(reply["calls"], q["slips"])})
 
-    ids, vectors = list(sources()), embed(list(sources().values()))
-    texts = sorted({word for row in rows for word in keywords(row["calls"])})
-    vector, relevant = dict(zip(texts, embed(texts))), {q["id"]: q.get("relevant") for q in questions}
-    for row in rows:
-        near = nearest([vector[word] for word in keywords(row["calls"])], vectors) if keywords(row["calls"]) else []
-        row["found"] = not relevant[row["id"]] or any(ids[i] in relevant[row["id"]] for i in near)
-        row["right"] = row["slip"] and row["found"]
+    mark_found(rows, questions)
 
     def cell(column, **same):
         mine = [[row[column] for row in rows if row["version"] == version and same.items() <= row.items()] for version in VERSIONS]
@@ -377,7 +405,7 @@ def ways(args):
     for model in models:
         for number, way in enumerate(WAYS, 1):
             seconds = [row["seconds"] for row in rows if (row["model"], row["way"], row["kind"]) == (model, way, "Hai ý")]
-            cells = [cell("slip", model=model, way=way, kind="Hai ý")] + [cell("right", model=model, way=way, kind=kind) for kind in ["Hai ý", *kinds]]
+            cells = [cell("ok", model=model, way=way, kind="Hai ý")] + [cell("right", model=model, way=way, kind=kind) for kind in ["Hai ý", *kinds]]
             lines.append("| %s | %d. %s | %s | %.1f |" % (model, number, way, " | ".join(cells), median(seconds)))
     total = {way: sum(row["right"] for row in rows if row["way"] == way) for way in WAYS}
     single = {way: sum(row["right"] for row in rows if row["way"] == way and row["kind"] != "Hai ý") for way in WAYS}
@@ -456,7 +484,7 @@ def locked_commit():
         return subprocess.run(["git", *command], cwd=HERE, capture_output=True, text=True, check=True).stdout.strip()
 
     waiting = [q["id"] for q in test if q["writer"] == WAITING]
-    if errors or waiting:
+    if errors or waiting or not fresh:
         sys.exit("Chưa khóa bộ câu hỏi, nên chưa đo chính thức được. Xem: python experiment/check.py")
     if git("status", "--porcelain", "--", ".", ":!results"):
         sys.exit("Thư mục experiment/ còn thay đổi chưa commit. Commit rồi mới đo, để sau này biết số đo ra từ bản nào.")

@@ -15,6 +15,7 @@ Dùng cho Spike (bước 3), kiểm sau khi làm chat và Memory (bước 6, 7) 
 | `questions/hard.json` | 10 việc khó để chấm mù Claude với mô hình 4B |
 | `questions/tuning.json` | 40 câu chọn ngưỡng, 50 câu chỉnh prompt và các ví dụ trong prompt. **Không dùng để chấm** |
 | `asks/practice.json` | 51 câu luyện cho [câu hỏi hai ý](#câu-hỏi-hai-ý). Soạn sau khi khóa nên để ngoài `questions/`. **Không dùng để chấm** |
+| `asks/test.json` | 20 câu mới do người khác viết, để chấm cách xử lý câu hai ý đã chọn. **Chưa có** |
 | `prompts/slip.txt` | Prompt điền phiếu. Sửa ở đây khi chỉnh prompt |
 | `prompts/asks.txt` | Đoạn thêm vào `slip.txt` khi thử cách 4B chép các ý ra trước (lệnh 7) |
 | `reader.py` | Phần Java làm trước khi hỏi 4B: viết đủ chữ viết tắt, đọc khoảng thời gian và đếm số ý được hỏi (SRS H3) |
@@ -98,7 +99,7 @@ Cần Python 3.10 trở lên (`python --version`; máy có nhiều bản thì th
 | 1 | `python experiment/spike.py slip` | Ngay | Prompt đã tốt chưa, sai ở câu nào (50 câu chỉnh prompt) |
 | 2 | `python experiment/spike.py search` | Ngay | Hàm `SEARCH` nên tìm bằng câu gốc, bằng từ khóa 4B viết, hay cả hai |
 | 3 | `python experiment/spike.py speed` | Ngay, lúc không ai chơi game | Bao lâu thì có chữ đầu tiên, tốn bao nhiêu VRAM, `bge-m3` nên nằm trên card hay trong RAM |
-| 4 | `python experiment/spike.py slip --official` | Sau khi khóa | Mô hình nào điền phiếu đúng hơn trên 30 câu chấm điểm |
+| 4 | `python experiment/spike.py slip --official` | Sau khi khóa. Khoảng 15 phút | Mô hình nào điền phiếu đúng hơn trên 30 câu chấm điểm. Từ 24/12/2026 đo cả cách cũ lẫn cách mới cho câu hai ý, trên cả 20 câu mới |
 | 5 | `python experiment/blind.py run` | Sau khi khóa, có khóa API Claude | Claude và mô hình trong nhà cùng làm 10 việc khó |
 | 6 | `python experiment/blind.py grade` | Sau lệnh 5 | Claude có thắng ít nhất 8/10 không |
 | 7 | `python experiment/spike.py ways` | Ngay, lúc không ai chơi game. Khoảng 25 phút | Câu hỏi hai ý nên điền phiếu theo cách nào. Chỉ dùng câu luyện |
@@ -164,11 +165,11 @@ Vì câu hai ý yếu như vậy, cách điền phiếu cho loại câu này đ�
 
 "Mai mình có lịch gì, và cô dặn mang theo gì?" cần hai lời gọi: một cho lịch, một cho Memory. 4B hay chỉ điền lời gọi đầu. Điều này chỉ thấy rõ sau khi đo chính thức, nên nếu đổi cách điền phiếu thì là đổi **sau khi đã biết điểm**. Để kết quả vẫn đáng tin, làm đúng thứ tự sau:
 
-1. Thử năm cách trên câu luyện bằng lệnh 7, chọn theo luật ghi sẵn ở dưới.
-2. Chốt cách được chọn bằng một commit. Nếu đó là cách 1 thì dừng ở đây, không đổi gì.
-3. Nhờ người khác viết 15 câu hai ý mới từ tình huống cho sẵn, dán nhãn, khóa bằng một commit. Không ai xem các câu này trước khi xong việc 2.
-4. Đo 15 câu đó bằng cả cách cũ lẫn cách mới. Đây là bằng chứng chính.
-5. Chạy lại lệnh 4 cho cả hai mô hình. Báo cáo ghi cả điểm trước và sau khi đổi, và nói rõ việc đổi được quyết định sau khi xem điểm theo loại câu.
+1. **Xong 24/12/2026.** Thử năm cách trên câu luyện bằng lệnh 7. Luật ghi sẵn ở dưới chọn cách 5.
+2. Chốt cách 5 bằng một commit: hàm `asks()` trong `reader.py` và `one_by_one()` trong `spike.py`. Sau commit này không sửa hai hàm đó, cũng không sửa prompt.
+3. Nhờ người khác viết 20 câu mới từ tình huống cho sẵn: 15 câu hai ý và 5 câu hỏi nhiều vế về cùng một thứ. Dán nhãn, lưu vào `asks/test.json`, khóa bằng một commit. Không ai xem các câu này trước khi xong việc 2.
+4. Chạy lại lệnh 4 cho cả hai mô hình. Lệnh này đo cách cũ và cách mới cạnh nhau. Bằng chứng chính là 20 câu mới; 30 câu chính thức dùng để so trước và sau.
+5. Báo cáo ghi cả điểm trước và sau khi đổi, và nói rõ việc đổi được quyết định sau khi xem điểm theo loại câu.
 
 | | Cách | Phải thêm gì |
 |---|---|---|
@@ -184,6 +185,22 @@ Vì câu hai ý yếu như vậy, cách điền phiếu cho loại câu này đ�
 * Cộng số lượt đúng của cả hai mô hình và hai bản: 101 câu, 404 lượt.
 * Loại cách nào làm câu một ý đúng ít hơn cách 1 quá 5 lượt.
 * Trong các cách còn lại, tìm cách nhiều lượt đúng nhất. Cách nào kém nó không quá 5 lượt thì coi là hòa. Hòa thì chọn cách có số nhỏ hơn, vì phải thêm ít thứ hơn.
+
+**Kết quả lần thử** (24/12/2026, file `results/ways-20261224-131545`, 101 câu luyện). Mỗi ô: có dấu / không dấu.
+
+| Cách | 39 câu hai ý, `qwen3:4b-instruct` | 39 câu hai ý, `qwen3.5:4b` | 11 câu một ý nhiều vế, `qwen3:4b-instruct` | 11 câu một ý nhiều vế, `qwen3.5:4b` | Tổng trên 404 lượt |
+|---|---|---|---|---|---|
+| 1 | 28 / 16 | 34 / 17 | 11 / 9 | 10 / 7 | 323 |
+| 2 | 36 / 27 | 36 / 25 | 4 / 2 | 2 / 2 | 314 |
+| 3 | 35 / 25 | 34 / 24 | 4 / 3 | 7 / 4 | 327 |
+| 4 | 34 / 26 | 35 / 26 | 4 / 2 | 2 / 2 | 322 |
+| **5** | **35 / 25** | **35 / 22** | **10 / 6** | **10 / 7** | **341** |
+
+* **Cách nào cũng cứu được câu hai ý, nhưng chỉ cách 5 không phá câu hỏi nhiều vế.** Với cách 2, 3 và 4, 4B hay thêm một lời gọi thừa cho câu như "tháng trước mình xong mấy việc, có đúng hạn không". Cách 5 hỏi riêng từng vế, thấy hai vế cùng một loại thì dùng lại phiếu của cả câu.
+* **Được 22 lượt, mất 4 lượt.** Câu hai ý đúng từ 95 lên 117 trên 156 lượt. Câu một ý từ 228 xuống 224 trên 248 lượt; cả 4 lượt mất đều ở câu nhiều vế của `qwen3:4b-instruct`. Vì vậy bộ câu mới có thêm 5 câu loại này.
+* **Bản có dấu của `qwen3.5:4b` gần như không đổi** (34 lên 35), vì vốn đã tốt. Phần được nằm ở `qwen3:4b-instruct` và ở câu không dấu.
+* **Câu không dấu vẫn yếu, nhưng vì lý do khác.** Với cách 5, 62 phiếu không dấu đúng thì 15 phiếu tìm không ra điều cần tìm, vì 4B thêm dấu sai vào từ khóa ("le trai" thành "lệ trai") hoặc để nguyên không dấu. Bước 7 phải tìm được cả bằng chữ không dấu.
+* Câu bị cắt mất 1,3 giây (`qwen3:4b-instruct`) và 2,0 giây (`qwen3.5:4b`) để có phiếu, thay cho 1,0 và 1,3 giây.
 
 **Câu luyện mới:** 31 câu hai ý, nối bằng dấu phẩy, dấu hỏi, "và", "rồi", "đồng thời", "với lại" hoặc không nối bằng gì; 12 câu hỏi nhiều vế về cùng một thứ ("mai họp với ai, lúc mấy giờ"), một lời gọi là đủ; 8 câu một ý có lời kể hoặc danh sách. Memory làm đáp án không trùng với bộ nào khác.
 
