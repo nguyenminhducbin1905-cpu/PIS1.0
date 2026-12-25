@@ -60,7 +60,8 @@ def connect(names):
     found = version()
     if not found:
         print("Đang mở đường hầm tới máy ảo (ssh pis)...", flush=True)
-        tunnel = subprocess.Popen(["ssh", "-N", "-L", "11434:10.0.0.1:11434", "pis"])
+        # ServerAliveInterval: mang rot thi ssh tu thoat sau 45 giay thay vi treo, luc do moi mo lai duoc duong ham moi
+        tunnel = subprocess.Popen(["ssh", "-N", "-o", "ServerAliveInterval=15", "-L", "11434:10.0.0.1:11434", "pis"])
         atexit.register(tunnel.terminate)
         for _ in range(60):
             time.sleep(1)

@@ -16,6 +16,7 @@ Dùng cho Spike (bước 3), kiểm sau khi làm chat và Memory (bước 6, 7) 
 | `questions/tuning.json` | 40 câu chọn ngưỡng, 50 câu chỉnh prompt và các ví dụ trong prompt. **Không dùng để chấm** |
 | `asks/practice.json` | 51 câu luyện cho [câu hỏi hai ý](#câu-hỏi-hai-ý). Soạn sau khi khóa nên để ngoài `questions/`. **Không dùng để chấm** |
 | `asks/test.json` | 20 câu mới do người khác viết (24/12/2026), để chấm cách xử lý câu hai ý đã chọn |
+| `asks/answers.json` | 44 câu luyện khó cho phần trả lời từ Memory, soạn sau khi cổng bước 7 chưa đạt. **Không dùng để chấm** |
 | `prompts/slip.txt` | Prompt điền phiếu. Sửa ở đây khi chỉnh prompt |
 | `prompts/asks.txt` | Đoạn thêm vào `slip.txt` khi thử cách 4B chép các ý ra trước (lệnh 7) |
 | `ranking.json` | Bài kiểm của cách tìm trong `rag.py`. Lớp Java `PassageRanking` cũng phải qua đúng các bài này |
@@ -27,6 +28,7 @@ Dùng cho Spike (bước 3), kiểm sau khi làm chat và Memory (bước 6, 7) 
 | `results/` | Kết quả đo, mỗi lần chạy hai file `.md` và `.json`. Commit cùng dự án |
 | `seed.py` | Nạp `work.json` và `memories.json` vào database riêng `pis_exp`. Phần nào đã có thì giữ nguyên |
 | `rag.py` | Chọn cách tìm, ngưỡng và cách viết câu trả lời cho hàm `SEARCH`. Xem mục [Chọn cách tìm và cách trả lời](#chọn-cách-tìm-và-cách-trả-lời) |
+| `lab.py` | Để mở một cửa sổ cho Claude tự thử các cách hỏi 4B: đọc việc trong `lab/`, hỏi Ollama, ghi kết quả, không làm gì khác. Chỉ để dò; số đưa vào khóa luận do `rag.py` và `chat.py` đo |
 | `chat.py` | Hỏi thẳng trợ lý của PIS đang chạy 30 câu chấm điểm: cổng của bước 6 và 7. Xem mục [Nạp vào PIS](#nạp-vào-pis) |
 
 "Hôm nay" luôn là **09:00 thứ Tư 16/12/2026** (`now` trong `work.json`), nên đáp án không đổi theo ngày chạy.
@@ -317,6 +319,29 @@ BM25 trong Java không kém full-text của PostgreSQL, và không phải cài t
 * Lời nhắc của cách (a) nay là `worker/app/prompts/answer.txt`. Cách (b), (c) đã bỏ khỏi mã; muốn chạy lại phép so này thì lấy commit `43857eb`.
 
 **Kết quả luật 6** (24/12/2026, file `results/answers-20261224-200354`, đo bằng chính mã của worker): **không làm.** Khi phiếu không có `SEARCH` mà Java tự tìm thêm trong Memory thì được 4 trên 14 lượt cần Memory, nhưng hỏng 17 trên 113 lượt không cần: câu trả lời bằng số liệu bị chèn thêm một điều không ai hỏi. Cùng lần chạy đó, cả 125 câu trả lời của luật 5 ra lại giống hệt từng chữ.
+
+## Chọn lại cách trả lời sau khi cổng bước 7 chưa đạt
+
+**Lần hỏi cổng thứ nhất** (24/12/2026, file `results/chat-20261224-210712`, commit `d17acf3`): bản có dấu đúng **20 trên 30** câu (cần 25) và **8 trên 10** câu bẫy (cần 9). Bản không dấu đúng 19. Câu cần dữ liệu công việc vẫn đúng 7/7 ở cả hai bản. Dưới đây chỉ đếm theo loại, không ai xem câu nào hỏng:
+
+| Loại câu, bản có dấu | Hỏng | Hỏng ở khâu nào |
+|---|---|---|
+| Cần Memory | 4 trên 7 | 4B nói không biết |
+| Cần cả hai | 4 trên 6 | 2 câu 4B nói không biết, 2 câu phiếu thiếu `SEARCH` |
+| Bẫy gần | 2 trên 5 | 4B lấy một đoạn gần đó làm câu trả lời |
+
+**Vì sao câu luyện không báo trước.** Lấy các chữ có nghĩa của phần 4B phải trả lời rồi xem bao nhiêu chữ có sẵn trong đoạn cần tìm: câu luyện 68%, câu chấm loại Memory 41%. Trong 52 lượt luyện có dấu, chỉ 8 lượt dùng phần lớn chữ khác với đoạn cần tìm. Đo trên bộ đó thì không thấy được chỗ yếu: 4B bỏ qua đoạn nói cùng một điều bằng chữ khác. Hai nghiên cứu gặp đúng chuyện này ở các mô hình nhỏ: hay từ chối dù [đoạn đưa cho đã đủ](https://arxiv.org/abs/2411.06037), và [dặn từ chối mạnh hơn](https://aclanthology.org/2026.aacl-long.153.pdf) thì chủ yếu làm chúng từ chối nhiều thêm, còn đoạn gần đúng vẫn lừa được.
+
+Luyện lại trên `asks/answers.json`: 30 câu có đáp án, hỏi bằng chữ khác (21% số chữ có sẵn trong đoạn cần tìm), và 14 câu không có đáp án nhưng có đoạn gần đó. Kiểm lại trên 24 tin nhắn do người khác viết từ tình huống cho sẵn.
+
+**Luật chọn, viết ngày 24/12/2026, trước khi thử cách nào.**
+
+1. Mỗi cách đi trọn đường như PIS (điền phiếu, tìm, trả lời, cùng một mô hình) trên 88 lượt của `asks/answers.json`: 60 lượt có đáp án, 28 lượt không có. Đúng khi đủ các ý trong `facts`, hoặc khi nói không biết.
+2. Chỉ xét cách nào nói không biết đúng từ 26 trên 28 lượt không có đáp án, vì cổng đòi 9/10 câu bẫy. Không cách nào tới mức đó thì xét những cách nói không biết đúng nhiều lượt nhất.
+3. Trong số đó, lấy cách đúng nhiều lượt có đáp án nhất. Hơn kém nhau không quá 5 lượt là hòa; hòa thì lấy cách ít lời gọi 4B hơn, rồi tới cách nhanh hơn.
+4. Cách được lấy không kém cách đang dùng quá 5 lượt trên 152 lượt câu luyện cũ (cách đang dùng đúng 119).
+5. Kiểm lại đúng một lần trên 24 tin do người khác viết, đo cùng lúc với cách đang dùng. Không hơn cách đang dùng thì không đổi gì.
+6. Sau đó mới hỏi cổng lần hai, cũng đúng một lần. Báo cáo ghi cả hai lần và nói rõ lần hai chạy khi đã biết điểm lần đầu. Lần hai vẫn chưa đạt thì giữ cách tốt nhất và báo đúng số đạt được, vì sửa tiếp theo điểm của 30 câu này thì điểm không còn nghĩa.
 
 ## Luật khóa
 

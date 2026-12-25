@@ -10,6 +10,9 @@ __pycache__/
 # Vector cua cau luyen, do experiment/rag.py tao lai luc nao cung duoc
 experiment/vectors.json
 
+# Viec thu cua experiment/lab.py
+experiment/lab/
+
 # IDE / he dieu hanh
 .idea/
 .vscode/
