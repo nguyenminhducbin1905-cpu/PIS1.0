@@ -27,7 +27,10 @@ class QuestionReaderTest {
     record PartsCase(String text, List<String> asks) {
     }
 
-    private record Exam(LocalDate today, List<TimeCase> cases, List<PartsCase> asks) {
+    record WordsCase(String text, String full) {
+    }
+
+    private record Exam(LocalDate today, List<TimeCase> cases, List<PartsCase> asks, List<WordsCase> words) {
     }
 
     private static Exam exam() throws IOException {
@@ -42,6 +45,10 @@ class QuestionReaderTest {
 
     static Stream<PartsCase> partsCases() throws IOException {
         return exam().asks().stream();
+    }
+
+    static Stream<WordsCase> wordsCases() throws IOException {
+        return exam().words().stream();
     }
 
     @ParameterizedTest
@@ -60,16 +67,17 @@ class QuestionReaderTest {
         assertThat(QuestionReader.parts(QuestionReader.expand(question.text()))).isEqualTo(question.asks());
     }
 
-    @Test
-    void theExamIsNotEmpty() throws IOException {
-        assertThat(exam().cases()).hasSizeGreaterThan(100);
-        assertThat(exam().asks()).hasSizeGreaterThan(20);
+    @ParameterizedTest
+    @MethodSource("wordsCases")
+    void spellsOutShortFormsLikeTheMeasuredReader(WordsCase question) {
+        assertThat(QuestionReader.expand(question.text())).isEqualTo(question.full());
     }
 
     @Test
-    void shortFormsAreSpelledOutOnlyWhenTheyStandAlone() {
-        assertThat(QuestionReader.expand("mai t2 m k họp lúc 22h đc k, tốn 50k r")).isEqualTo(
-                "mai thứ Hai mình không họp lúc 22h được không, tốn 50k rồi");
+    void theExamIsNotEmpty() throws IOException {
+        assertThat(exam().cases()).hasSizeGreaterThan(130);
+        assertThat(exam().asks()).hasSizeGreaterThan(20);
+        assertThat(exam().words()).hasSizeGreaterThan(5);
     }
 
     @Test

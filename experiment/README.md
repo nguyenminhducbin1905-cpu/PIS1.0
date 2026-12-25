@@ -593,6 +593,16 @@ Bước 8 trả lời câu hỏi chính của khóa luận: cho trợ lý đọc
 
 **Người chấm thứ hai nộp mã ngày 26/12/2026,** đủ 101 bài. Claude soát nhãn với đáp án và luật 5, không xem cấu hình. 8 nhãn trái với đáp án ở chỗ quyết định câu đó đạt hay hỏng. 36 nhãn nữa ghi Sai cho câu đáng lẽ là Không biết (28) hoặc Thiếu (8): không đổi số câu đạt, nhưng làm tăng số câu Sai. Một phần là do trang chấm: ở câu bẫy, hai nút dễ bị hiểu là chọn đáp án, trong khi phải là xếp loại câu trả lời. Vì vậy giữ luật hai người chấm; không tính điểm từ riêng mã này.
 
+**Bộ đọc câu hỏi được sửa ngày 26/12/2026, sau lần đo.** Ba lỗi: "từ đầu tháng tới giờ" bị đọc là tháng sau, "hôm nay với mai" chỉ còn hôm nay, "rộng bao nhiêu m" thành "rộng bao nhiêu mình". Sửa lỗi đầu thì thấy thêm hai chỗ sai cùng kiểu: "tới" đứng giữa hai mốc ("từ thứ Hai tới thứ Sáu"), và câu hỏi việc đã xong lại lấy ngày ở tương lai ("tháng 2 mình xong mấy việc"). Các con số trong file này vẫn dùng được: mọi câu trong `questions/` và `asks/`, có dấu và không dấu, đều được đọc ra y như trước, chỉ khác đúng một tin trong `confirm.json` là câu có chữ `m`. Mã nay đã khác `a54aac4` nên `compare.py ask` từ chối đo, đúng như luật 1. `settle` và `report` chỉ đọc file kết quả nên vẫn chạy.
+
+Thử thêm 68 cách nói thường gặp thì còn năm kiểu đọc sai mà không báo gì, chưa sửa:
+
+* Hai thứ chung một tuần: "thứ Bảy, Chủ nhật tuần sau" ra từ thứ Bảy tuần này.
+* Tuần đứng trước thứ: "tuần sau thứ Sáu" ra từ thứ Sáu tuần này tới hết tuần sau.
+* Ngày của tháng trước, tháng sau: "ngày 5 tháng sau" ra cả tháng.
+* Hai ngày chung một chữ "ngày": "ngày 20, 21" và "từ ngày 20 đến 25" chỉ còn ngày 20.
+* Khoảng chỉ nói một đầu: "từ thứ Hai mình xong mấy việc", "sau thứ Sáu mình có gì", "tới thứ Sáu mình còn việc gì" chỉ còn đúng ngày đó.
+
 **Kết quả so các cách tìm** (cùng lần đo, file `results/compare-search-20261225-235405`). Số câu trên 40 mà Memory cần tìm nằm trong 1 / 3 / 5 mục đầu:
 
 | Cách tìm | Có dấu | Không dấu |

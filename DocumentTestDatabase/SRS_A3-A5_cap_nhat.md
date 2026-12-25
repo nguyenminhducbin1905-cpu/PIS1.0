@@ -202,6 +202,7 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
 21. PIS 2.0: làm xong phần hỏi đáp trên dữ liệu công việc (trang Trợ lý) và chốt các luật còn để ngỏ: nội dung câu trả lời của từng hàm (H4), giờ hạn 20 giây và ba mã lỗi (H7), bản thực nghiệm chạy bằng profile `exp` (H8), nhật ký hỏi AI (H11). **Khác bảng yêu cầu:** chưa làm bảng `CHAT_MESSAGE`; cuộc trò chuyện chỉ nằm trong trình duyệt, máy chủ không lưu câu hỏi và câu trả lời (24/12/2026).
 22. PIS 2.0: làm Memory và tìm kiếm (H5, H6, H12). **Khác bảng yêu cầu** (FR-MEM-01, BR-25 và bảng `MEMORY`): không chia năm loại, không có trạng thái duyệt và độ tin cậy. Hai đường vào đều do chủ tự bấm lưu nên cái gì đã nằm trong bảng là đã duyệt. Khi nào AI được tự đề xuất Memory thì thêm trạng thái chờ duyệt bằng một migration. Tìm theo chữ dùng BM25 trong Java thay cho full-text của PostgreSQL; đoạn chữ của sự kiện có thêm địa điểm (24/12/2026).
 23. PIS 2.0: đổi sang `qwen3.5:4b` và bắt 4B viết lại điều được hỏi trước khi chọn hàm (H1, H6, H7). Chốt cách chấm ba cấu hình của khóa luận: hai người chấm mù (H8) (25/12/2026).
+24. PIS 2.0: sửa luật đọc thời gian (H3). "Tới" được hiểu là "đến" khi ngay sau nó còn một mốc nữa, hoặc là "giờ", "nay"; `STATS` không lấy một ngày hay một tháng ở tương lai (26/12/2026).
 
 ---
 
@@ -476,10 +477,11 @@ Nguyên tắc: Java tính, AI diễn giải, không bịa. Mô hình 4B đọc c
 
 Trường mỗi hàm dùng: `STATS` dùng khoảng thời gian; `AGENDA` dùng khoảng thời gian và Project; `TASKS` dùng Project; `SEARCH` dùng từ khóa; `TODAY` và `NONE` không dùng trường nào. Khoảng thời gian do Java điền (H3), không nằm trong phiếu. 4B chọn `TODAY` mà câu hỏi nói một ngày khác thì Java đổi sang `AGENDA` của ngày đó. Trường thừa thì Java bỏ qua.
 
-**H3. Khoảng thời gian** (sửa 23/12/2026 theo Spike). 4B không đọc và không tính thời gian. Java đọc thẳng từ câu hỏi bằng luật cố định, nhận cả câu không dấu, rồi đổi ra `from`, `to` theo `app_user.timezone` (như S1, E6). Bản mẫu là `experiment/reader.py`; lớp Java phải qua đúng các bài trong `experiment/reader.json`.
-* Đọc được: hôm nay, hôm qua, hôm kia, ngày mai, ngày kia; tên thứ; ngày có số (`22/12`, "ngày 28 tháng 12", "ngày 28"); cuối tuần (thứ Bảy và Chủ nhật); tuần, tháng, năm trước, này, sau; tháng có số; N ngày, tuần, tháng qua hoặc tới; "từ … đến …"; "trước thứ Sáu".
+**H3. Khoảng thời gian** (sửa 23/12/2026 theo Spike, sửa 26/12/2026 về chữ "tới"). 4B không đọc và không tính thời gian. Java đọc thẳng từ câu hỏi bằng luật cố định, nhận cả câu không dấu, rồi đổi ra `from`, `to` theo `app_user.timezone` (như S1, E6). Bản mẫu là `experiment/reader.py`; lớp Java phải qua đúng các bài trong `experiment/reader.json`.
+* Đọc được: hôm nay, hôm qua, hôm kia, ngày mai, ngày kia; tên thứ; ngày có số (`22/12`, "ngày 28 tháng 12", "ngày 28"); cuối tuần (thứ Bảy và Chủ nhật); tuần, tháng, năm trước, này, sau; tháng có số; N ngày, tuần, tháng qua hoặc tới; "từ … đến …"; "từ … đến nay"; "trước thứ Sáu".
+* "Tới" có hai nghĩa. Ngay sau nó còn một mốc nữa, hoặc là "giờ", "nay", thì "tới" là "đến": "từ thứ Hai tới thứ Sáu", "từ đầu tháng tới giờ". Còn lại thì "tới" là "sau": "tháng tới", "thứ Hai tới".
 * Tuần là thứ Hai đến Chủ nhật, như trang Lịch. "7 ngày qua" là `today - 6` đến `today` (như S1, T7); "7 ngày tới" là `today + 1` đến `today + 7` (như T5).
-* Thiếu năm thì chọn năm gần hôm nay nhất. Tên thứ, hoặc ngày không kèm tháng, là lần gần nhất từ hôm nay trở đi; riêng `STATS` là lần gần nhất đã qua.
+* Thiếu năm thì chọn năm gần hôm nay nhất. Tên thứ, hoặc ngày không kèm tháng, là lần gần nhất từ hôm nay trở đi. Riêng `STATS` thì cả ba đều là lần gần nhất đã qua, vì việc đã xong không nằm ở tương lai.
 * Câu có nhiều khoảng thì gán lần lượt cho các lời gọi cần thời gian.
 * Không đọc được khoảng nào, hoặc câu chỉ nói chung như "sắp tới", "gần đây": `AGENDA` lấy hôm nay đến 30 ngày sau (mặc định của E6), `STATS` lấy 7 ngày đến hôm nay (mặc định của S1). Dòng "Tôi hiểu: …" (H4) cho chủ thấy khoảng đang dùng.
 * Lý do: trong lần đo có 32 phiếu sai trên 160, 23 phiếu chỉ sai phần thời gian. Để Java đọc thì không còn phiếu nào trong 200 phiếu sai phần này.

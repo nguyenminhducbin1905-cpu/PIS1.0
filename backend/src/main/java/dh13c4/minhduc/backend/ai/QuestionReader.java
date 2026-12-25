@@ -50,6 +50,10 @@ final class QuestionReader {
     private record Rule(Pattern pattern, Reading reading) {
     }
 
+    /** Mot cum tu chi thoi gian tim thay trong cau hoi. */
+    private record Hit(Rule rule, MatchResult found) {
+    }
+
     private static final Map<String, String> SHORT_FORMS = Map.ofEntries(
             entry("m", "mình"), entry("mk", "mình"), entry("k", "không"), entry("ko", "không"), entry("hk", "không"),
             entry("dc", "được"), entry("đc", "được"), entry("bn", "bao nhiêu"), entry("trc", "trước"),
@@ -60,6 +64,8 @@ final class QuestionReader {
             entry("t6", "thứ Sáu"), entry("t7", "thứ Bảy"));
 
     private static final Pattern WORD = unicode("\\w+");
+    /** 'rộng bao nhiêu m': met. O cho khac 'm' la 'mình'. */
+    private static final Pattern METRES = unicode("(?iu)\\b(bao nhi[êe]u|bn|mấy) m\\b");
 
     private static final String NUMBERS = "một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười";
     private static final String WEEKDAYS = "hai|ba|tư|năm|sáu|bảy";
@@ -99,9 +105,16 @@ final class QuestionReader {
             rule("cuối tuần(?: (" + WHICH + "))?", (today, past, found) -> weekend(today, step(found.group(1)))),
             rule(PART + "tuần (" + WHICH + ")", (today, past, found) -> week(today, step(found.group(1)))),
             rule("(?:trong|hết|cả) tuần", (today, past, found) -> week(today, 0)),
+            // 'từ đầu tuần tới thứ Sáu': sau 'tới' con mot moc nua thi 'tới' la den.
+            rule("từ đầu (tuần|năm)(?= (?:cho )?(?:đến|tới) "
+                            + "(?:hết|cuối|giữa|ngày|thứ|chủ nhật|hôm|mai|tháng|\\d))",
+                    (today, past, found) -> stripMarks(found.group(1)).equals("tuan")
+                            ? week(today, 0)
+                            : wholeYear(today, "nay")),
             rule(PART + "tháng (" + WHICH + ")", (today, past, found) -> month(today, step(found.group(1)))),
             rule(PART + "tháng (\\d{1,2})(?:(?:/| năm )(\\d{4}))?",
-                    (today, past, found) -> namedMonth(today, Integer.parseInt(found.group(1)), found.group(2))),
+                    (today, past, found) -> namedMonth(
+                            today, past, Integer.parseInt(found.group(1)), found.group(2))),
             rule("(?:đầu|giữa|cuối|trong|hết|cả) tháng", (today, past, found) -> month(today, 0)),
             rule("năm (này|nay|trước|ngoái|sau|tới|\\d{4})|sang năm",
                     (today, past, found) -> wholeYear(today, found.group(1))),
@@ -116,9 +129,14 @@ final class QuestionReader {
 
     /** Chu noi hai moc thanh mot khoang ('từ thứ Hai đến thứ Tư'), hoac ke lien nhau ('hôm nay và ngày mai'). */
     private static final Pattern RANGE = unicode(" (?:-|(?:cho )?(?:đến|den|tới|toi)(?: hết| het)?) ");
-    private static final Pattern JOIN = unicode("[ ,]*(?:và|va|với|voi|hay|hoặc|hoac)?[ ,]*");
+    private static final Pattern JOIN = unicode(
+            "[ ,]*(?:và|va|với|voi|hay|hoặc|hoac|lẫn|lan)?(?: ?(?:cả|ca))?[ ,]*");
     /** 'trước thứ Sáu phải nộp gì': tu hom nay toi do. */
     private static final Pattern UNTIL = unicode("(?:^| )(?:đến|den|trước|truoc)(?: hết| het)? $");
+    /** 'từ đầu tháng tới giờ': 'tới' la den bay gio, khong phai 'tháng tới'. Tru 'từ tuần tới, giờ làm đổi...'. */
+    private static final Pattern SINCE = unicode(wholeWords(
+            "(?:từ (?!(?:tuần|tháng|năm) tới )|(?=đầu ))((?:[^\\s,.;?!]+ ){0,4}?[^\\s,.;?!]+)(?: cho)?"
+                    + " (?:đến|tới) (?:giờ|nay|bây giờ|hiện tại|hôm nay)"));
 
     /** 'lần thứ hai', 'bạn thứ ba': thu tu, khong phai ngay trong tuan. */
     private static final Set<String> ORDINALS = Set.of(
@@ -150,7 +168,8 @@ final class QuestionReader {
 
     /** k thanh không, bn thanh bao nhiêu, t2 thanh thứ Hai... Chi doi ca mot tu, nen 22h va 50k giu nguyen. */
     static String expand(String question) {
-        return WORD.matcher(Normalizer.normalize(question, Normalizer.Form.NFC))
+        String text = METRES.matcher(Normalizer.normalize(question, Normalizer.Form.NFC)).replaceAll("$1 mét");
+        return WORD.matcher(text)
                 .replaceAll(word -> Matcher.quoteReplacement(
                         SHORT_FORMS.getOrDefault(word.group().toLowerCase(Locale.ROOT), word.group())));
     }
@@ -166,32 +185,36 @@ final class QuestionReader {
         String question = Normalizer.normalize(original, Normalizer.Form.NFC).replaceAll("(?U)\\s+", " ");
         String text = question.toLowerCase(Locale.ROOT);
         List<DateSpan> spans = new ArrayList<>();
+        Matcher since = SINCE.matcher(text);
+        if (since.find()) {
+            // 'đầu tuần nay', 'sáng nay', 'thứ hai nay': doc rieng moc dau, roi keo toi hom nay.
+            List<DateSpan> first = times(since.group(1) + " nay", today, true);
+            if (!first.isEmpty() && !first.getFirst().from().isAfter(today)) {
+                spans.addAll(times(question.substring(0, since.start()), today, past));
+                spans.add(new DateSpan(first.getFirst().from(), today));
+                spans.addAll(times(question.substring(since.end()), today, past));
+                return spans;
+            }
+        }
         int at = 0;
         int lastEnd = -1;
         while (true) {
-            Rule rule = null;
-            MatchResult found = null;
-            for (Rule candidate : RULES) {
-                Matcher matcher = candidate.pattern().matcher(text);
-                // Mau dung truoc, roi mau dai hon.
-                if (matcher.find(at) && (found == null || matcher.start() < found.start()
-                        || matcher.start() == found.start() && matcher.end() > found.end())) {
-                    rule = candidate;
-                    found = matcher.toMatchResult();
-                }
-            }
-            if (found == null) {
+            Hit hit = first(text, at);
+            if (hit == null) {
                 return spans;
             }
+            hit = withoutUntil(text, hit);
+            MatchResult found = hit.found();
             at = found.end();
-            DateSpan span = notATime(question, found) ? null : rule.reading().read(today, past, found);
+            String between = text.substring(Math.max(lastEnd, 0), found.start());
+            boolean joined = lastEnd >= 0 && JOIN.matcher(between).matches();
+            DateSpan span = notATime(question, found, joined) ? null : hit.rule().reading().read(today, past, found);
             if (span == null) {
                 continue;
             }
-            String between = text.substring(Math.max(lastEnd, 0), found.start());
             if (lastEnd >= 0 && RANGE.matcher(between).matches()) {
                 spans.add(range(spans.removeLast().from(), span.to()));
-            } else if (lastEnd >= 0 && JOIN.matcher(between).matches()) {
+            } else if (joined) {
                 spans.add(around(spans.removeLast(), span));
             } else if (UNTIL.matcher(between).find() && span.to().isAfter(today)) {
                 spans.add(new DateSpan(today, span.to()));
@@ -200,6 +223,35 @@ final class QuestionReader {
             }
             lastEnd = at;
         }
+    }
+
+    /** Cum tu chi thoi gian dung truoc nhat tu cho at, cung cho thi lay cum dai hon; null khi khong con. */
+    private static Hit first(String text, int at) {
+        Hit first = null;
+        for (Rule rule : RULES) {
+            Matcher matcher = rule.pattern().matcher(text);
+            if (matcher.find(at) && (first == null || matcher.start() < first.found().start()
+                    || matcher.start() == first.found().start() && matcher.end() > first.found().end())) {
+                first = new Hit(rule, matcher.toMatchResult());
+            }
+        }
+        return first;
+    }
+
+    /** 'thứ Hai tới thứ Sáu': sau 'tới' con mot moc nua thi 'tới' la den, khong phai "thứ Hai tới". */
+    private static Hit withoutUntil(String text, Hit hit) {
+        String said = hit.found().group();
+        int end = hit.found().end();
+        if (!stripMarks(said).endsWith(" toi") || end == text.length()) {
+            return hit;
+        }
+        Hit following = first(text, end + 1);
+        if (following == null || following.found().start() != end + 1) {
+            return hit;
+        }
+        Hit shorter = first(text.substring(0, end - " tới".length()), hit.found().start());
+        boolean same = shorter != null && said.length() == shorter.found().group().length() + " tới".length();
+        return same ? shorter : hit;
     }
 
     /** Tu "thứ Sáu đến thứ Hai": moc sau dung truoc moc dau thi lay lan toi cua no. */
@@ -217,7 +269,7 @@ final class QuestionReader {
     }
 
     /** 'bản nháp thứ hai', 'chị Mai', 'mỗi ngày 30 phút', 'từ trước tới nay', 'mấy hôm nay' khong phai khoang ngay. */
-    private static boolean notATime(String question, MatchResult found) {
+    private static boolean notATime(String question, MatchResult found, boolean joined) {
         List<String> words = plainTokens(question.substring(0, found.start()));
         String said = stripMarks(found.group());
         String before = words.isEmpty() ? "" : words.getLast();
@@ -225,8 +277,12 @@ final class QuestionReader {
             return ORDINALS.contains(before) || words.size() > 1 && words.get(words.size() - 2).equals("ban");
         }
         if (said.equals("mai")) {
-            return BEFORE_A_NAME.contains(before)
-                    || !words.isEmpty() && Character.isUpperCase(question.codePointAt(found.start()));
+            if (!words.isEmpty() && Character.isUpperCase(question.codePointAt(found.start()))) {
+                return true;
+            }
+            // 'hôm nay với mai', 'Với mai thì sao' la ngay mai; 'hẹn với mai' la ten nguoi.
+            boolean alsoTomorrow = before.equals("voi") && (joined || words.size() == 1);
+            return !alsoTomorrow && BEFORE_A_NAME.contains(before);
         }
         if (said.equals("toi nay") && Set.of("truoc", "xua", "do", "dau").contains(before)) {
             return true;
@@ -284,13 +340,14 @@ final class QuestionReader {
         return new DateSpan(month.atDay(1), month.atEndOfMonth());
     }
 
-    /** "tháng 5": thang 5 gan hom nay nhat. */
-    private static DateSpan namedMonth(LocalDate today, int number, String year) {
+    /** "tháng 5": thang 5 gan hom nay nhat; hoi ve viec da xong thi la thang 5 vua qua. */
+    private static DateSpan namedMonth(LocalDate today, boolean past, int number, String year) {
         if (number < 1 || number > 12) {
             return null;
         }
         return years(today, year)
                 .mapToObj(y -> wholeMonth(YearMonth.of(y, number)))
+                .filter(span -> year != null || !past || !span.from().isAfter(today))
                 .min(Comparator.comparingLong(span -> distance(span.from(), today)))
                 .orElseThrow();
     }
@@ -303,11 +360,14 @@ final class QuestionReader {
         return new DateSpan(LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31));
     }
 
-    /** "22/12", "22 tháng 12 năm 2026"; thieu nam thi lay nam gan hom nay nhat. */
+    /** "22/12", "22 tháng 12 năm 2026"; thieu nam thi lay nam gan nhat, hoi ve viec da xong thi lan vua qua. */
     private static DateSpan dayAndMonth(LocalDate today, boolean past, MatchResult found) {
         int day = Integer.parseInt(found.group(1));
         int month = Integer.parseInt(found.group(2));
-        return nearest(today, years(today, found.group(3)).mapToObj(year -> date(year, month, day)));
+        boolean anyYear = found.group(3) != null || !past;
+        return nearest(today, years(today, found.group(3))
+                .mapToObj(year -> date(year, month, day))
+                .filter(date -> date == null || anyYear || !date.isAfter(today)));
     }
 
     /** "ngày 28": lan toi gan nhat, hoac lan vua qua khi hoi ve viec da xong. */
