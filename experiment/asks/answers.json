@@ -3,7 +3,7 @@
   "questions": [
     {"id": "K1", "text": "trình bày chương kiểu gì cho cô Hạnh dễ chịu khi đọc", "plain": "trinh bay chuong kieu gi cho co hanh de chiu khi doc", "relevant": ["memory:6"], "facts": [["hình"]]},
     {"id": "K2", "text": "chiều nay ngồi với cô Hạnh thì phải cầm theo cái gì", "plain": "chieu nay ngoi voi co hanh thi phai cam theo cai gi", "relevant": ["memory:8"], "facts": [["sổ"]]},
-    {"id": "K3", "text": "trong quyển mà ghi tắt kiểu CSDL, AI thì cô Hạnh có chịu không", "plain": "trong quyen ma ghi tat kieu csdl, ai thi co hanh co chiu khong", "relevant": ["memory:10"], "facts": [["đầy đủ", "không thích"]]},
+    {"id": "K3", "text": "trong quyển mà ghi tắt kiểu CSDL, AI thì cô Hạnh có chịu không", "plain": "trong quyen ma ghi tat kieu csdl, ai thi co hanh co chiu khong", "relevant": ["memory:10"], "facts": [["đầy đủ", "không thích", "không chịu"]]},
     {"id": "K4", "text": "đưa bài cho thầy Long coi trước thì gửi file được không", "plain": "dua bai cho thay long coi truoc thi gui file duoc khong", "relevant": ["memory:11"], "facts": [["bản in", "in ra", "giấy"]]},
     {"id": "K5", "text": "lỡ một bài môn cô Thảo tệ quá thì có cơ hội gỡ không", "plain": "lo mot bai mon co thao te qua thi co co hoi go khong", "relevant": ["memory:18"], "facts": [["làm lại"]]},
     {"id": "K6", "text": "trích nguồn trong quyển thì theo chuẩn nào", "plain": "trich nguon trong quyen thi theo chuan nao", "relevant": ["memory:38"], "facts": [["IEEE"]]},

@@ -17,6 +17,7 @@ Dùng cho Spike (bước 3), kiểm sau khi làm chat và Memory (bước 6, 7) 
 | `asks/practice.json` | 51 câu luyện cho [câu hỏi hai ý](#câu-hỏi-hai-ý). Soạn sau khi khóa nên để ngoài `questions/`. **Không dùng để chấm** |
 | `asks/test.json` | 20 câu mới do người khác viết (24/12/2026), để chấm cách xử lý câu hai ý đã chọn |
 | `asks/answers.json` | 44 câu luyện khó cho phần trả lời từ Memory, soạn sau khi cổng bước 7 chưa đạt. **Không dùng để chấm** |
+| `asks/confirm.json` | 24 tin nhắn viết từ tình huống cho sẵn, dùng một lần để kiểm lại cách trả lời được chọn. Đã dùng xong, từ nay chỉ để luyện |
 | `prompts/slip.txt` | Prompt điền phiếu. Sửa ở đây khi chỉnh prompt |
 | `prompts/asks.txt` | Đoạn thêm vào `slip.txt` khi thử cách 4B chép các ý ra trước (lệnh 7) |
 | `ranking.json` | Bài kiểm của cách tìm trong `rag.py`. Lớp Java `PassageRanking` cũng phải qua đúng các bài này |
@@ -27,7 +28,7 @@ Dùng cho Spike (bước 3), kiểm sau khi làm chat và Memory (bước 6, 7) 
 | `blind.py` | Chấm mù Claude với mô hình trong nhà |
 | `results/` | Kết quả đo, mỗi lần chạy hai file `.md` và `.json`. Commit cùng dự án |
 | `seed.py` | Nạp `work.json` và `memories.json` vào database riêng `pis_exp`. Phần nào đã có thì giữ nguyên |
-| `rag.py` | Chọn cách tìm, ngưỡng và cách viết câu trả lời cho hàm `SEARCH`. Xem mục [Chọn cách tìm và cách trả lời](#chọn-cách-tìm-và-cách-trả-lời) |
+| `rag.py` | Đo cách tìm và cách trả lời của hàm `SEARCH` trên hai bộ câu luyện. Xem hai mục [Chọn cách tìm và cách trả lời](#chọn-cách-tìm-và-cách-trả-lời) và [Chọn lại cách trả lời](#chọn-lại-cách-trả-lời-sau-khi-cổng-bước-7-chưa-đạt) |
 | `lab.py` | Để mở một cửa sổ cho Claude tự thử các cách hỏi 4B: đọc việc trong `lab/`, hỏi Ollama, ghi kết quả, không làm gì khác. Chỉ để dò; số đưa vào khóa luận do `rag.py` và `chat.py` đo |
 | `chat.py` | Hỏi thẳng trợ lý của PIS đang chạy 30 câu chấm điểm: cổng của bước 6 và 7. Xem mục [Nạp vào PIS](#nạp-vào-pis) |
 
@@ -259,11 +260,11 @@ Bước 7 phải chọn sáu thứ cho hàm `SEARCH`: cách tìm, tìm theo ch�
 
 | Thứ tự | Lệnh | Ra gì |
 |---|---|---|
-| 1 | `python experiment/rag.py vectors` | `vectors.json`: vector của mọi đoạn và mọi câu tìm. Khoảng 5 phút. Tạo lại lúc nào cũng được nên không commit |
-| 2 | `python experiment/rag.py search` | Bảng so các cách tìm (luật 1 đến 3) và ngưỡng (luật 4). Dùng `vectors.json`, không cần Ollama |
-| 3 | `python experiment/rag.py answers` | 4B trả lời đúng bao nhiêu lượt, nguồn có đúng không, và có nên tìm thêm trong Memory không (luật 6). Đo đúng cách PIS đang dùng, bằng chính mã của worker. Khoảng 4 phút, lúc không ai chơi game |
+| 1 | `python experiment/rag.py vectors` | `vectors.json`: phiếu của các câu chưa có phiếu, vector của mọi đoạn và mọi câu tìm. Khoảng 10 phút. Tạo lại lúc nào cũng được nên không commit |
+| 2 | `python experiment/rag.py search` | Bảng so bốn cách tìm trên câu luyện cũ và câu luyện khó, và ngưỡng (luật 4). Dùng `vectors.json`, không cần Ollama |
+| 3 | `python experiment/rag.py answers` | Trên hai bộ câu luyện, 4B trả lời đúng bao nhiêu lượt và nguồn có đúng không. Đo đúng cách PIS đang dùng, bằng chính mã của worker. Khoảng 10 phút, lúc không ai chơi game |
 
-Chạy liền một mạch: `python experiment/rag.py vectors search answers`. Mỗi lệnh tự áp luật chọn dưới đây để lấy đầu vào cho lệnh sau.
+Chạy liền một mạch: `python experiment/rag.py vectors search answers`. Các số ở mục này đo ngày 24/12/2026. Lần so cách viết một đoạn (luật 3) và luật 6 chạy lại được từ commit `d17acf3`; `rag.py` bây giờ đo cách chọn ở mục sau.
 
 **Luật chọn, viết ngày 24/12/2026, trước khi có vector và trước khi 4B viết câu trả lời nào.** Một lượt là một câu, một bản, một mô hình. Hơn kém nhau không quá 5 lượt thì coi là hòa, như các lần chọn trước.
 
@@ -332,7 +333,7 @@ BM25 trong Java không kém full-text của PostgreSQL, và không phải cài t
 
 **Vì sao câu luyện không báo trước.** Lấy các chữ có nghĩa của phần 4B phải trả lời rồi xem bao nhiêu chữ có sẵn trong đoạn cần tìm: câu luyện 68%, câu chấm loại Memory 41%. Trong 52 lượt luyện có dấu, chỉ 8 lượt dùng phần lớn chữ khác với đoạn cần tìm. Đo trên bộ đó thì không thấy được chỗ yếu: 4B bỏ qua đoạn nói cùng một điều bằng chữ khác. Hai nghiên cứu gặp đúng chuyện này ở các mô hình nhỏ: hay từ chối dù [đoạn đưa cho đã đủ](https://arxiv.org/abs/2411.06037), và [dặn từ chối mạnh hơn](https://aclanthology.org/2026.aacl-long.153.pdf) thì chủ yếu làm chúng từ chối nhiều thêm, còn đoạn gần đúng vẫn lừa được.
 
-Luyện lại trên `asks/answers.json`: 30 câu có đáp án, hỏi bằng chữ khác (21% số chữ có sẵn trong đoạn cần tìm), và 14 câu không có đáp án nhưng có đoạn gần đó. Kiểm lại trên 24 tin nhắn do người khác viết từ tình huống cho sẵn.
+Luyện lại trên `asks/answers.json`: 30 câu có đáp án, hỏi bằng chữ khác (21% số chữ có sẵn trong đoạn cần tìm), và 14 câu không có đáp án nhưng có đoạn gần đó. Kiểm lại trên 24 tin nhắn do người khác viết từ tình huống cho sẵn (`asks/confirm.json`).
 
 **Luật chọn, viết ngày 24/12/2026, trước khi thử cách nào.**
 
@@ -342,6 +343,48 @@ Luyện lại trên `asks/answers.json`: 30 câu có đáp án, hỏi bằng ch�
 4. Cách được lấy không kém cách đang dùng quá 5 lượt trên 152 lượt câu luyện cũ (cách đang dùng đúng 119).
 5. Kiểm lại đúng một lần trên 24 tin do người khác viết, đo cùng lúc với cách đang dùng. Không hơn cách đang dùng thì không đổi gì.
 6. Sau đó mới hỏi cổng lần hai, cũng đúng một lần. Báo cáo ghi cả hai lần và nói rõ lần hai chạy khi đã biết điểm lần đầu. Lần hai vẫn chưa đạt thì giữ cách tốt nhất và báo đúng số đạt được, vì sửa tiếp theo điểm của 30 câu này thì điểm không còn nghĩa.
+
+**Đã thử những gì** (25/12/2026, dò bằng `lab.py`). Mỗi ô: có dấu + không dấu. "Đúng" tính trên 60 lượt có đáp án, "không biết" tính trên 28 lượt không có đáp án. "Cộng điểm" là lấy độ giống theo nghĩa, cộng thêm tối đa 0,1 cho đoạn trùng chữ (BM25 chia cho điểm cao nhất). Câu K3 được nhận thêm cách nói "không chịu" sau khi xem câu trả lời, và đã tính lại cho mọi cách.
+
+| Cách | `qwen3:4b-instruct`: đúng | không biết | `qwen3.5:4b`: đúng | không biết |
+|---|---|---|---|---|
+| Đang dùng: ghép hai thứ hạng, 5 đoạn, viết thẳng | 9 + 5 = 14 | 14 + 12 = 26 | 16 + 6 = 22 | 13 + 9 = 22 |
+| Cộng điểm, 5 đoạn, viết thẳng | 12 + 6 = 18 | 14 + 13 = 27 | 15 + 9 = 24 | 14 + 9 = 23 |
+| Cộng điểm, 8 đoạn, viết thẳng | 11 + 7 = 18 | 14 + 13 = 27 | 16 + 12 = 28 | 13 + 9 = 22 |
+| … thêm ví dụ hỏi bằng chữ khác | 17 + 10 = 27 | 14 + 10 = 24 | 21 + 14 = 35 | 13 + 9 = 22 |
+| … viết lại cả luật | 17 + 10 = 27 | 14 + 11 = 25 | 21 + 14 = 35 | 13 + 9 = 22 |
+| **… một dòng nháp rồi mới trả lời** | **20 + 10 = 30** | **14 + 12 = 26** | 24 + 15 = 39 | 13 + 8 = 21 |
+| … dòng nháp, chỉ 5 đoạn | | | 22 + 15 = 37 | 14 + 11 = 25 |
+| … dòng nháp, thêm hai ví dụ | 20 + 9 = 29 | 14 + 11 = 25 | 25 + 15 = 40 | 13 + 10 = 23 |
+| … dòng nháp, thêm hai ví dụ, chỉ 5 đoạn | 17 + 10 = 27 | 14 + 10 = 24 | 22 + 14 = 36 | 14 + 11 = 25 |
+| … nháp theo khuôn ba dòng | 20 + 9 = 29 | 12 + 9 = 21 | 24 + 15 = 39 | 13 + 8 = 21 |
+| Chọn số của đoạn trước (chỉ đếm lượt chọn trúng) | 16 + 9 = 25 | 13 + 8 = 21 | 24 + 15 = 39 | 8 + 4 = 12 |
+| Hỏi từng đoạn một, có hay không (chỉ đếm lượt chọn trúng) | 16 + 8 = 24 | 14 + 11 = 25 | 23 + 16 = 39 | 12 + 5 = 17 |
+
+* **Cách tìm cũng phải đổi.** Ghép hai thứ hạng coi hai cách ngang nhau, nên với câu hỏi dùng chữ khác, vài đoạn chỉ trùng mấy chữ thường gặp cũng đẩy được đoạn đúng ra ngoài. Cộng điểm thì nghĩa là chính. Số lượt đoạn cần tìm có mặt trong phần đưa cho 4B, cũ (5 đoạn) và mới (8 đoạn): câu luyện khó có dấu 36 và 51 trên 56, không dấu 23 và 36 trên 53; câu luyện cũ có dấu 103 và 105 trên 105, không dấu 77 và 79 trên 88. Hệ số từ 0,05 tới 0,15 cho kết quả gần như nhau. Một [nghiên cứu về cách ghép](https://arxiv.org/abs/2210.11934) cũng thấy cộng điểm hơn ghép thứ hạng.
+* **Luật 2 loại mọi cách dùng `qwen3.5:4b`** (nhiều nhất 25 lượt). Nó hiểu câu hỏi khác chữ tốt hơn, nhưng câu không dấu thì hay đọc nhầm rồi trả lời bằng một đoạn chẳng liên quan.
+* **Luật 3 chọn: `qwen3:4b-instruct`, cộng điểm, 8 đoạn, một dòng nháp rồi mới trả lời.** Đúng 30 lượt có đáp án, cách đang dùng đúng 14.
+* **Luật 4: đạt.** Trên 152 lượt câu luyện cũ, cách này đúng 124, cách đang dùng đúng 119.
+* **Đã thử thêm và bỏ:**
+  * Cho 4B thêm dấu vào câu không dấu trước khi tìm: đúng hết dấu 48 trên 185 câu (`qwen3.5:4b`: 61), và lỗi rơi đúng vào tên riêng.
+  * Để `qwen3.5:4b` tự suy nghĩ: hơn 30 giây một câu, 23 trên 40 lượt hết 1.500 token mà chưa viết câu trả lời.
+  * Luật 6 của mục trước (phiếu không có `SEARCH` thì tự tìm thêm trong Memory), đo lại với cách trả lời mới: được 6 lượt, hỏng 22 lượt. Vẫn không làm.
+
+**Luật 5, kiểm lại trên 24 tin nhắn** (25/12/2026, `asks/confirm.json`, đáp án viết trước khi nhận tin). Mỗi ô là số lượt đúng.
+
+| Tin nhắn | Đang dùng | Cách luật 3 chọn | *Xem thêm: cách đó với `qwen3.5:4b`* |
+|---|---|---|---|
+| Có dấu, 16 tin có đáp án | 10 | 10 | *13* |
+| Có dấu, 8 tin không có đáp án | 8 | 8 | *8* |
+| Không dấu, 16 tin có đáp án | 6 | 6 | *11* |
+| Không dấu, 8 tin không có đáp án | 7 | 8 | *7* |
+| **Cộng, trên 48 lượt** | **31** | **32** | ***39*** |
+
+* **Thực chất là ngang nhau.** Cách được chọn hơn đúng một lượt, nên theo chữ của luật 5 thì được dùng, nhưng phần hơn rõ rệt trên câu luyện khó không lặp lại ở đây.
+* 16 lượt sai của cách được chọn: 7 lượt phiếu không có `SEARCH`, 3 lượt tìm không thấy đoạn, 6 lượt có đoạn mà 4B nói không biết hoặc viết sai.
+* **Cột cuối đo sau khi đã biết hai cột kia**, nên chỉ để biết chứ không dùng để chọn. Nó cho thấy luật 2, vì tính cả câu bẫy không dấu, đã loại mất mô hình đọc câu hỏi khác chữ tốt hơn.
+* Thử thêm cho khâu chọn hàm: một luật và sáu ví dụ về câu hỏi mở đầu bằng một tình huống. Trên 418 lượt luyện, sửa được 17 lượt và làm hỏng 4 lượt. Chưa đưa vào PIS.
+* 24 tin này hết dùng để kiểm lại được. Từ nay chúng chỉ là câu luyện.
 
 ## Luật khóa
 

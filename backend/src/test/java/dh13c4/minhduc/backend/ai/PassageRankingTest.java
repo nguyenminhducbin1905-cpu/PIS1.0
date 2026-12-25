@@ -7,7 +7,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import tools.jackson.databind.json.JsonMapper;
@@ -62,6 +64,16 @@ class PassageRankingTest {
 
         assertThat(PassageRanking.best(item.keyword(), passages)).extracting(Passage::content)
                 .containsExactlyElementsOf(item.best());
+    }
+
+    /** Loi nhac qua dai thi Ollama tu choi (H7), nen gap doan dai thi dua it doan hon. */
+    @Test
+    void stopsBeforeThePassagesNoLongerFitThePrompt() {
+        List<Passage> passages = IntStream.rangeClosed(1, 7)
+                .mapToObj(id -> new Passage(PassageKind.TASK, id, id + "x".repeat(999), 1 - id / 100.0))
+                .toList();
+
+        assertThat(PassageRanking.best("tìm", passages)).extracting(Passage::id).containsExactly(1L, 2L, 3L, 4L, 5L);
     }
 
     @ParameterizedTest(name = "{0}")
