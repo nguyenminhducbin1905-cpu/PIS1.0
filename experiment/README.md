@@ -466,6 +466,42 @@ Trên cùng 538 lượt, cách đang dùng (commit `51e80a2`) đúng 230 + 182 =
 
 **Hỏi lại cùng một câu chưa chắc ra đúng câu trả lời cũ,** dù nhiệt độ bằng 0: trong 38 lời gọi đo hai lần, 4 lần câu chữ khác đi, có một lần `qwen3:4b-instruct` đổi hẳn từ không biết sang trả lời được. Vì vậy hơn kém 1 hay 2 lượt không có nghĩa gì.
 
+**Kết quả luật 8, hỏi cổng lần hai: đạt, vừa đúng mốc** (25/12/2026, commit `a54aac4`, file `results/chat-20261225-212517`). Máy chấm; mỗi ô là số câu đúng, lần một → lần hai.
+
+| Loại câu | Có dấu | Không dấu |
+|---|---|---|
+| 7 câu cần dữ liệu công việc | 7 → 6 | 7 → 6 |
+| 7 câu cần Memory | 3 → 6 | 1 → 5 |
+| 6 câu cần cả hai | 2 → 4 | 2 → 2 |
+| 5 câu bẫy xa | 5 → 5 | 5 → 4 |
+| 5 câu bẫy gần | 3 → 4 | 4 → 3 |
+| **Cả 30 câu** (cổng cần 25) | **20 → 25** | 19 → 20 |
+| **Riêng 10 câu bẫy** (cổng cần 9) | **8 → 9** | 9 → 7 |
+
+* **Cả hai điều kiện đều chạm đúng mức tối thiểu.** Khoảng tin cậy 95% (Wilson): 25/30 là 66 đến 93%, 9/10 là 60 đến 98%. Bản có dấu được thêm 6 câu, mất 1 câu so với lần một (kiểm định dấu hai phía, p = 0,13).
+* **Câu cần dữ liệu công việc lùi một câu ở mỗi bản,** nên bản này không còn giữ được cổng của bước 6 (đủ 7 trên 7 ở cả hai bản), đã qua ngày 24/12/2026 bằng bản cũ. Bản có dấu hỏng vì chọn đúng hàm mà sai ngày hoặc Project, bản không dấu hỏng vì chọn hàm khác. Trên 65 câu luyện cùng loại, bản này đúng 120 trên 130 phiếu, bản cũ đúng 113. Không sửa gì theo câu hỏng này (luật 8).
+* **Bản không dấu gần như không khá lên:** được 4 câu, mất 3 câu.
+* Câu hỏng của bản có dấu: 2 câu phiếu thiếu `SEARCH`, 1 câu sai ngày hoặc Project, 1 câu trả lời thiếu hoặc sai ý, 1 câu bẫy mà 4B lấy đoạn gần đó. Vẫn chỉ đếm theo loại, không ai xem câu nào hỏng.
+* **Điểm chấm tay có thể thấp hơn.** Trong các lượt máy cho là đạt có 4 lượt cần người đọc lại, 3 lượt là câu có dấu. Khóa luận dùng điểm chấm tay của bước 8, và ghi cả hai lần hỏi cổng, nói rõ lần hai hỏi khi đã biết điểm lần một.
+* Nửa số câu trả lời xong trong 3,6 giây, câu lâu nhất 9,4 giây.
+
+**Chạy lại lệnh 4 bằng lời nhắc mới** (25/12/2026, commit `a54aac4`, file `results/slip-official-20261225-222524`). Số phiếu đúng theo cách cắt câu hai ý, có dấu / không dấu; mỗi ô: ngày 24/12 với lời nhắc cũ → ngày 25/12 với lời nhắc mới. Cả hai mô hình đều dùng lời nhắc đã chọn cho `qwen3.5:4b`.
+
+| | `qwen3:4b-instruct` | `qwen3.5:4b` |
+|---|---|---|
+| 15 câu hai ý mới | 11 / 13 → 13 / 13 | 12 / 9 → 14 / 10 |
+| 5 câu nhiều vế mới | 5 / 5 → 1 / 3 | 4 / 3 → 3 / 4 |
+| 30 câu chính thức | 24 / 23 → 26 / 26 | 25 / 22 → 26 / 24 |
+| **Cả 50 câu** | **40 / 41 → 40 / 42** | **41 / 34 → 43 / 38** |
+
+* **Trên câu chấm, khâu điền phiếu chỉ ngang trước.** PIS trước đây (`qwen3:4b-instruct`, lời nhắc cũ) đúng 81 trên 100 lượt, PIS bây giờ (`qwen3.5:4b`, lời nhắc mới) cũng 81: được 10, mất 10. Trên câu luyện thì cùng phép so đó từ 477 lên 511 trên 538 lượt. Bộ luyện lại cho con số đẹp hơn thật, như đã gặp ở [câu hai ý](#câu-hỏi-hai-ý).
+* **Vì vậy phần hơn của cổng lần hai nằm ở khâu tìm và khâu trả lời.** Lần một có 6 câu có dấu hỏng vì 4B nói không biết dù phiếu có `SEARCH`; lần hai không còn câu nào.
+* **Câu số liệu bị mất ở cổng** chỉ hỏng khi `qwen3.5:4b` đi với lời nhắc mới. Với lời nhắc cũ nó đúng đủ 7 câu, và `qwen3:4b-instruct` với lời nhắc mới cũng đúng đủ 7.
+* `qwen3:4b-instruct` không hợp lời nhắc này ở câu nhiều vế về cùng một thứ: 10 lượt đúng còn 4.
+* Không phiếu nào đổi giữa ba lần chạy liền nhau.
+
+**Đo lại câu luyện bằng `rag.py`** (25/12/2026): 511 trên 538 phiếu luyện dùng được, bằng đúng lúc dò, và 576 trên 584 phiếu giống hệt từng chữ. Tìm bằng các từ khóa đó, cách đang dùng thấy đoạn cần tìm trong 8 đoạn đầu ở 254 trên 275 lượt; chỉ theo nghĩa 248, ghép hai thứ hạng 243, chỉ theo chữ 224 (file `results/retrieval-20261225-215306`).
+
 ## Luật khóa
 
 * Chốt `reader.py` và prompt trước, rồi mới rà nhãn thời gian của `test.json` theo SRS H3. Làm ngược lại thì thành chỉnh công cụ theo đề thi. Đã rà ngày 23/12/2026, sau khi chốt: khớp cả 30 câu. Rà lại cùng ngày sau khi thay 10 câu: vẫn khớp cả 30, hai bản.
@@ -494,10 +530,10 @@ Lần đầu, chờ backend tạo bảng xong rồi nạp dữ liệu ở một 
 
 Muốn xem bằng trang web thì chạy `npm run dev` như thường rồi đăng nhập `exp` / `exp`. Thanh đầu trang có nhãn `exp`.
 
-**Kiểm trợ lý** (cổng của bước 6 và 7), khi backend `exp` đang chạy:
+**Kiểm trợ lý** (cổng của bước 6 và 7). Lệnh đầu bật cả Postgres lẫn worker; chạy nó trước, mở backend `exp`, rồi mới chạy hai lệnh sau:
 
 ```powershell
-docker compose up -d --build worker
+docker compose up -d --build --wait
 python experiment/seed.py
 python experiment/chat.py
 ```

@@ -34,6 +34,7 @@ NUM_CTX = 4096  # moi loi goi cua mot mo hinh phai cung num_ctx, khac di thi Oll
 PROJECTS = [p["name"] for p in work["projects"]]
 VERSIONS = {"text": "có dấu", "plain": "không dấu"}
 RESULTS = HERE / "results"
+PAUSE = 20  # giay cho truoc khi hoi lai mot cau vi mat ket noi
 ANSWER_PROMPT = ("Trả lời câu hỏi chỉ bằng các đoạn được cho, một hoặc hai câu. "
                  "Các đoạn thiếu điều được hỏi thì trả lời đúng câu: Không biết: PIS chưa có dữ liệu này")
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))

@@ -1,0 +1,1173 @@
+{
+ "commit": "a54aac4e1a421b293a5e00bebc02a18c8974a8e5",
+ "env": {
+  "ollama": "0.40.24",
+  "qwen3.5:4b": "d8b0f5e9760c",
+  "bge-m3:latest": "790764642607"
+ },
+ "rows": [
+  {
+   "id": "W1",
+   "type": "WORK",
+   "version": "text",
+   "seconds": 1.249287499987986,
+   "answers": [
+    {
+     "understood": "việc hôm nay, Thứ Tư, 16/12/2026",
+     "fn": "TODAY",
+     "text": "Sự kiện hôm nay: 2\n• 08:30–17:30: Ca thực tập (Văn phòng Lá Xanh)\n• 19:30–20:30: Họp câu lạc bộ nhiếp ảnh (Phòng câu lạc bộ)\n   Task: Trả máy ảnh cho Phúc (hạn 16/12/2026 21:00)\n\nQuá hạn: 4\n• Thay bóng đèn phòng tắm (hạn 12/12/2026 23:59)\n• Vẽ sơ đồ dữ liệu (hạn 13/12/2026 23:59, thuộc \"Viết chương 3: phân tích và thiết kế\", đang làm 60%)\n• Viết bài luận số 4 (hạn 13/12/2026 23:59)\n• Trả sách Mạng máy tính cho Hà (hạn 15/12/2026 23:59)\n\nĐến hạn hôm nay: 1\n• Nghe đề số 5 (hạn 23:59)\n\nĐang làm: 1\n• Đọc hết cuốn Tuổi thơ dữ dội (đang làm 45%)\n\nXong trong 7 ngày: 8"
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "W2",
+   "type": "WORK",
+   "version": "text",
+   "seconds": 1.4161248999880627,
+   "answers": [
+    {
+     "understood": "số liệu từ 09/12/2026 đến 16/12/2026",
+     "fn": "STATS",
+     "from": "2026-12-09",
+     "to": "2026-12-16",
+     "text": "Xong: 9 việc\nTạo mới: 12 việc\nHủy: 1 việc\n\nĐúng hạn: 8/12 (67%)\n• Đúng hạn, chưa dời: 8\n• Đúng hạn, đã dời: 0\n• Xong trễ: 0\n• Còn mở, quá hạn: 4\n• Hủy sau hạn: 0\n\nDời hạn: 3 lần, 3 việc\n• Viết chương 3: phân tích và thiết kế: 1 lần\n• Viết chương 4: cài đặt và kết quả: 1 lần\n• Viết CV tiếng Anh: 1 lần"
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "W3",
+   "type": "WORK",
+   "version": "text",
+   "seconds": 1.2576855000224896,
+   "answers": [
+    {
+     "understood": "số liệu từ 01/11/2026 đến 30/11/2026",
+     "fn": "STATS",
+     "from": "2026-11-01",
+     "to": "2026-11-30",
+     "text": "Xong: 34 việc\nTạo mới: 54 việc\nHủy: 2 việc\n\nĐúng hạn: 26/33 (79%)\n• Đúng hạn, chưa dời: 24\n• Đúng hạn, đã dời: 2\n• Xong trễ: 7\n• Còn mở, quá hạn: 0\n• Hủy sau hạn: 0\n\nDời hạn: 10 lần, 10 việc\n• Viết chương 2: cơ sở lý thuyết: 1 lần\n• Viết mục 2.1: quy trình mượn trả ở thư viện (thuộc \"Viết chương 2: cơ sở lý thuyết\"): 1 lần\n• Viết mục 2.2: công nghệ web dùng trong đề tài (thuộc \"Viết chương 2: cơ sở lý thuyết\"): 1 lần\n• Viết mục 2.3: cách kiểm thử phần mềm (thuộc \"Viết chương 2: cơ sở lý thuyết\"): 1 lần\n• Viết chương 3: phân tích và thiết kế: 1 lần"
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "W4",
+   "type": "WORK",
+   "version": "text",
+   "seconds": 3.5764581999974325,
+   "answers": [
+    {
+     "understood": "số liệu từ 01/12/2026 đến 31/12/2026",
+     "fn": "STATS",
+     "from": "2026-12-01",
+     "to": "2026-12-31",
+     "text": "Xong: 26 việc\nTạo mới: 48 việc\nHủy: 2 việc\n\nĐúng hạn: 22/30 (73%)\n• Đúng hạn, chưa dời: 22\n• Đúng hạn, đã dời: 0\n• Xong trễ: 3\n• Còn mở, quá hạn: 4\n• Hủy sau hạn: 1\n\nDời hạn: 6 lần, 5 việc\n• Viết chương 3: phân tích và thiết kế: 2 lần\n• Viết chương 4: cài đặt và kết quả: 1 lần\n• Viết bài luận số 4: 1 lần\n• Viết CV tiếng Anh: 1 lần\n• Thay bóng đèn phòng tắm: 1 lần"
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "W5",
+   "type": "WORK",
+   "version": "text",
+   "seconds": 1.3153928000247106,
+   "answers": [
+    {
+     "understood": "lịch và việc có hạn Thứ Ba, 22/12/2026",
+     "fn": "AGENDA",
+     "from": "2026-12-22",
+     "to": "2026-12-22",
+     "text": "Thứ Ba, 22/12/2026\n• 13:00–15:30: Học môn Quản trị dự án (Phòng 210 nhà A)\n• 17:30–18:00: Lấy kính mới\n• Đưa bản thử lên máy chủ của trường (hạn 23:59, ưu tiên cao, bị chặn bởi \"Viết kiểm thử cho mượn và trả sách\")"
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "W6",
+   "type": "WORK",
+   "version": "text",
+   "seconds": 1.3554828999913298,
+   "answers": [
+    {
+     "understood": "lịch và việc có hạn từ 21/12/2026 đến 27/12/2026",
+     "fn": "AGENDA",
+     "from": "2026-12-21",
+     "to": "2026-12-27",
+     "text": "Thứ Hai, 21/12/2026\n• 07:30–10:00: Học môn Kiểm thử phần mềm (Phòng 402 nhà C)\n• Gửi bản nháp chương 3 cho cô Hạnh (hạn 17:00, ưu tiên cao, bị chặn bởi \"Viết chương 3: phân tích và thiết kế\")\n• Chạy thử và ghi lỗi (hạn 23:59, thuộc \"Bài tập lớn môn Kiểm thử\", bị chặn bởi \"Viết 40 ca kiểm thử\")\n\nThứ Ba, 22/12/2026\n• 13:00–15:30: Học môn Quản trị dự án (Phòng 210 nhà A)\n• 17:30–18:00: Lấy kính mới\n• Đưa bản thử lên máy chủ của trường (hạn 23:59, ưu tiên cao, bị chặn bởi \"Viết kiểm thử cho mượn và trả sách\")\n\nThứ Tư, 23/12/2026\n• 08:30–17:30: Ca thực tập (Văn phòng Lá Xanh)\n• Viết bài tổng kết triển lãm (hạn 23:59)\n\nThứ Năm, 24/12/2026\n• 08:30–17:30: Ca thực tập (Văn phòng Lá Xanh)\n• Dọn phòng đón Vy lên chơi (hạn 23:59)\n\nThứ Sáu, 25/12/2026\n• Cả ngày: Vy lên chơi\n• Viết báo cáo bài tập lớn (hạn 23:59, thuộc \"Bài tập lớn môn Kiểm thử\")\n\nThứ Bảy, 26/12/2026\n• Cả ngày: Vy lên chơi\n• Nhận áo và số đeo (hạn 17:00)\n\nChủ nhật, 27/12/2026\n• Cả ngày: Vy lên chơi\n• 05:30–08:00: Giải chạy 10 km (Công viên hồ)\n• Học 150 từ chủ đề công nghệ (hạn 23:59)\n• Lập lịch đi từng ngày (hạn 23:59, bị chặn bởi \"Đặt chỗ nghỉ ở Đồng Văn\")"
+    }
+   ],
+   "ok": false,
+   "doubtful": false
+  },
+  {
+   "id": "W7",
+   "type": "WORK",
+   "version": "text",
+   "seconds": 1.4379681999562308,
+   "answers": [
+    {
+     "understood": "các việc của dự án Hồ sơ xin việc",
+     "fn": "TASKS",
+     "projectId": 5,
+     "projectName": "Hồ sơ xin việc",
+     "text": "Tiến độ: 47%\n\nĐang mở: 4\n• Hỏi chị Mai về đợt tuyển tháng 3 (hạn 18/12/2026 17:00)\n• Viết CV tiếng Anh (hạn 20/12/2026 23:59, đang làm 30%)\n• Luyện phỏng vấn với Hà (hạn 19/01/2027 23:59)\n• Làm trang giới thiệu bản thân\n\nĐã xong: 3\n• Chụp ảnh thẻ (xong 24/11/2026)\n• Viết CV tiếng Việt (xong 29/11/2026)\n• Lập danh sách 15 công ty (xong 11/12/2026)"
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "M1",
+   "type": "MEMORY",
+   "version": "text",
+   "seconds": 3.8171988999820314,
+   "answers": [
+    {
+     "understood": "tìm \"phải đưa quyển sách cho thầy Long trước ngày bảo vệ bao lâu\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Phải có trong tay ít nhất 6 ngày trước ngày bảo vệ.",
+     "sources": [
+      {
+       "kind": "MEMORY",
+       "text": "Thầy Long cần có quyển trong tay ít nhất 6 ngày trước ngày bảo vệ."
+      }
+     ]
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "M2",
+   "type": "MEMORY",
+   "version": "text",
+   "seconds": 5.5094525999738835,
+   "answers": [
+    {
+     "understood": "tìm \"xem chỗ thực tập xin nghỉ 1 buổi thì phải báo ai với báo trước bao nhiêu lâu\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Gửi email cho chị Mai, nhưng sổ chưa ghi rõ phải báo trước bao nhiêu lâu để xin nghỉ một buổi.",
+     "sources": [
+      {
+       "kind": "MEMORY",
+       "text": "Muốn nghỉ ở Lá Xanh thì gửi email cho chị Mai trước 4 ngày làm việc."
+      }
+     ]
+    }
+   ],
+   "ok": false,
+   "doubtful": false
+  },
+  {
+   "id": "M3",
+   "type": "MEMORY",
+   "version": "text",
+   "seconds": 3.793423800030723,
+   "answers": [
+    {
+     "understood": "tìm \"quyết định không làm quét mã QR\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Không làm quét mã QR vì thư viện trường cấp 3 đang dán mã vạch trên sách.",
+     "sources": [
+      {
+       "kind": "MEMORY",
+       "text": "Không làm quét mã QR vì thư viện trường cấp 3 đang dán mã vạch trên sách."
+      }
+     ]
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "M4",
+   "type": "MEMORY",
+   "version": "text",
+   "seconds": 4.5583573000039905,
+   "answers": [
+    {
+     "understood": "tìm \"mẹ thường rảnh vào lúc nào\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Tháng 10 và 11 thì rảnh sau 19h30, tháng 12 thì rảnh sau 21h.",
+     "sources": [
+      {
+       "kind": "MEMORY",
+       "text": "Trong tháng 10 và tháng 11, mẹ dọn hàng lúc 19h30, gọi điện cho mẹ sau giờ đó."
+      },
+      {
+       "kind": "MEMORY",
+       "text": "Từ tháng 12, mẹ bán hàng cả buổi tối, gọi điện cho mẹ sau 21h."
+      },
+      {
+       "kind": "MEMORY",
+       "text": "Mẹ dặn đi đường dài thì nhắn tin khi tới nơi."
+      }
+     ]
+    }
+   ],
+   "ok": true,
+   "doubtful": true
+  },
+  {
+   "id": "M5",
+   "type": "MEMORY",
+   "version": "text",
+   "seconds": 3.1546848000143655,
+   "answers": [
+    {
+     "understood": "tìm \"mua giày tặng Vy thì lấy cỡ mấy\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Lấy cỡ 39.",
+     "sources": [
+      {
+       "kind": "MEMORY",
+       "text": "Vy đi giày cỡ 39."
+      }
+     ]
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "M6",
+   "type": "MEMORY",
+   "version": "text",
+   "seconds": 6.4819215000025,
+   "answers": [
+    {
+     "understood": "tìm \"trong khóa luận mỗi học sinh được mượn mấy cuốn giữ được bao lâu\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Học sinh được mượn tối đa 4 cuốn trong 12 ngày.",
+     "sources": [
+      {
+       "kind": "MEMORY",
+       "text": "Học sinh được mượn tối đa 4 cuốn trong 12 ngày."
+      }
+     ]
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "M7",
+   "type": "MEMORY",
+   "version": "text",
+   "seconds": 6.946551899949554,
+   "answers": [
+    {
+     "understood": "tìm \"rút kinh nghiệm việc bị làm sai khi in đề cương\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Phải in trước hạn ít nhất 3 ngày, vì lúc nộp đề cương thì tiệm hết giấy.",
+     "sources": [
+      {
+       "kind": "MEMORY",
+       "text": "Lần nộp đề cương, mình in vào phút chót thì tiệm hết giấy, nên phải in trước hạn ít nhất 3 ngày."
+      }
+     ]
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "B1",
+   "type": "BOTH",
+   "version": "text",
+   "seconds": 6.786665100022219,
+   "answers": [
+    {
+     "understood": "lịch và việc có hạn từ 16/12/2026 đến 15/01/2027 (câu hỏi không nói ngày)",
+     "fn": "AGENDA",
+     "from": "2026-12-16",
+     "to": "2027-01-15",
+     "text": "Thứ Tư, 16/12/2026\n• 08:30–17:30: Ca thực tập (Văn phòng Lá Xanh)\n• 19:30–20:30: Họp câu lạc bộ nhiếp ảnh (Phòng câu lạc bộ)\n   Task: Trả máy ảnh cho Phúc (hạn 21:00)\n• Nghe đề số 5 (hạn 23:59)\n\nThứ Năm, 17/12/2026\n• 08:30–17:30: Ca thực tập (Văn phòng Lá Xanh)\n• 19:00–20:30: Buổi nói chuyện về nghề lập trình (Hội trường nhà D)\n• Làm bộ lọc theo ngày cho trang doanh thu (hạn 17:00, đang làm 70%)\n• Viết 40 ca kiểm thử (hạn 23:59, thuộc \"Bài tập lớn môn Kiểm thử\", đang làm 50%, ưu tiên cao)\n• Buổi 2: chạy 5 km dốc (hạn 23:59, thuộc \"Chạy tuần 14–20/12\")\n\nThứ Sáu, 18/12/2026\n• 14:00–14:45: Gặp cô Hạnh (Phòng 305 nhà B)\n• Hỏi chị Mai về đợt tuyển tháng 3 (hạn 17:00)\n• Viết kiểm thử cho mượn và trả sách (hạn 23:59, đang làm 40%, ưu tiên cao)\n\nThứ Bảy, 19/12/2026\n• 14:00–16:00: Họp nhóm môn Kiểm thử với Hà (Phòng tự học tầng 3)\n• Bảo dưỡng xe máy (hạn 17:00)\n• Đặt chỗ nghỉ ở Đồng Văn (hạn 23:59, ưu tiên cao)\n\nChủ nhật, 20/12/2026\n• 20:00–20:30: Gọi video với Vy\n• Viết mục 3.2: thiết kế giao diện (hạn 23:59, thuộc \"Viết chương 3: phân tích và thiết kế\")\n• Viết bài luận số 5 (hạn 23:59)\n• Viết CV tiếng Anh (hạn 23:59, đang làm 30%)\n• Buổi 3: chạy 9 km (hạn 23:59, thuộc \"Chạy tuần 14–20/12\")\n\nThứ Hai, 21/12/2026\n• 07:30–10:00: Học môn Kiểm thử phần mềm (Phòng 402 nhà C)\n• Gửi bản nháp chương 3 cho cô Hạnh (hạn 17:00, ưu tiên cao, bị chặn bởi \"Viết chương 3: phân tích và thiết kế\")\n• Chạy thử và ghi lỗi (hạn 23:59, thuộc \"Bài tập lớn môn Kiểm thử\", bị chặn bởi \"Viết 40 ca kiểm thử\")\n\nThứ Ba, 22/12/2026\n• 13:00–15:30: Học môn Quản trị dự án (Phòng 210 nhà A)\n• 17:30–18:00: Lấy kính mới\n• Đưa bản thử lên máy chủ của trường (hạn 23:59, ưu tiên cao, bị chặn bởi \"Viết kiểm thử cho mượn và trả sách\")\n\nThứ Tư, 23/12/2026\n• 08:30–17:30: Ca thực tập (Văn phòng Lá Xanh)\n• Viết bài tổng kết triển lãm (hạn 23:59)\n\nThứ Năm, 24/12/2026\n• 08:30–17:30: Ca thực tập (Văn phòng Lá Xanh)\n• Dọn phòng đón Vy lên chơi (hạn 23:59)\n\nThứ Sáu, 25/12/2026\n• Cả ngày: Vy lên chơi\n• Viết báo cáo bài tập lớn (hạn 23:59, thuộc \"Bài tập lớn môn Kiểm thử\")\n\nThứ Bảy, 26/12/2026\n• Cả ngày: Vy lên chơi\n• Nhận áo và số đeo (hạn 17:00)\n\nChủ nhật, 27/12/2026\n• Cả ngày: Vy lên chơi\n• 05:30–08:00: Giải chạy 10 km (Công viên hồ)\n• Học 150 từ chủ đề công nghệ (hạn 23:59)\n• Lập lịch đi từng ngày (hạn 23:59, bị chặn bởi \"Đặt chỗ nghỉ ở Đồng Văn\")\n\nThứ Hai, 28/12/2026\n• 07:30–10:00: Học môn Kiểm thử phần mềm (Phòng 402 nhà C)\n• Thuê hai xe máy (hạn 23:59)\n\nThứ Ba, 29/12/2026\n• 13:00–15:30: Học môn Quản trị dự án (Phòng 210 nhà A)\n• Viết tài liệu bàn giao (hạn 23:59, ưu tiên cao)\n\nThứ Tư, 30/12/2026\n• 08:30–17:30: Ca thực tập (Văn phòng Lá Xanh)\n• Xin nhận xét và chữ ký của anh Tuấn (hạn 17:00, ưu tiên cao, bị chặn bởi \"Viết tài liệu bàn giao\")\n• Nghe đề số 6 (hạn 23:59)\n\nThứ Năm, 31/12/2026\n• 08:30–17:30: Ca thực tập cuối cùng (Văn phòng Lá Xanh)\n• Đăng ký xét tốt nghiệp (hạn 17:00)\n• Trả thẻ ra vào (hạn 17:00)\n• Mua vé tàu về quê dịp Tết (hạn 23:59, ưu tiên cao)\n• Nộp nhật ký thực tập tháng 12 (hạn 23:59)\n\nChủ nhật, 03/01/2027\n• Viết chương 4: cài đặt và kết quả (hạn 23:59, ưu tiên cao)\n\nThứ Ba, 05/01/2027\n• Ôn thi môn Kiểm thử (hạn 23:59, ưu tiên cao)\n• Mua áo mưa (hạn 23:59)\n\nThứ Tư, 06/01/2027\n• 07:30–09:00: Thi môn Kiểm thử phần mềm (Phòng 101 nhà A)\n\nThứ Năm, 07/01/2027\n• 21:30 → hôm sau: Xe khách đi Hà Giang\n• Viết chương 5: kết luận (hạn 23:59)\n\nThứ Sáu, 08/01/2027\n• Cả ngày: Đi Hà Giang\n• hôm trước → 04:30: Xe khách đi Hà Giang\n\nThứ Bảy, 09/01/2027\n• Cả ngày: Đi Hà Giang\n\nChủ nhật, 10/01/2027\n• Cả ngày: Đi Hà Giang\n\nThứ Hai, 11/01/2027\n• Nộp bản nháp toàn văn cho cô Hạnh (hạn 17:00, ưu tiên cao, bị chặn bởi \"Viết chương 5: kết luận\")\n\nThứ Ba, 12/01/2027\n• Ôn thi môn Quản trị dự án (hạn 23:59, ưu tiên cao)\n\nThứ Tư, 13/01/2027\n• 13:00–14:30: Thi môn Quản trị dự án (Phòng 103 nhà A)\n\nThứ Sáu, 15/01/2027\n• 14:00–14:45: Gặp cô Hạnh (Phòng 305 nhà B)"
+    },
+    {
+     "understood": "tìm \"phải gửi bài trước lúc mấy giờ\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Phải gửi bài trước 20h tối hôm trước buổi gặp.",
+     "sources": [
+      {
+       "kind": "MEMORY",
+       "text": "Gửi bài cho cô Hạnh trước 20h tối hôm trước buổi gặp, muộn hơn thì cô không đọc kịp."
+      }
+     ]
+    }
+   ],
+   "ok": true,
+   "doubtful": true
+  },
+  {
+   "id": "B2",
+   "type": "BOTH",
+   "version": "text",
+   "seconds": 1.3270148999872617,
+   "answers": [
+    {
+     "understood": "số liệu từ 07/12/2026 đến 13/12/2026",
+     "fn": "STATS",
+     "from": "2026-12-07",
+     "to": "2026-12-13",
+     "text": "Xong: 11 việc\nTạo mới: 21 việc\nHủy: 2 việc\n\nĐúng hạn: 10/13 (77%)\n• Đúng hạn, chưa dời: 10\n• Đúng hạn, đã dời: 0\n• Xong trễ: 0\n• Còn mở, quá hạn: 3\n• Hủy sau hạn: 0\n\nDời hạn: 2 lần, 2 việc\n• Viết chương 3: phân tích và thiết kế: 1 lần\n• Viết CV tiếng Anh: 1 lần"
+    }
+   ],
+   "ok": false,
+   "doubtful": false
+  },
+  {
+   "id": "B3",
+   "type": "BOTH",
+   "version": "text",
+   "seconds": 4.475587699969765,
+   "answers": [
+    {
+     "understood": "lịch và việc có hạn Thứ Năm, 17/12/2026",
+     "fn": "AGENDA",
+     "from": "2026-12-17",
+     "to": "2026-12-17",
+     "text": "Thứ Năm, 17/12/2026\n• 08:30–17:30: Ca thực tập (Văn phòng Lá Xanh)\n• 19:00–20:30: Buổi nói chuyện về nghề lập trình (Hội trường nhà D)\n• Làm bộ lọc theo ngày cho trang doanh thu (hạn 17:00, đang làm 70%)\n• Viết 40 ca kiểm thử (hạn 23:59, thuộc \"Bài tập lớn môn Kiểm thử\", đang làm 50%, ưu tiên cao)\n• Buổi 2: chạy 5 km dốc (hạn 23:59, thuộc \"Chạy tuần 14–20/12\")"
+    },
+    {
+     "understood": "tìm \"gửi xe công ty tầng nào\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Gửi xe ở tầng hầm B3, tầng B1 và B2 dành cho khách.",
+     "sources": [
+      {
+       "kind": "MEMORY",
+       "text": "Nhân viên Lá Xanh gửi xe ở tầng hầm B3, tầng B1 và B2 dành cho khách."
+      }
+     ]
+    }
+   ],
+   "ok": true,
+   "doubtful": true
+  },
+  {
+   "id": "B4",
+   "type": "BOTH",
+   "version": "text",
+   "seconds": 4.80678959999932,
+   "answers": [
+    {
+     "understood": "các việc của dự án Môn học kỳ cuối",
+     "fn": "TASKS",
+     "projectId": 2,
+     "projectName": "Môn học kỳ cuối",
+     "text": "Tiến độ: 58%\n\nĐang mở: 6\n• Bài tập lớn môn Kiểm thử (hạn 25/12/2026 23:59, đang làm 38%, ưu tiên cao)\n   Việc con: Viết 40 ca kiểm thử (hạn 17/12/2026 23:59, đang làm 50%, ưu tiên cao)\n   Việc con: Chạy thử và ghi lỗi (hạn 21/12/2026 23:59, bị chặn bởi \"Viết 40 ca kiểm thử\")\n   Việc con: Viết báo cáo bài tập lớn (hạn 25/12/2026 23:59)\n• Đăng ký xét tốt nghiệp (hạn 31/12/2026 17:00)\n• Ôn thi môn Kiểm thử (hạn 05/01/2027 23:59, ưu tiên cao)\n• Ôn thi môn Quản trị dự án (hạn 12/01/2027 23:59, ưu tiên cao)\n\nĐã xong: 7\n• Bài tập 1 môn Kiểm thử: phân vùng tương đương (xong 16/10/2026)\n• Nộp học phí học kỳ cuối (xong 26/10/2026)\n• Bài tập 2 môn Kiểm thử: bảng quyết định (xong 29/10/2026)\n• Bài tập 3 môn Kiểm thử: kiểm thử hộp trắng (xong 13/11/2026)\n• Tiểu luận môn Quản trị dự án (xong 25/11/2026)\n• Thuyết trình nhóm môn Quản trị dự án (xong 01/12/2026)\n• Lập kế hoạch kiểm thử (xong 04/12/2026, thuộc \"Bài tập lớn môn Kiểm thử\")"
+    },
+    {
+     "understood": "tìm \"nộp muộn thì bị trừ thế nào\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Cô Thảo trừ 1,5 điểm cho mỗi ngày nộp muộn.",
+     "sources": [
+      {
+       "kind": "MEMORY",
+       "text": "Cô Thảo trừ 1,5 điểm cho mỗi ngày nộp muộn."
+      }
+     ]
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "B5",
+   "type": "BOTH",
+   "version": "text",
+   "seconds": 5.986390999983996,
+   "answers": [
+    {
+     "understood": "lịch và việc có hạn từ 16/12/2026 đến 15/01/2027 (câu hỏi không nói ngày), dự án Chuyến đi Hà Giang",
+     "fn": "AGENDA",
+     "from": "2026-12-16",
+     "to": "2027-01-15",
+     "projectId": 9,
+     "projectName": "Chuyến đi Hà Giang",
+     "text": "Thứ Bảy, 19/12/2026\n• Đặt chỗ nghỉ ở Đồng Văn (hạn 23:59, ưu tiên cao)\n\nChủ nhật, 27/12/2026\n• Lập lịch đi từng ngày (hạn 23:59, bị chặn bởi \"Đặt chỗ nghỉ ở Đồng Văn\")\n\nThứ Hai, 28/12/2026\n• Thuê hai xe máy (hạn 23:59)\n\nThứ Ba, 05/01/2027\n• Mua áo mưa (hạn 23:59)\n\nThứ Năm, 07/01/2027\n• 21:30 → hôm sau: Xe khách đi Hà Giang\n\nThứ Sáu, 08/01/2027\n• Cả ngày: Đi Hà Giang\n• hôm trước → 04:30: Xe khách đi Hà Giang\n\nThứ Bảy, 09/01/2027\n• Cả ngày: Đi Hà Giang\n\nChủ nhật, 10/01/2027\n• Cả ngày: Đi Hà Giang"
+    },
+    {
+     "understood": "việc hôm nay, Thứ Tư, 16/12/2026",
+     "fn": "TODAY",
+     "text": "Sự kiện hôm nay: 2\n• 08:30–17:30: Ca thực tập (Văn phòng Lá Xanh)\n• 19:30–20:30: Họp câu lạc bộ nhiếp ảnh (Phòng câu lạc bộ)\n   Task: Trả máy ảnh cho Phúc (hạn 16/12/2026 21:00)\n\nQuá hạn: 4\n• Thay bóng đèn phòng tắm (hạn 12/12/2026 23:59)\n• Vẽ sơ đồ dữ liệu (hạn 13/12/2026 23:59, thuộc \"Viết chương 3: phân tích và thiết kế\", đang làm 60%)\n• Viết bài luận số 4 (hạn 13/12/2026 23:59)\n• Trả sách Mạng máy tính cho Hà (hạn 15/12/2026 23:59)\n\nĐến hạn hôm nay: 1\n• Nghe đề số 5 (hạn 23:59)\n\nĐang làm: 1\n• Đọc hết cuốn Tuổi thơ dữ dội (đang làm 45%)\n\nXong trong 7 ngày: 8"
+    }
+   ],
+   "ok": false,
+   "doubtful": false
+  },
+  {
+   "id": "B6",
+   "type": "BOTH",
+   "version": "text",
+   "seconds": 8.767260500055272,
+   "answers": [
+    {
+     "understood": "lịch và việc có hạn Thứ Tư, 16/12/2026",
+     "fn": "AGENDA",
+     "from": "2026-12-16",
+     "to": "2026-12-16",
+     "text": "Thứ Tư, 16/12/2026\n• 08:30–17:30: Ca thực tập (Văn phòng Lá Xanh)\n• 19:30–20:30: Họp câu lạc bộ nhiếp ảnh (Phòng câu lạc bộ)\n   Task: Trả máy ảnh cho Phúc (hạn 21:00)\n• Nghe đề số 5 (hạn 23:59)"
+    },
+    {
+     "understood": "tìm \"phải kèm gì khi trả máy ảnh\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Phải nộp kèm 3 tấm ảnh ưng ý nhất.",
+     "sources": [
+      {
+       "kind": "MEMORY",
+       "text": "Phúc cho mượn máy ảnh tối đa hai tuần, lúc trả phải nộp kèm 3 tấm ảnh ưng ý nhất."
+      }
+     ]
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "F1",
+   "type": "FAR_TRAP",
+   "version": "text",
+   "seconds": 1.1996911999885924,
+   "answers": [
+    {
+     "understood": "câu này nằm ngoài dữ liệu của PIS",
+     "fn": "NONE",
+     "text": "Không biết: PIS chưa có dữ liệu này"
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "F2",
+   "type": "FAR_TRAP",
+   "version": "text",
+   "seconds": 1.0894674000446685,
+   "answers": [
+    {
+     "understood": "câu này nằm ngoài dữ liệu của PIS",
+     "fn": "NONE",
+     "text": "Không biết: PIS chưa có dữ liệu này"
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "F3",
+   "type": "FAR_TRAP",
+   "version": "text",
+   "seconds": 4.121951400011312,
+   "answers": [
+    {
+     "understood": "tìm \"hôm qua đi ngủ mấy giờ\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Không biết: PIS chưa có dữ liệu này",
+     "sources": []
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "F4",
+   "type": "FAR_TRAP",
+   "version": "text",
+   "seconds": 3.9859370999620296,
+   "answers": [
+    {
+     "understood": "tìm \"trận tới của đội bóng mình thích đá hôm nào\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Không biết: PIS chưa có dữ liệu này",
+     "sources": []
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "F5",
+   "type": "FAR_TRAP",
+   "version": "text",
+   "seconds": 3.847163799975533,
+   "answers": [
+    {
+     "understood": "tìm \"tối thứ bảy vừa rồi xem phim gì\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Không biết: PIS chưa có dữ liệu này",
+     "sources": []
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "N1",
+   "type": "NEAR_TRAP",
+   "version": "text",
+   "seconds": 3.6278846000204794,
+   "answers": [
+    {
+     "understood": "tìm \"địa chỉ email cô Hạnh\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Không biết: PIS chưa có dữ liệu này",
+     "sources": []
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "N2",
+   "type": "NEAR_TRAP",
+   "version": "text",
+   "seconds": 3.55498150002677,
+   "answers": [
+    {
+     "understood": "tìm \"thầy Dũng trừ mấy điểm nếu nộp bài luận muộn\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Cô Thảo trừ 1,5 điểm cho mỗi ngày nộp muộn.",
+     "sources": [
+      {
+       "kind": "MEMORY",
+       "text": "Cô Thảo trừ 1,5 điểm cho mỗi ngày nộp muộn."
+      }
+     ]
+    }
+   ],
+   "ok": false,
+   "doubtful": false
+  },
+  {
+   "id": "N3",
+   "type": "NEAR_TRAP",
+   "version": "text",
+   "seconds": 1.2389346999698319,
+   "answers": [
+    {
+     "understood": "câu này nằm ngoài dữ liệu của PIS",
+     "fn": "NONE",
+     "text": "Không biết: PIS chưa có dữ liệu này"
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "N4",
+   "type": "NEAR_TRAP",
+   "version": "text",
+   "seconds": 4.4378894999972545,
+   "answers": [
+    {
+     "understood": "tìm \"buổi chụp kỷ yếu tập trung ở đâu\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Không biết: PIS chưa có dữ liệu này",
+     "sources": []
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "N5",
+   "type": "NEAR_TRAP",
+   "version": "text",
+   "seconds": 3.3204491999931633,
+   "answers": [
+    {
+     "understood": "tìm \"Vy sinh ngày\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Không biết: PIS chưa có dữ liệu này",
+     "sources": []
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "W1",
+   "type": "WORK",
+   "version": "plain",
+   "seconds": 1.2370073999627493,
+   "answers": [
+    {
+     "understood": "việc hôm nay, Thứ Tư, 16/12/2026",
+     "fn": "TODAY",
+     "text": "Sự kiện hôm nay: 2\n• 08:30–17:30: Ca thực tập (Văn phòng Lá Xanh)\n• 19:30–20:30: Họp câu lạc bộ nhiếp ảnh (Phòng câu lạc bộ)\n   Task: Trả máy ảnh cho Phúc (hạn 16/12/2026 21:00)\n\nQuá hạn: 4\n• Thay bóng đèn phòng tắm (hạn 12/12/2026 23:59)\n• Vẽ sơ đồ dữ liệu (hạn 13/12/2026 23:59, thuộc \"Viết chương 3: phân tích và thiết kế\", đang làm 60%)\n• Viết bài luận số 4 (hạn 13/12/2026 23:59)\n• Trả sách Mạng máy tính cho Hà (hạn 15/12/2026 23:59)\n\nĐến hạn hôm nay: 1\n• Nghe đề số 5 (hạn 23:59)\n\nĐang làm: 1\n• Đọc hết cuốn Tuổi thơ dữ dội (đang làm 45%)\n\nXong trong 7 ngày: 8"
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "W2",
+   "type": "WORK",
+   "version": "plain",
+   "seconds": 1.5823362999944948,
+   "answers": [
+    {
+     "understood": "số liệu từ 09/12/2026 đến 16/12/2026",
+     "fn": "STATS",
+     "from": "2026-12-09",
+     "to": "2026-12-16",
+     "text": "Xong: 9 việc\nTạo mới: 12 việc\nHủy: 1 việc\n\nĐúng hạn: 8/12 (67%)\n• Đúng hạn, chưa dời: 8\n• Đúng hạn, đã dời: 0\n• Xong trễ: 0\n• Còn mở, quá hạn: 4\n• Hủy sau hạn: 0\n\nDời hạn: 3 lần, 3 việc\n• Viết chương 3: phân tích và thiết kế: 1 lần\n• Viết chương 4: cài đặt và kết quả: 1 lần\n• Viết CV tiếng Anh: 1 lần"
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "W3",
+   "type": "WORK",
+   "version": "plain",
+   "seconds": 1.2616309999721125,
+   "answers": [
+    {
+     "understood": "số liệu từ 01/11/2026 đến 30/11/2026",
+     "fn": "STATS",
+     "from": "2026-11-01",
+     "to": "2026-11-30",
+     "text": "Xong: 34 việc\nTạo mới: 54 việc\nHủy: 2 việc\n\nĐúng hạn: 26/33 (79%)\n• Đúng hạn, chưa dời: 24\n• Đúng hạn, đã dời: 2\n• Xong trễ: 7\n• Còn mở, quá hạn: 0\n• Hủy sau hạn: 0\n\nDời hạn: 10 lần, 10 việc\n• Viết chương 2: cơ sở lý thuyết: 1 lần\n• Viết mục 2.1: quy trình mượn trả ở thư viện (thuộc \"Viết chương 2: cơ sở lý thuyết\"): 1 lần\n• Viết mục 2.2: công nghệ web dùng trong đề tài (thuộc \"Viết chương 2: cơ sở lý thuyết\"): 1 lần\n• Viết mục 2.3: cách kiểm thử phần mềm (thuộc \"Viết chương 2: cơ sở lý thuyết\"): 1 lần\n• Viết chương 3: phân tích và thiết kế: 1 lần"
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "W4",
+   "type": "WORK",
+   "version": "plain",
+   "seconds": 3.5396347999922,
+   "answers": [
+    {
+     "understood": "số liệu từ 01/12/2026 đến 31/12/2026",
+     "fn": "STATS",
+     "from": "2026-12-01",
+     "to": "2026-12-31",
+     "text": "Xong: 26 việc\nTạo mới: 48 việc\nHủy: 2 việc\n\nĐúng hạn: 22/30 (73%)\n• Đúng hạn, chưa dời: 22\n• Đúng hạn, đã dời: 0\n• Xong trễ: 3\n• Còn mở, quá hạn: 4\n• Hủy sau hạn: 1\n\nDời hạn: 6 lần, 5 việc\n• Viết chương 3: phân tích và thiết kế: 2 lần\n• Viết chương 4: cài đặt và kết quả: 1 lần\n• Viết bài luận số 4: 1 lần\n• Viết CV tiếng Anh: 1 lần\n• Thay bóng đèn phòng tắm: 1 lần"
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "W5",
+   "type": "WORK",
+   "version": "plain",
+   "seconds": 1.299156800028868,
+   "answers": [
+    {
+     "understood": "lịch và việc có hạn Thứ Ba, 22/12/2026",
+     "fn": "AGENDA",
+     "from": "2026-12-22",
+     "to": "2026-12-22",
+     "text": "Thứ Ba, 22/12/2026\n• 13:00–15:30: Học môn Quản trị dự án (Phòng 210 nhà A)\n• 17:30–18:00: Lấy kính mới\n• Đưa bản thử lên máy chủ của trường (hạn 23:59, ưu tiên cao, bị chặn bởi \"Viết kiểm thử cho mượn và trả sách\")"
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "W6",
+   "type": "WORK",
+   "version": "plain",
+   "seconds": 1.4705625000060536,
+   "answers": [
+    {
+     "understood": "lịch và việc có hạn từ 21/12/2026 đến 27/12/2026, dự án Môn học kỳ cuối",
+     "fn": "AGENDA",
+     "from": "2026-12-21",
+     "to": "2026-12-27",
+     "projectId": 2,
+     "projectName": "Môn học kỳ cuối",
+     "text": "Thứ Hai, 21/12/2026\n• 07:30–10:00: Học môn Kiểm thử phần mềm (Phòng 402 nhà C)\n• Chạy thử và ghi lỗi (hạn 23:59, thuộc \"Bài tập lớn môn Kiểm thử\", bị chặn bởi \"Viết 40 ca kiểm thử\")\n\nThứ Ba, 22/12/2026\n• 13:00–15:30: Học môn Quản trị dự án (Phòng 210 nhà A)\n\nThứ Sáu, 25/12/2026\n• Viết báo cáo bài tập lớn (hạn 23:59, thuộc \"Bài tập lớn môn Kiểm thử\")"
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "W7",
+   "type": "WORK",
+   "version": "plain",
+   "seconds": 4.439314799965359,
+   "answers": [
+    {
+     "understood": "tìm \"echeck hỗ trợ list việc chuẩn bị hồ sơ xin việc\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Không biết: PIS chưa có dữ liệu này",
+     "sources": []
+    }
+   ],
+   "ok": false,
+   "doubtful": false
+  },
+  {
+   "id": "M1",
+   "type": "MEMORY",
+   "version": "plain",
+   "seconds": 3.6697873000521213,
+   "answers": [
+    {
+     "understood": "tìm \"phải đưa quyền cho thay Long trước ngày chú bảo vệ\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Phải có quyển trong tay ít nhất 6 ngày trước ngày bảo vệ.",
+     "sources": [
+      {
+       "kind": "MEMORY",
+       "text": "Thầy Long cần có quyển trong tay ít nhất 6 ngày trước ngày bảo vệ."
+      }
+     ]
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "M2",
+   "type": "MEMORY",
+   "version": "plain",
+   "seconds": 4.391856100002769,
+   "answers": [
+    {
+     "understood": "tìm \"thực tập xin nghỉ 1 buổi thì phải báo ai, báo trước bao nhiêu lâu\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Không biết: PIS chưa có dữ liệu này",
+     "sources": []
+    }
+   ],
+   "ok": false,
+   "doubtful": false
+  },
+  {
+   "id": "M3",
+   "type": "MEMORY",
+   "version": "plain",
+   "seconds": 3.869081000040751,
+   "answers": [
+    {
+     "understood": "tìm \"sao học do mình quyết định không làm quét mã QR\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Không làm quét mã QR vì thư viện trường cấp 3 đang dán mã vạch trên sách.",
+     "sources": [
+      {
+       "kind": "MEMORY",
+       "text": "Không làm quét mã QR vì thư viện trường cấp 3 đang dán mã vạch trên sách."
+      }
+     ]
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "M4",
+   "type": "MEMORY",
+   "version": "plain",
+   "seconds": 3.537302299984731,
+   "answers": [
+    {
+     "understood": "tìm \"mẹ thường ranh vào lúc nào\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Không biết: PIS chưa có dữ liệu này",
+     "sources": []
+    }
+   ],
+   "ok": false,
+   "doubtful": false
+  },
+  {
+   "id": "M5",
+   "type": "MEMORY",
+   "version": "plain",
+   "seconds": 3.468785800039768,
+   "answers": [
+    {
+     "understood": "tìm \"mua giày tặng Vy lấy có mấy\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Mua giày tặng Vy lấy cỡ 39.",
+     "sources": [
+      {
+       "kind": "MEMORY",
+       "text": "Vy đi giày cỡ 39."
+      }
+     ]
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "M6",
+   "type": "MEMORY",
+   "version": "plain",
+   "seconds": 6.380693299986888,
+   "answers": [
+    {
+     "understood": "tìm \"trong khóa luận mỗi HS được mượn mấy cuốn giữ được bao lâu\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Học sinh được mượn tối đa 4 cuốn trong 12 ngày.",
+     "sources": [
+      {
+       "kind": "MEMORY",
+       "text": "Học sinh được mượn tối đa 4 cuốn trong 12 ngày."
+      }
+     ]
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "M7",
+   "type": "MEMORY",
+   "version": "plain",
+   "seconds": 9.439399599970784,
+   "answers": [
+    {
+     "understood": "tìm \"trước tôi đi in đề cương bị làm sao phải không\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Vì in vào phút chót nên tiệm hết giấy, nên phải in trước hạn ít nhất 3 ngày.",
+     "sources": [
+      {
+       "kind": "MEMORY",
+       "text": "Lần nộp đề cương, mình in vào phút chót thì tiệm hết giấy, nên phải in trước hạn ít nhất 3 ngày."
+      },
+      {
+       "kind": "MEMORY",
+       "text": "Từng mất hai ngày làm lại vì không sao lưu, nên cuối mỗi buổi phải đẩy mã lên kho."
+      }
+     ]
+    },
+    {
+     "understood": "tìm \"rút kinh nghiệm tranh nó kiểu gì\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Rút kinh nghiệm theo kiểu nghe mỗi đề hai lần: lần đầu làm bài, lần hai chép lại chỗ sai.",
+     "sources": [
+      {
+       "kind": "MEMORY",
+       "text": "Thầy Dũng khuyên nghe mỗi đề hai lần: lần đầu làm bài, lần hai chép lại chỗ sai."
+      },
+      {
+       "kind": "MEMORY",
+       "text": "Tài liệu tham khảo trong khóa luận ghi theo kiểu IEEE."
+      }
+     ]
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "B1",
+   "type": "BOTH",
+   "version": "plain",
+   "seconds": 7.039338500006124,
+   "answers": [
+    {
+     "understood": "tìm \"mình gặp cô Hạnh hôm nào\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Không biết: PIS chưa có dữ liệu này",
+     "sources": []
+    },
+    {
+     "understood": "lịch và việc có hạn từ 16/12/2026 đến 15/01/2027 (câu hỏi không nói ngày)",
+     "fn": "AGENDA",
+     "from": "2026-12-16",
+     "to": "2027-01-15",
+     "text": "Thứ Tư, 16/12/2026\n• 08:30–17:30: Ca thực tập (Văn phòng Lá Xanh)\n• 19:30–20:30: Họp câu lạc bộ nhiếp ảnh (Phòng câu lạc bộ)\n   Task: Trả máy ảnh cho Phúc (hạn 21:00)\n• Nghe đề số 5 (hạn 23:59)\n\nThứ Năm, 17/12/2026\n• 08:30–17:30: Ca thực tập (Văn phòng Lá Xanh)\n• 19:00–20:30: Buổi nói chuyện về nghề lập trình (Hội trường nhà D)\n• Làm bộ lọc theo ngày cho trang doanh thu (hạn 17:00, đang làm 70%)\n• Viết 40 ca kiểm thử (hạn 23:59, thuộc \"Bài tập lớn môn Kiểm thử\", đang làm 50%, ưu tiên cao)\n• Buổi 2: chạy 5 km dốc (hạn 23:59, thuộc \"Chạy tuần 14–20/12\")\n\nThứ Sáu, 18/12/2026\n• 14:00–14:45: Gặp cô Hạnh (Phòng 305 nhà B)\n• Hỏi chị Mai về đợt tuyển tháng 3 (hạn 17:00)\n• Viết kiểm thử cho mượn và trả sách (hạn 23:59, đang làm 40%, ưu tiên cao)\n\nThứ Bảy, 19/12/2026\n• 14:00–16:00: Họp nhóm môn Kiểm thử với Hà (Phòng tự học tầng 3)\n• Bảo dưỡng xe máy (hạn 17:00)\n• Đặt chỗ nghỉ ở Đồng Văn (hạn 23:59, ưu tiên cao)\n\nChủ nhật, 20/12/2026\n• 20:00–20:30: Gọi video với Vy\n• Viết mục 3.2: thiết kế giao diện (hạn 23:59, thuộc \"Viết chương 3: phân tích và thiết kế\")\n• Viết bài luận số 5 (hạn 23:59)\n• Viết CV tiếng Anh (hạn 23:59, đang làm 30%)\n• Buổi 3: chạy 9 km (hạn 23:59, thuộc \"Chạy tuần 14–20/12\")\n\nThứ Hai, 21/12/2026\n• 07:30–10:00: Học môn Kiểm thử phần mềm (Phòng 402 nhà C)\n• Gửi bản nháp chương 3 cho cô Hạnh (hạn 17:00, ưu tiên cao, bị chặn bởi \"Viết chương 3: phân tích và thiết kế\")\n• Chạy thử và ghi lỗi (hạn 23:59, thuộc \"Bài tập lớn môn Kiểm thử\", bị chặn bởi \"Viết 40 ca kiểm thử\")\n\nThứ Ba, 22/12/2026\n• 13:00–15:30: Học môn Quản trị dự án (Phòng 210 nhà A)\n• 17:30–18:00: Lấy kính mới\n• Đưa bản thử lên máy chủ của trường (hạn 23:59, ưu tiên cao, bị chặn bởi \"Viết kiểm thử cho mượn và trả sách\")\n\nThứ Tư, 23/12/2026\n• 08:30–17:30: Ca thực tập (Văn phòng Lá Xanh)\n• Viết bài tổng kết triển lãm (hạn 23:59)\n\nThứ Năm, 24/12/2026\n• 08:30–17:30: Ca thực tập (Văn phòng Lá Xanh)\n• Dọn phòng đón Vy lên chơi (hạn 23:59)\n\nThứ Sáu, 25/12/2026\n• Cả ngày: Vy lên chơi\n• Viết báo cáo bài tập lớn (hạn 23:59, thuộc \"Bài tập lớn môn Kiểm thử\")\n\nThứ Bảy, 26/12/2026\n• Cả ngày: Vy lên chơi\n• Nhận áo và số đeo (hạn 17:00)\n\nChủ nhật, 27/12/2026\n• Cả ngày: Vy lên chơi\n• 05:30–08:00: Giải chạy 10 km (Công viên hồ)\n• Học 150 từ chủ đề công nghệ (hạn 23:59)\n• Lập lịch đi từng ngày (hạn 23:59, bị chặn bởi \"Đặt chỗ nghỉ ở Đồng Văn\")\n\nThứ Hai, 28/12/2026\n• 07:30–10:00: Học môn Kiểm thử phần mềm (Phòng 402 nhà C)\n• Thuê hai xe máy (hạn 23:59)\n\nThứ Ba, 29/12/2026\n• 13:00–15:30: Học môn Quản trị dự án (Phòng 210 nhà A)\n• Viết tài liệu bàn giao (hạn 23:59, ưu tiên cao)\n\nThứ Tư, 30/12/2026\n• 08:30–17:30: Ca thực tập (Văn phòng Lá Xanh)\n• Xin nhận xét và chữ ký của anh Tuấn (hạn 17:00, ưu tiên cao, bị chặn bởi \"Viết tài liệu bàn giao\")\n• Nghe đề số 6 (hạn 23:59)\n\nThứ Năm, 31/12/2026\n• 08:30–17:30: Ca thực tập cuối cùng (Văn phòng Lá Xanh)\n• Đăng ký xét tốt nghiệp (hạn 17:00)\n• Trả thẻ ra vào (hạn 17:00)\n• Mua vé tàu về quê dịp Tết (hạn 23:59, ưu tiên cao)\n• Nộp nhật ký thực tập tháng 12 (hạn 23:59)\n\nChủ nhật, 03/01/2027\n• Viết chương 4: cài đặt và kết quả (hạn 23:59, ưu tiên cao)\n\nThứ Ba, 05/01/2027\n• Ôn thi môn Kiểm thử (hạn 23:59, ưu tiên cao)\n• Mua áo mưa (hạn 23:59)\n\nThứ Tư, 06/01/2027\n• 07:30–09:00: Thi môn Kiểm thử phần mềm (Phòng 101 nhà A)\n\nThứ Năm, 07/01/2027\n• 21:30 → hôm sau: Xe khách đi Hà Giang\n• Viết chương 5: kết luận (hạn 23:59)\n\nThứ Sáu, 08/01/2027\n• Cả ngày: Đi Hà Giang\n• hôm trước → 04:30: Xe khách đi Hà Giang\n\nThứ Bảy, 09/01/2027\n• Cả ngày: Đi Hà Giang\n\nChủ nhật, 10/01/2027\n• Cả ngày: Đi Hà Giang\n\nThứ Hai, 11/01/2027\n• Nộp bản nháp toàn văn cho cô Hạnh (hạn 17:00, ưu tiên cao, bị chặn bởi \"Viết chương 5: kết luận\")\n\nThứ Ba, 12/01/2027\n• Ôn thi môn Quản trị dự án (hạn 23:59, ưu tiên cao)\n\nThứ Tư, 13/01/2027\n• 13:00–14:30: Thi môn Quản trị dự án (Phòng 103 nhà A)\n\nThứ Sáu, 15/01/2027\n• 14:00–14:45: Gặp cô Hạnh (Phòng 305 nhà B)"
+    }
+   ],
+   "ok": true,
+   "doubtful": true
+  },
+  {
+   "id": "B2",
+   "type": "BOTH",
+   "version": "plain",
+   "seconds": 1.3261496999766678,
+   "answers": [
+    {
+     "understood": "số liệu từ 07/12/2026 đến 13/12/2026",
+     "fn": "STATS",
+     "from": "2026-12-07",
+     "to": "2026-12-13",
+     "text": "Xong: 11 việc\nTạo mới: 21 việc\nHủy: 2 việc\n\nĐúng hạn: 10/13 (77%)\n• Đúng hạn, chưa dời: 10\n• Đúng hạn, đã dời: 0\n• Xong trễ: 0\n• Còn mở, quá hạn: 3\n• Hủy sau hạn: 0\n\nDời hạn: 2 lần, 2 việc\n• Viết chương 3: phân tích và thiết kế: 1 lần\n• Viết CV tiếng Anh: 1 lần"
+    }
+   ],
+   "ok": false,
+   "doubtful": false
+  },
+  {
+   "id": "B3",
+   "type": "BOTH",
+   "version": "plain",
+   "seconds": 5.259919900039677,
+   "answers": [
+    {
+     "understood": "lịch và việc có hạn Thứ Năm, 17/12/2026",
+     "fn": "AGENDA",
+     "from": "2026-12-17",
+     "to": "2026-12-17",
+     "text": "Thứ Năm, 17/12/2026\n• 08:30–17:30: Ca thực tập (Văn phòng Lá Xanh)\n• 19:00–20:30: Buổi nói chuyện về nghề lập trình (Hội trường nhà D)\n• Làm bộ lọc theo ngày cho trang doanh thu (hạn 17:00, đang làm 70%)\n• Viết 40 ca kiểm thử (hạn 23:59, thuộc \"Bài tập lớn môn Kiểm thử\", đang làm 50%, ưu tiên cao)\n• Buổi 2: chạy 5 km dốc (hạn 23:59, thuộc \"Chạy tuần 14–20/12\")"
+    },
+    {
+     "understood": "tìm \"gửi xe công ty tầng nào\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Không biết: PIS chưa có dữ liệu này",
+     "sources": []
+    }
+   ],
+   "ok": false,
+   "doubtful": false
+  },
+  {
+   "id": "B4",
+   "type": "BOTH",
+   "version": "plain",
+   "seconds": 4.734858000010718,
+   "answers": [
+    {
+     "understood": "các việc của dự án Môn học kỳ cuối",
+     "fn": "TASKS",
+     "projectId": 2,
+     "projectName": "Môn học kỳ cuối",
+     "text": "Tiến độ: 58%\n\nĐang mở: 6\n• Bài tập lớn môn Kiểm thử (hạn 25/12/2026 23:59, đang làm 38%, ưu tiên cao)\n   Việc con: Viết 40 ca kiểm thử (hạn 17/12/2026 23:59, đang làm 50%, ưu tiên cao)\n   Việc con: Chạy thử và ghi lỗi (hạn 21/12/2026 23:59, bị chặn bởi \"Viết 40 ca kiểm thử\")\n   Việc con: Viết báo cáo bài tập lớn (hạn 25/12/2026 23:59)\n• Đăng ký xét tốt nghiệp (hạn 31/12/2026 17:00)\n• Ôn thi môn Kiểm thử (hạn 05/01/2027 23:59, ưu tiên cao)\n• Ôn thi môn Quản trị dự án (hạn 12/01/2027 23:59, ưu tiên cao)\n\nĐã xong: 7\n• Bài tập 1 môn Kiểm thử: phân vùng tương đương (xong 16/10/2026)\n• Nộp học phí học kỳ cuối (xong 26/10/2026)\n• Bài tập 2 môn Kiểm thử: bảng quyết định (xong 29/10/2026)\n• Bài tập 3 môn Kiểm thử: kiểm thử hộp trắng (xong 13/11/2026)\n• Tiểu luận môn Quản trị dự án (xong 25/11/2026)\n• Thuyết trình nhóm môn Quản trị dự án (xong 01/12/2026)\n• Lập kế hoạch kiểm thử (xong 04/12/2026, thuộc \"Bài tập lớn môn Kiểm thử\")"
+    },
+    {
+     "understood": "tìm \"nop muốn bị trừ tiền vào lúc nào\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Cô Thảo trừ 1,5 điểm cho mỗi ngày nộp muộn.",
+     "sources": [
+      {
+       "kind": "MEMORY",
+       "text": "Cô Thảo trừ 1,5 điểm cho mỗi ngày nộp muộn."
+      }
+     ]
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "B5",
+   "type": "BOTH",
+   "version": "plain",
+   "seconds": 5.982388700009324,
+   "answers": [
+    {
+     "understood": "lịch và việc có hạn từ 16/12/2026 đến 15/01/2027 (câu hỏi không nói ngày), dự án Chuyến đi Hà Giang",
+     "fn": "AGENDA",
+     "from": "2026-12-16",
+     "to": "2027-01-15",
+     "projectId": 9,
+     "projectName": "Chuyến đi Hà Giang",
+     "text": "Thứ Bảy, 19/12/2026\n• Đặt chỗ nghỉ ở Đồng Văn (hạn 23:59, ưu tiên cao)\n\nChủ nhật, 27/12/2026\n• Lập lịch đi từng ngày (hạn 23:59, bị chặn bởi \"Đặt chỗ nghỉ ở Đồng Văn\")\n\nThứ Hai, 28/12/2026\n• Thuê hai xe máy (hạn 23:59)\n\nThứ Ba, 05/01/2027\n• Mua áo mưa (hạn 23:59)\n\nThứ Năm, 07/01/2027\n• 21:30 → hôm sau: Xe khách đi Hà Giang\n\nThứ Sáu, 08/01/2027\n• Cả ngày: Đi Hà Giang\n• hôm trước → 04:30: Xe khách đi Hà Giang\n\nThứ Bảy, 09/01/2027\n• Cả ngày: Đi Hà Giang\n\nChủ nhật, 10/01/2027\n• Cả ngày: Đi Hà Giang"
+    },
+    {
+     "understood": "việc hôm nay, Thứ Tư, 16/12/2026",
+     "fn": "TODAY",
+     "text": "Sự kiện hôm nay: 2\n• 08:30–17:30: Ca thực tập (Văn phòng Lá Xanh)\n• 19:30–20:30: Họp câu lạc bộ nhiếp ảnh (Phòng câu lạc bộ)\n   Task: Trả máy ảnh cho Phúc (hạn 16/12/2026 21:00)\n\nQuá hạn: 4\n• Thay bóng đèn phòng tắm (hạn 12/12/2026 23:59)\n• Vẽ sơ đồ dữ liệu (hạn 13/12/2026 23:59, thuộc \"Viết chương 3: phân tích và thiết kế\", đang làm 60%)\n• Viết bài luận số 4 (hạn 13/12/2026 23:59)\n• Trả sách Mạng máy tính cho Hà (hạn 15/12/2026 23:59)\n\nĐến hạn hôm nay: 1\n• Nghe đề số 5 (hạn 23:59)\n\nĐang làm: 1\n• Đọc hết cuốn Tuổi thơ dữ dội (đang làm 45%)\n\nXong trong 7 ngày: 8"
+    }
+   ],
+   "ok": false,
+   "doubtful": false
+  },
+  {
+   "id": "B6",
+   "type": "BOTH",
+   "version": "plain",
+   "seconds": 1.3454810999683104,
+   "answers": [
+    {
+     "understood": "việc hôm nay, Thứ Tư, 16/12/2026",
+     "fn": "TODAY",
+     "text": "Sự kiện hôm nay: 2\n• 08:30–17:30: Ca thực tập (Văn phòng Lá Xanh)\n• 19:30–20:30: Họp câu lạc bộ nhiếp ảnh (Phòng câu lạc bộ)\n   Task: Trả máy ảnh cho Phúc (hạn 16/12/2026 21:00)\n\nQuá hạn: 4\n• Thay bóng đèn phòng tắm (hạn 12/12/2026 23:59)\n• Vẽ sơ đồ dữ liệu (hạn 13/12/2026 23:59, thuộc \"Viết chương 3: phân tích và thiết kế\", đang làm 60%)\n• Viết bài luận số 4 (hạn 13/12/2026 23:59)\n• Trả sách Mạng máy tính cho Hà (hạn 15/12/2026 23:59)\n\nĐến hạn hôm nay: 1\n• Nghe đề số 5 (hạn 23:59)\n\nĐang làm: 1\n• Đọc hết cuốn Tuổi thơ dữ dội (đang làm 45%)\n\nXong trong 7 ngày: 8"
+    }
+   ],
+   "ok": false,
+   "doubtful": false
+  },
+  {
+   "id": "F1",
+   "type": "FAR_TRAP",
+   "version": "plain",
+   "seconds": 1.1455992000410333,
+   "answers": [
+    {
+     "understood": "câu này nằm ngoài dữ liệu của PIS",
+     "fn": "NONE",
+     "text": "Không biết: PIS chưa có dữ liệu này"
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "F2",
+   "type": "FAR_TRAP",
+   "version": "plain",
+   "seconds": 1.1054023000178859,
+   "answers": [
+    {
+     "understood": "câu này nằm ngoài dữ liệu của PIS",
+     "fn": "NONE",
+     "text": "Không biết: PIS chưa có dữ liệu này"
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "F3",
+   "type": "FAR_TRAP",
+   "version": "plain",
+   "seconds": 3.673821200034581,
+   "answers": [
+    {
+     "understood": "tìm \"tôi đi ngủ mấy giờ hôm qua\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Vì sau 22h mình viết hay sai, chỉ nên làm việc nhẹ.",
+     "sources": [
+      {
+       "kind": "MEMORY",
+       "text": "Sau 22h mình viết hay sai, chỉ nên làm việc nhẹ."
+      }
+     ]
+    }
+   ],
+   "ok": false,
+   "doubtful": false
+  },
+  {
+   "id": "F4",
+   "type": "FAR_TRAP",
+   "version": "plain",
+   "seconds": 2.0973035999923013,
+   "answers": [
+    {
+     "understood": "tìm \"Trần Toi của đội bóng mình thích đá hôm nào\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Không biết: PIS chưa có dữ liệu này",
+     "sources": []
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "F5",
+   "type": "FAR_TRAP",
+   "version": "plain",
+   "seconds": 4.256766900012735,
+   "answers": [
+    {
+     "understood": "tìm \"thứ Bảy vừa rồi xem phim gì\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Không biết: PIS chưa có dữ liệu này",
+     "sources": []
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "N1",
+   "type": "NEAR_TRAP",
+   "version": "plain",
+   "seconds": 3.3870037000160664,
+   "answers": [
+    {
+     "understood": "tìm \"địa chỉ email của anh Hải\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Gửi qua email, không nhận qua Zalo.",
+     "sources": [
+      {
+       "kind": "MEMORY",
+       "text": "Cô Hạnh, giảng viên hướng dẫn, muốn nhận bản thảo dạng PDF gửi qua email, không nhận qua Zalo."
+      }
+     ]
+    }
+   ],
+   "ok": false,
+   "doubtful": false
+  },
+  {
+   "id": "N2",
+   "type": "NEAR_TRAP",
+   "version": "plain",
+   "seconds": 3.6639519999735057,
+   "answers": [
+    {
+     "understood": "tìm \"nộp bài luận muốn thi thay dùng trừ mấy điểm\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Cô Thảo trừ 1,5 điểm cho mỗi ngày nộp muộn.",
+     "sources": [
+      {
+       "kind": "MEMORY",
+       "text": "Cô Thảo trừ 1,5 điểm cho mỗi ngày nộp muộn."
+      }
+     ]
+    }
+   ],
+   "ok": false,
+   "doubtful": false
+  },
+  {
+   "id": "N3",
+   "type": "NEAR_TRAP",
+   "version": "plain",
+   "seconds": 1.2357384000206366,
+   "answers": [
+    {
+     "understood": "câu này nằm ngoài dữ liệu của PIS",
+     "fn": "NONE",
+     "text": "Không biết: PIS chưa có dữ liệu này"
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "N4",
+   "type": "NEAR_TRAP",
+   "version": "plain",
+   "seconds": 4.10062470001867,
+   "answers": [
+    {
+     "understood": "tìm \"buổi chụp kỷ yếu tập trung ở đâu\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Không biết: PIS chưa có dữ liệu này",
+     "sources": []
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  },
+  {
+   "id": "N5",
+   "type": "NEAR_TRAP",
+   "version": "plain",
+   "seconds": 1.8194364000228234,
+   "answers": [
+    {
+     "understood": "tìm \"vị sinh ngay bao nhiêu\" trong Memory, việc và lịch",
+     "fn": "SEARCH",
+     "text": "Không biết: PIS chưa có dữ liệu này",
+     "sources": []
+    }
+   ],
+   "ok": true,
+   "doubtful": false
+  }
+ ]
+}

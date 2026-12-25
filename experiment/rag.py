@@ -23,7 +23,7 @@ from statistics import median
 
 from check import HERE, confirm, final, mixed, practice, reworded, sources, tuning, work
 from reader import expand, strip_marks
-from spike import EMBED, VERSIONS, connect, embed, fill, guarded, keywords, one_by_one, same_call, save, slip_ok, unload
+from spike import EMBED, PAUSE, VERSIONS, connect, embed, fill, guarded, keywords, one_by_one, same_call, save, slip_ok, unload
 from app import answer, ollama  # sau spike, vi spike moi them worker/ vao duong tim
 
 SAVED = HERE / "vectors.json"
@@ -241,11 +241,17 @@ UNKNOWN = "Không biết: PIS chưa có dữ liệu này"
 
 
 def ask(question, texts):
-    """Chinh la worker: cai duoc do la cai PIS dang chay."""
-    try:
-        return answer.write(question, texts, TODAY, timeout=120).text.strip()
-    except ollama.OllamaError as error:
-        sys.exit("\nMất kết nối giữa chừng (%s). Xem Ollama và đường hầm còn chạy không, rồi chạy lại." % error)
+    """Chinh la worker: cai duoc do la cai PIS dang chay. Hong thi cho roi hoi lai, vi co the chi la rot duong ham."""
+    for tries in (2, 1, 0):
+        try:
+            return answer.write(question, texts, TODAY, timeout=120).text.strip()
+        except ollama.OllamaError as error:
+            if tries:
+                time.sleep(PAUSE)
+            elif error.status == 502:  # 4B het cho ma chua viet toi cau tra loi: PIS cung khong co cau tra loi nao de dua
+                return ""
+            else:
+                sys.exit("\nMất kết nối giữa chừng (%s). Xem Ollama và đường hầm còn chạy không, rồi chạy lại." % error)
 
 
 KINDS = ["chỉ chấm phiếu", "cần Memory", "cần cả hai", "không có đáp án"]

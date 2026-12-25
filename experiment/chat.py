@@ -16,7 +16,7 @@ from statistics import median
 
 import rag
 from check import memories, test, work
-from spike import EMBED, VERSIONS, connect, locked_commit, opener, save, slip_ok
+from spike import EMBED, PAUSE, VERSIONS, connect, locked_commit, opener, save, slip_ok
 from app import ollama  # sau spike, vi spike moi them worker/ vao duong tim
 
 PIS = "http://127.0.0.1:8080"
@@ -26,7 +26,6 @@ UNKNOWN = "Không biết: PIS chưa có dữ liệu này"
 UNWRITTEN = "AI chưa kịp viết câu trả lời"  # PIS tim xong roi ma 4B khong viet duoc
 KINDS = {"WORK": "Cần dữ liệu công việc", "MEMORY": "Cần Memory", "BOTH": "Cần cả hai", "FAR_TRAP": "Bẫy xa", "NEAR_TRAP": "Bẫy gần"}
 PATIENCE = 600  # giay cho PIS doi du lieu vua nap thanh vector, bang CPU may ban
-PAUSE = 20  # giay cho truoc khi hoi lai mot cau vi mat ket noi
 # Luot luyen chi tra loi duoc khi phan do cua PIS la ban moi. Cong chi hoi mot lan, nen hoi nham ban cu la mat luon lan do.
 REHEARSAL = {"worker": [("K10", "text"), ("K17", "text"), ("K26", "text"), ("L28", "text")],
              "backend": [("D16", "text"), ("D30", "text"), ("L31", "text"), ("L31", "plain")]}
