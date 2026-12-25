@@ -33,8 +33,11 @@ tuning, hard = load("questions/tuning.json"), load("questions/hard.json")["tasks
 practice = load("asks/practice.json")  # cau luyen hai y, soan sau khi khoa nen de ngoai questions/
 reworded = load("asks/answers.json")["questions"]  # cau luyen kho cho phan tra loi: hoi bang chu khac voi Memory
 confirm = load("asks/confirm.json")["questions"]  # 24 tin de kiem lai mot lan cach tra loi da chon
+mixed = load("asks/mixed.json")["questions"]  # cau luyen tron cua vong luyen cuoi, du loai nhu bo cham
+final = load("asks/confirm2.json")["questions"]  # 24 tin de kiem lai mot lan sau vong luyen cuoi; chua nhan tin thi chua co text
 fresh = load("asks/test.json")["questions"] if (HERE / "asks/test.json").exists() else []  # cau moi de cham cach da chon, nguoi khac viet
 training = tuning["threshold"] + tuning["slipQuestions"] + practice["questions"]
+rehearsal = reworded + confirm + mixed + final  # soan sau cong buoc 7 lan mot
 memory_text = {"memory:%d" % m["id"]: m["text"] for m in memories}
 known = {"stats"} | set(memory_text) | {"task:%d" % t["id"] for t in work["tasks"]} | {"event:%d" % e["id"] for e in work["events"]}
 projects = {None} | {p["name"] for p in work["projects"]}
@@ -73,12 +76,15 @@ expect(Counter(bool(q["relevant"]) for q in tuning["threshold"]) == {True: 20, F
 expect(not fresh or Counter(len(q["slips"][0]) for q in fresh) == {2: 15, 1: 5}, "Phai co 15 cau hai y va 5 cau nhieu ve moi")
 expect(Counter(bool(q["relevant"]) for q in reworded) == {True: 30, False: 14}, "Bo luyen kho phai co 30 cau co va 14 cau khong co dap an")
 expect(Counter(bool(q["relevant"]) for q in confirm) == {True: 16, False: 8}, "24 tin phai co 16 tin co va 8 tin khong co dap an")
-everything = test + search + fresh + training + reworded + confirm + hard
+expect(Counter(q["type"] for q in mixed) == {"WORK": 14, "MEMORY": 14, "BOTH": 14, "NEAR_TRAP": 18}, "Sai so cau moi loai cua bo luyen tron")
+expect(Counter(q["type"] for q in final) == {"WORK": 6, "MEMORY": 7, "BOTH": 6, "NEAR_TRAP": 5}, "Sai so cau moi loai cua 24 tin dot 2")
+expect(len({"text" in q for q in final}) == 1, "24 tin dot 2 phai co du text, hoac chua co tin nao")
+everything = test + search + fresh + training + rehearsal + hard
 expect(len({q["id"] for q in everything}) == len(everything), "Trung id cau hoi")
 
 # Phieu dung cua bo cham diem va bo chinh prompt deu hop le
-for q in test + fresh + tuning["slipQuestions"] + practice["questions"]:
-    for call in (call for slip in q["slips"] for call in slip):
+for q in test + fresh + tuning["slipQuestions"] + practice["questions"] + mixed + final:
+    for call in (call for slip in q.get("slips", []) for call in slip):
         expect(set(call["fn"]) <= FUNCTIONS and set(call.get("period", [])) <= set(PERIODS) and set(call.get("project", [])) <= projects,
                "%s: phieu ghi ham, khoang hoac Project khong co that" % q["id"])
 
@@ -96,18 +102,20 @@ used = [{f["from"] for q in test for f in q.get("facts", []) if f["from"] in mem
         {r for q in practice["questions"] for r in q.get("relevant", [])}, {r for q in fresh for r in q.get("relevant", [])}]
 expect(all(r in known for group in used for r in group), "Co nguon khong ton tai")
 expect(sum(map(len, used)) == len(set.union(*used)), "Mot Memory lam dap an cho hai bo")
-scoring, rehearsed = set.union(used[0], used[1], used[4]), {r for q in reworded + confirm for r in q["relevant"]}
-expect(rehearsed <= known and not rehearsed & scoring, "Cau luyen kho hoac 24 tin dung Memory khong co that hoac cua bo cham diem")
+scoring, rehearsed = set.union(used[0], used[1], used[4]), {r for q in rehearsal for r in q.get("relevant", [])}
+expect(rehearsed <= known and not rehearsed & scoring, "Cau luyen soan sau dung Memory khong co that hoac cua bo cham diem")
+expect(not {r for q in reworded + confirm + mixed for r in q.get("relevant", [])} & {r for q in final for r in q.get("relevant", [])},
+       "24 tin dot 2 dung lai Memory da luyen")
 scored = [(q["id"], strip_marks(q["text"])) for q in test + search + fresh]
 shown = json.loads((HERE.parent / "worker" / "app" / "prompts" / "answer_examples.json").read_text(encoding="utf-8"))
-others = [(q["id"], strip_marks(q["text"])) for q in training + reworded + confirm] + [("vi du prompt", strip_marks(e["question"])) for e in tuning["slipExamples"] + shown]
+others = [(q["id"], strip_marks(q["text"])) for q in training + rehearsal if "text" in q] + [("vi du prompt", strip_marks(e["question"])) for e in tuning["slipExamples"] + shown]
 for index, (name, text) in enumerate(scored):
     for other, other_text in scored[index + 1:] + others:
         expect(SequenceMatcher(None, text, other_text).ratio() < 0.85, "%s gan trung voi %s: %s" % (name, other, other_text))
-for q in test + search + fresh + training + reworded + confirm:
-    expect(q["plain"].isascii(), "%s: ban khong dau con dau" % q["id"])
-answerable = {q["id"]: q["relevant"] for q in training + reworded + confirm if q.get("relevant")}
-practice["facts"].update((q["id"], q["facts"]) for q in reworded + confirm if "facts" in q)
+for q in test + search + fresh + training + rehearsal:
+    expect(q.get("plain", "").isascii(), "%s: ban khong dau con dau" % q["id"])
+answerable = {q["id"]: q["relevant"] for q in training + rehearsal if q.get("relevant")}
+practice["facts"].update((q["id"], q["facts"]) for q in rehearsal if "facts" in q)
 expect(set(practice["facts"]) == set(answerable), "facts cua cau luyen khong khop cac cau co dap an")
 for name, facts in practice["facts"].items():
     for ways in facts:
@@ -124,9 +132,9 @@ for h in hard:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    print("%d task, %d sự kiện, %d lần đổi hạn, %d Memory; %d câu hỏi, %d câu tìm kiếm, %d câu chọn ngưỡng, %d câu chỉnh prompt, %d câu luyện hai ý, %d câu luyện khó, %d tin kiểm lại, %d câu mới, %d việc khó" % (
+    print("%d task, %d sự kiện, %d lần đổi hạn, %d Memory; %d câu hỏi, %d câu tìm kiếm, %d câu chọn ngưỡng, %d câu chỉnh prompt, %d câu luyện hai ý, %d câu luyện khó, %d câu luyện trộn, %d tin kiểm lại, %d câu mới, %d việc khó" % (
         len(work["tasks"]), len(work["events"]), len(work["reschedules"]), len(memories), len(test), len(search), len(tuning["threshold"]),
-        len(tuning["slipQuestions"]), len(practice["questions"]), len(reworded), len(confirm), len(fresh), len(hard)))
+        len(tuning["slipQuestions"]), len(practice["questions"]), len(reworded), len(mixed), len(confirm + final), len(fresh), len(hard)))
     for error in errors:
         print("LỖI:", error)
     waiting = [q["id"] for q in test if q["writer"] == WAITING]

@@ -2,10 +2,10 @@
 
   python experiment/lab.py
 
-Script chi lam mot viec: doc lab/job-*.json (cac loi nhac thu, tu bia), hoi Ollama, ghi lab/done-*.json. Khong chay lenh nao
-khac, khong doc du lieu cua PIS. Ctrl+C de dung luc nao cung duoc. Thay card cham han thi tu nghi, vi co le dang co nguoi
-choi game; mat ket noi thi noi lai roi goi tiep dung cho dang do. Thu muc lab/ khong commit: so dua vao khoa luan do rag.py
-va chat.py do.
+Script chi lam mot viec: doc lab/job-*.json (cac loi nhac thu, tu bia), hoi Ollama, ghi lab/done-*.json; viec do gio thi go
+mo hinh khoi card roi moi hoi. Khong chay lenh nao khac, khong doc du lieu cua PIS. Ctrl+C de dung luc nao cung duoc. Thay
+card cham han thi tu nghi, vi co le dang co nguoi choi game; mat ket noi thi noi lai roi goi tiep dung cho dang do. Thu muc
+lab/ khong commit: so dua vao khoa luan do rag.py va chat.py do.
 """
 import http.client
 import json
@@ -17,7 +17,7 @@ from functools import partial
 from statistics import median
 
 import spike
-from spike import EMBED, HERE, MODELS, chat, connect, embed
+from spike import EMBED, HERE, MODELS, chat, connect, embed, unload
 
 LAB = HERE / "lab"
 SLOW = 25  # token moi giay; binh thuong la 48 den 51, co nguoi choi game thi khoang 13
@@ -57,13 +57,19 @@ def patiently(name, ask):
     raise RuntimeError("hong ba lan lien tiep: " + why)
 
 
+def after_rest(*args, **options):
+    """Cau dau tien sau luc nghi: go mo hinh khoi card roi moi hoi. bge-m3 van nam trong RAM, nhu PIS."""
+    unload(EMBED)
+    return chat(*args, **options)
+
+
 def answer(name, asks):
     replies, speeds = [], []
     for index, ask in enumerate(asks, 1):
         if index % 10 == 1:
             note("%s: lượt %d trên %d" % (name, index, len(asks)))
-        replies.append(patiently(name, partial(chat, ask["model"], ask["messages"], ask["limit"], think=ask.get("think", False),
-                                               schema=ask.get("schema"), options={"temperature": 0})))
+        replies.append(patiently(name, partial(after_rest if ask.get("cold") else chat, ask["model"], ask["messages"], ask["limit"],
+                                               think=ask.get("think", False), schema=ask.get("schema"), options={"temperature": 0})))
         speeds.append(replies[-1]["tokens_per_second"])
         if len(speeds) >= 8 and median(speeds[-8:]) < SLOW:
             note("%s: card đang bận, nghỉ %d phút rồi làm tiếp" % (name, REST // 60))

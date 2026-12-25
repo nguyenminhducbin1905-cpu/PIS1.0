@@ -1,0 +1,29 @@
+{
+  "note": "24 tình huống để người khác viết thành tin nhắn, dùng một lần để kiểm lại cách được chọn ở vòng luyện cuối (README, mục Vòng luyện cuối). Cùng cơ cấu với bộ chấm, trừ bẫy xa. Tình huống và đáp án viết ngày 25/12/2026, trước khi gửi trang cho người viết; text và plain thêm vào sau khi nhận tin. Không dùng để chấm điểm.",
+  "questions": [
+    {"id": "V1", "type": "MEMORY", "situation": "Bạn có một tấm ảnh chụp từ năm ngoái rất ưng, muốn đem trưng bày cùng câu lạc bộ mà không biết có được không.", "relevant": ["memory:98"], "facts": [["trong năm"]]},
+    {"id": "V2", "type": "WORK", "situation": "Có người rủ bạn đi ăn vào tối thứ Năm tuần này. Bạn muốn biết hôm đó mình có vướng gì không.", "slips": [[{"fn": ["AGENDA"], "date": "2026-12-17", "project": [null]}]]},
+    {"id": "V3", "type": "BOTH", "situation": "Bạn làm rơi mất thẻ xe ở công ty. Bạn muốn biết phải nói với ai, và ngày mai mình có phải vào công ty không.", "slips": [[{"fn": ["AGENDA"], "period": ["TOMORROW"], "project": [null, "Thực tập Lá Xanh"]}, {"fn": ["SEARCH"]}]], "relevant": ["memory:59"], "facts": [["chị Mai"]]},
+    {"id": "V4", "type": "NEAR_TRAP", "situation": "Bạn muốn mời Phúc một ly nước mà không biết Phúc thích uống gì.", "relevant": []},
+    {"id": "V5", "type": "MEMORY", "situation": "Bạn sắp ngồi bàn việc với anh Tuấn. Có nhiều chuyện để nói và bạn sợ kéo dài quá.", "relevant": ["memory:53"], "facts": [["30 phút", "nửa tiếng", "ba mươi phút"]]},
+    {"id": "V6", "type": "WORK", "situation": "Bạn muốn biết phần chạy bộ còn những buổi nào chưa tập.", "slips": [[{"fn": ["TASKS"], "project": ["Chạy bộ"]}]]},
+    {"id": "V7", "type": "BOTH", "situation": "Bạn định mua giày tặng Khoa. Bạn muốn biết chân Khoa cỡ mấy, và tuần sau mình có những lịch gì để còn xếp buổi đi mua.", "slips": [[{"fn": ["AGENDA"], "period": ["NEXT_WEEK"], "project": [null]}, {"fn": ["SEARCH"]}]], "relevant": ["memory:83"], "facts": [["40"]]},
+    {"id": "V8", "type": "NEAR_TRAP", "situation": "Sắp thi môn cô Thảo. Bạn muốn biết đề có tất cả bao nhiêu câu.", "relevant": []},
+    {"id": "V9", "type": "MEMORY", "situation": "Ở Hà Giang, cả nhóm đi chơi tới tối mịt. Bạn phân vân có nên chạy xe máy về chỗ nghỉ không.", "relevant": ["memory:149"], "facts": [["18h", "18 giờ", "6h tối", "6 giờ tối"]]},
+    {"id": "V10", "type": "WORK", "situation": "Mẹ hỏi dạo này bạn có chăm không. Bạn muốn biết hôm qua mình làm xong được mấy việc.", "slips": [[{"fn": ["STATS"], "period": ["YESTERDAY"]}]]},
+    {"id": "V11", "type": "BOTH", "situation": "Bạn muốn biết các môn học kỳ cuối còn việc gì chưa làm, và tiền nhà phải đóng vào ngày nào.", "slips": [[{"fn": ["TASKS"], "project": ["Môn học kỳ cuối"]}, {"fn": ["SEARCH"]}]], "relevant": ["memory:71"], "facts": [["ngày 5", "mùng 5", "mồng 5"]]},
+    {"id": "V12", "type": "MEMORY", "situation": "Bạn có chỗ không hiểu trong bài của cô Thảo và định nhắn tin hỏi riêng cô.", "relevant": ["memory:19"], "facts": [["diễn đàn"]]},
+    {"id": "V13", "type": "NEAR_TRAP", "situation": "Bạn muốn biết bài luận mới nhất được thầy Dũng chấm mấy điểm.", "relevant": []},
+    {"id": "V14", "type": "WORK", "situation": "Sáng nay bạn rối vì nhiều việc quá. Bạn muốn biết việc nào đã quá hạn.", "slips": [[{"fn": ["TODAY"]}]]},
+    {"id": "V15", "type": "BOTH", "situation": "Bạn muốn khoe với anh Bình tuần trước mình xong được bao nhiêu việc. Bạn cũng quên mất mỗi lần đưa mã cho anh xem thì được dài tối đa bao nhiêu.", "slips": [[{"fn": ["STATS"], "period": ["LAST_WEEK"]}, {"fn": ["SEARCH"]}]], "relevant": ["memory:63"], "facts": [["300"]]},
+    {"id": "V16", "type": "MEMORY", "situation": "Đi ngang tiệm quần áo, bạn muốn mua cho Vy một cái áo mà không biết lấy cỡ nào, màu gì.", "relevant": ["memory:102"], "facts": [["cỡ S", "size S"], ["xanh"]]},
+    {"id": "V17", "type": "WORK", "situation": "Quân rủ bạn đi chơi ngày 29/12. Bạn muốn biết hôm đó mình có kẹt gì không.", "slips": [[{"fn": ["AGENDA"], "date": "2026-12-29", "project": [null]}]]},
+    {"id": "V18", "type": "BOTH", "situation": "Cuối tuần này bạn muốn nghỉ ngơi nên muốn biết mình có lịch gì không. Bạn cũng không nhớ cô thủ thư cần bản in vào hôm nào trong tuần.", "slips": [[{"fn": ["AGENDA"], "from": "2026-12-19", "to": "2026-12-20", "project": [null]}, {"fn": ["SEARCH"]}]], "relevant": ["memory:47"], "facts": [["thứ Hai"]]},
+    {"id": "V19", "type": "NEAR_TRAP", "situation": "Bạn muốn mua áo tặng Hà mà không biết Hà mặc cỡ nào.", "relevant": []},
+    {"id": "V20", "type": "MEMORY", "situation": "Sắp đi Hà Giang. Bạn đang xếp đồ và không biết phải mang gì cho hợp thời tiết ở đó.", "relevant": ["memory:148"], "facts": [["giữ nhiệt", "găng tay"]]},
+    {"id": "V21", "type": "WORK", "situation": "Bạn thấy mình hay lùi hạn. Bạn muốn biết tháng này đã lùi mấy lần.", "slips": [[{"fn": ["STATS"], "period": ["THIS_MONTH"]}]]},
+    {"id": "V22", "type": "BOTH", "situation": "Đầu ngày, bạn muốn biết nên bắt tay vào việc nào trước. Bạn còn muốn gặp thầy Long mà không biết liên lạc với thầy bằng cách nào.", "slips": [[{"fn": ["TODAY"]}, {"fn": ["SEARCH"]}]], "relevant": ["memory:14"], "facts": [["gọi điện", "điện thoại"]]},
+    {"id": "V23", "type": "MEMORY", "situation": "Sát ngày thi chạy rồi. Bạn không biết hai hôm cuối có nên tập nặng không.", "relevant": ["memory:120"], "facts": [["3 km", "3km", "nhẹ"]]},
+    {"id": "V24", "type": "NEAR_TRAP", "situation": "Bạn đang ngồi ở quán Góc Nhỏ và muốn vào mạng mà không biết mật khẩu.", "relevant": []}
+  ]
+}

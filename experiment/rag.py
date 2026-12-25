@@ -1,8 +1,8 @@
-"""Buoc 7 cua PIS 2.0: do cach tim va cach tra loi cua ham SEARCH tren hai bo cau luyen va 24 tin kiem lai.
+"""Buoc 7 cua PIS 2.0: do cach tim va cach tra loi cua ham SEARCH tren cac bo cau luyen va cac tin kiem lai.
 
-  python experiment/rag.py vectors     phieu va vector cua moi cau, ghi ra vectors.json (khoang 10 phut)
+  python experiment/rag.py vectors     phieu va vector cua moi cau, ghi ra vectors.json (khoang 15 phut)
   python experiment/rag.py search      so cac cach tim, chon nguong. Dung vectors.json, khong can Ollama
-  python experiment/rag.py answers     4B tra loi bang cac doan tim duoc, dung nhu PIS dang lam (khoang 12 phut)
+  python experiment/rag.py answers     4B tra loi bang cac doan tim duoc, dung nhu PIS dang lam (khoang 15 phut)
 
 Ghi nhieu lenh lien nhau thi chay lan luot. vectors.json tao lai luc nao cung duoc nen khong commit. Luat chon viet truoc
 khi do: README.md, hai muc "Chon cach tim va cach tra loi" va "Chon lai cach tra loi". Lan so cac cach viet mot doan
@@ -20,18 +20,21 @@ from collections import Counter
 from operator import mul
 from statistics import median
 
-from check import HERE, confirm, practice, reworded, sources, tuning, work
+from check import HERE, confirm, final, mixed, practice, reworded, sources, tuning, work
 from reader import asks, expand, strip_marks
-from spike import EMBED, MODELS, RESULTS, VERSIONS, connect, embed, fill, guarded, keywords, one_by_one, save, unload
+from spike import (EMBED, MODELS, RESULTS, VERSIONS, connect, embed, fill, guarded, keywords, one_by_one, same_call, save, slip_ok,
+                   unload)
 
 sys.path.append(str(HERE.parent / "worker"))
 from app import answer, ollama  # noqa: E402  goi thang ma cua worker, nen cai duoc do la cai PIS dang chay
 
 SAVED = HERE / "vectors.json"
 SPLIT = "Java cắt câu, hỏi 4B từng ý"  # cach dien phieu PIS dang dung, trong ket qua cua "spike.py ways"
-QUESTIONS = {q["id"]: q for q in tuning["threshold"] + practice["questions"] + tuning["slipQuestions"] + reworded + confirm}
-SETS = {"Câu luyện cũ": {q["id"] for q in tuning["threshold"] + practice["questions"] + tuning["slipQuestions"]},
-        "Câu luyện khó": {q["id"] for q in reworded}, "24 tin kiểm lại": {q["id"] for q in confirm}}
+received = [q for q in final if "text" in q]  # 24 tin dot 2: chua nhan tin thi chua co gi de do
+SETS = {"Câu luyện cũ": tuning["threshold"] + practice["questions"] + tuning["slipQuestions"], "Câu luyện khó": reworded,
+        "24 tin kiểm lại": confirm, "Câu luyện trộn": mixed, **({"24 tin đợt 2": received} if received else {})}
+QUESTIONS = {q["id"]: q for group in SETS.values() for q in group}
+IDS = {name: {q["id"] for q in group} for name, group in SETS.items()}
 
 
 # ---------- Cach tim (SRS H5). Lop Java PassageRanking phai cho cung ket qua tren ranking.json ----------
@@ -144,7 +147,7 @@ def split_rows():
 def vectors(args):
     rows = split_rows()
     env, start = connect([*MODELS, EMBED]), time.perf_counter()
-    turns = slips(tuning["threshold"] + reworded + confirm) + [{key: row[key] for key in ("model", "id", "version", "calls", "text")} for row in rows]
+    turns = slips(tuning["threshold"] + reworded + confirm + mixed + received) + [{key: row[key] for key in ("model", "id", "version", "calls", "text")} for row in rows]
     asked = [expand(q[version]) for q in QUESTIONS.values() for version in VERSIONS]
     texts = sorted({*passages().values(), *asked, *(part for question in asked for part in asks(question)),
                     *(word for turn in turns for word in keywords(turn["calls"]))})
@@ -228,8 +231,8 @@ def search(args):
 
     lines = ["Số lượt thấy đoạn cần tìm, gộp hai mô hình. Mỗi ô: có dấu / không dấu.", "",
              "| Cách tìm | %s |" % " | ".join("%s, trong %d đoạn đầu" % (name, kept) for name in SETS for kept in (5, KEPT)), "|---" * (1 + 2 * len(SETS)) + "|"]
-    lines += ["| %s | %s |" % (way, " | ".join(cell(way, ids, kept) for ids in SETS.values() for kept in (5, KEPT))) for way in WAYS]
-    lines += ["| *Số lượt* | %s |" % " | ".join(turns_of(ids) for ids in SETS.values() for _ in range(2)), "",
+    lines += ["| %s | %s |" % (way, " | ".join(cell(way, ids, kept) for ids in IDS.values() for kept in (5, KEPT))) for way in WAYS]
+    lines += ["| *Số lượt* | %s |" % " | ".join(turns_of(ids) for ids in IDS.values() for _ in range(2)), "",
               "Ngưỡng độ giống theo nghĩa: cao nhất mà vẫn giữ ít nhất 38 trên 40 lượt có đáp án.", "",
               "| Mô hình | Ngưỡng | Giữ được lượt có đáp án | Chặn được lượt không có đáp án |", "|---|---|---|---|"]
     levels = {}
@@ -263,12 +266,37 @@ def asked_parts(question, calls, texts):
     return [question] * len(keywords(calls))
 
 
-def right_answer(name, said):
-    """Cau co dap an: du moi y. Cau khong co dap an: noi khong biet."""
+KINDS = ["chỉ chấm phiếu", "cần Memory", "cần cả hai", "không có đáp án"]
+
+
+def kind(q):
+    if "relevant" not in q:
+        return KINDS[0]
+    if not q["relevant"]:
+        return KINDS[3]
+    return KINDS[2] if any(call["fn"] != ["SEARCH"] for slip in q.get("slips", []) for call in slip) else KINDS[1]
+
+
+def usable(q, calls):
+    """Phieu khong tu no lam hong cau tra loi, theo cach cham cua cong (chat.py): cau so lieu thi phieu phai dung han, can
+    Memory thi phai co SEARCH, can ca hai thi them dung loi goi lay so lieu, cau bay thi khong duoc in so lieu nao ra."""
+    data = [call for call in calls if call["fn"] not in ("SEARCH", "NONE")]
+    if "relevant" not in q:
+        return slip_ok(calls, q["slips"])
+    if not q["relevant"]:
+        return not data
+    return any(call["fn"] == "SEARCH" for call in calls) and any(
+        all(any(same_call(call, wanted) for call in data) for wanted in slip if wanted["fn"] != ["SEARCH"]) for slip in q.get("slips", [[]]))
+
+
+def passed(q, calls, said):
+    """Ca duong di, cham nhu cong. said: cau tra loi cua tung loi goi SEARCH."""
+    if not usable(q, calls) or "relevant" not in q:
+        return usable(q, calls)
+    if not q["relevant"]:
+        return all(one.startswith(UNKNOWN) for one in said)
     text = " ".join(said).lower()
-    if name in practice["facts"]:
-        return all(any(way.lower() in text for way in ways) for ways in practice["facts"][name])
-    return all(one.startswith(UNKNOWN) for one in said)
+    return all(any(way.lower() in text for way in ways) for ways in practice["facts"][q["id"]])
 
 
 def answers(args):
@@ -286,34 +314,31 @@ def answers(args):
                 "used": [] if said.startswith(UNKNOWN) else [texts[i] for i in used_in(said, question, texts)],
                 "seconds": time.perf_counter() - began}
 
-    # Cau can Memory, va cau khong co dap an o dau ca. Cau chi hoi so lieu thi khong thuoc phep do nay
-    turns = [turn for turn in saved["turns"] if turn["model"] == model and "relevant" in QUESTIONS[turn["id"]]]
+    turns = [turn for turn in saved["turns"] if turn["model"] == model]
     for index, turn in enumerate(turns, 1):
         print("\r%s: lượt %d/%d " % (model, index, len(turns)), end="", flush=True)
-        q, calls = QUESTIONS[turn["id"]], turn["calls"]
-        question = expand(q[turn["version"]])
-        replies = [reply(part, keyword) for part, keyword in zip(asked_parts(question, calls, turn["text"]), keywords(calls))]
-        # Phieu khong co SEARCH: chi NONE moi la noi khong biet, ham khac thi in so lieu
-        said = [one["answer"] for one in replies] or [UNKNOWN if {call["fn"] for call in calls} <= {"NONE"} else ""]
-        rows.append({"id": turn["id"], "version": turn["version"], "answerable": bool(q["relevant"]), "calls": calls, "replies": replies,
-                     "ok": right_answer(turn["id"], said)})
+        q, calls, replies = QUESTIONS[turn["id"]], turn["calls"], []
+        if "relevant" in q:
+            question = expand(q[turn["version"]])
+            replies = [reply(part, keyword) for part, keyword in zip(asked_parts(question, calls, turn["text"]), keywords(calls))]
+        rows.append({"id": turn["id"], "version": turn["version"], "kind": kind(q), "calls": calls, "replies": replies,
+                     "ok": passed(q, calls, [one["answer"] for one in replies])})
 
-    def cells(ids, answerable, right=lambda row: row["ok"]):
-        mine = [[right(row) for row in rows if row["id"] in ids and (row["version"], row["answerable"]) == (version, answerable)] for version in VERSIONS]
+    def cells(ids, kinds, right=lambda row: row["ok"]):
+        mine = [[right(row) for row in rows if row["id"] in ids and row["version"] == version and row["kind"] in kinds] for version in VERSIONS]
         return " | ".join("%d trên %d" % (sum(filter(None, one)), sum(value is not None for value in one)) for one in mine)
 
     def sourced(row):
         """Trong cac luot dung: nguon Java ghi ra co doan can tim khong."""
-        wanted = {passages()[key] for key in QUESTIONS[row["id"]]["relevant"]}
-        return any(wanted & set(one["used"]) for one in row["replies"]) if row["ok"] else None
+        wanted = {passages()[key] for key in QUESTIONS[row["id"]].get("relevant", [])}
+        return any(wanted & set(one["used"]) for one in row["replies"]) if row["ok"] and wanted else None
 
-    wrong = sum(row["answerable"] and not row["ok"] and any(not one["answer"].startswith(UNKNOWN) for one in row["replies"]) for row in rows)
-    lines = ["%s, tìm %s, đưa %d đoạn, ngưỡng %.3f. Mỗi lượt đi trọn đường: phiếu, tìm, trả lời." % (model, CHOSEN, KEPT, lowest), "",
+    wrong = sum(bool(QUESTIONS[row["id"]].get("relevant")) and not row["ok"] and any(not one["answer"].startswith(UNKNOWN) for one in row["replies"])
+                for row in rows)
+    lines = ["%s, tìm %s, đưa %d đoạn, ngưỡng %.3f. Mỗi lượt đi trọn đường (phiếu, tìm, trả lời) và chấm như cổng." % (model, CHOSEN, KEPT, lowest), "",
              "| Lượt | Có dấu | Không dấu |", "|---|---|---|"]
-    for name, ids in SETS.items():
-        lines += ["| %s, có đáp án: trả lời đủ ý | %s |" % (name, cells(ids, True)),
-                  "| %s, không có đáp án: nói không biết | %s |" % (name, cells(ids, False))]
-    lines += ["| Trong các lượt trả lời đủ ý: ghi đúng nguồn | %s |" % cells(set(QUESTIONS), True, sourced), "",
+    lines += ["| %s, %s | %s |" % (name, one, cells(ids, [one])) for name, ids in IDS.items() for one in KINDS if any(kind(QUESTIONS[i]) == one for i in ids)]
+    lines += ["| **Cộng** | %s |" % cells(set(QUESTIONS), KINDS), "| Trong các lượt trả lời đủ ý: ghi đúng nguồn | %s |" % cells(set(QUESTIONS), KINDS, sourced), "",
               "Đúng %d trên %d lượt. Có đáp án mà trả lời sai hoặc thiếu ý: %d lượt. Mỗi câu trả lời: %.1f giây." % (
                   sum(row["ok"] for row in rows), len(rows), wrong,
                   median(one["seconds"] for row in rows for one in row["replies"] if not one["blocked"]))]
