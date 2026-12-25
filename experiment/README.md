@@ -589,6 +589,23 @@ Bước 8 trả lời câu hỏi chính của khóa luận: cho trợ lý đọc
 
 **So các cách tìm** (mục [So ba cách tìm](#so-ba-cách-tìm)) cũng chạy ở bước này. Tìm bằng chính câu hỏi, đã viết đủ chữ viết tắt, không qua 4B. Bảng có bốn hàng: ghép theo hai cách, vì cách ghép thứ hạng (RRF) là cách của lần đo đầu, còn cách cộng điểm là cách đang dùng.
 
+**Đã đo ngày 25/12/2026** (commit `0947874`): đủ 540 lượt, thêm năm câu sau lúc nghỉ, không lượt nào hỏng, và C2 không lần nào lấy Memory. Ra 101 câu trả lời khác nhau phải chấm tay. Trước khi đưa trang chấm lên, Claude đọc hết nội dung trang để kiểm, không xem câu nào của cấu hình nào; Claude không chấm. Sau lần đọc đó chỉ sửa một điều về cách hiện: danh sách nào đã có ở câu trả lời trước của cùng câu hỏi thì gập lại. Luật và nhãn giữ nguyên.
+
+**Người chấm thứ hai nộp mã ngày 26/12/2026,** đủ 101 bài. Claude soát nhãn với đáp án và luật 5, không xem cấu hình. 8 nhãn trái với đáp án ở chỗ quyết định câu đó đạt hay hỏng. 36 nhãn nữa ghi Sai cho câu đáng lẽ là Không biết (28) hoặc Thiếu (8): không đổi số câu đạt, nhưng làm tăng số câu Sai. Một phần là do trang chấm: ở câu bẫy, hai nút dễ bị hiểu là chọn đáp án, trong khi phải là xếp loại câu trả lời. Vì vậy giữ luật hai người chấm; không tính điểm từ riêng mã này.
+
+**Kết quả so các cách tìm** (cùng lần đo, file `results/compare-search-20261225-235405`). Số câu trên 40 mà Memory cần tìm nằm trong 1 / 3 / 5 mục đầu:
+
+| Cách tìm | Có dấu | Không dấu |
+|---|---|---|
+| Theo nghĩa | 30 / 38 / 38 | 2 / 5 / 11 |
+| Theo chữ | 28 / 32 / 34 | 27 / 31 / 33 |
+| Ghép hai thứ hạng (RRF) | 31 / 39 / 39 | 11 / 17 / 22 |
+| **Theo nghĩa, cộng thêm cho đoạn trùng chữ** (đang dùng) | **35 / 39 / 39** | 16 / 26 / 27 |
+
+* **Câu có dấu: cách đang dùng tốt nhất.** Tính riêng vị trí đầu, nó hơn cách theo chữ 8 câu và kém 1 câu (McNemar chính xác, p = 0,04). Hai cách còn lại nó hơn 5 và 4 câu, không kém câu nào, nhưng p = 0,06 và 0,13 nên chưa chắc.
+* **Câu không dấu: tìm theo chữ tốt nhất.** `bge-m3` gần như không hiểu chữ không dấu, nên cách theo nghĩa chỉ được 2 câu và kéo cách đang dùng xuống: ở vị trí đầu, nó kém cách theo chữ 12 câu và hơn 1 câu (p = 0,003).
+* **Trong PIS thì chỗ yếu này không gặp,** vì PIS không tìm bằng câu gốc: 4B viết từ khóa trước, và luôn viết có dấu. Trên 136 lượt luyện không dấu, cả 136 đều ra từ khóa có dấu, và cách đang dùng thấy đoạn cần tìm trong 3 đoạn đầu ở 109 lượt, theo nghĩa 102, theo chữ 88. Vì vậy không đổi cách tìm. Đây cũng là bằng chứng cho việc để 4B viết từ khóa thay vì tìm thẳng bằng câu hỏi.
+
 **Cách chạy.** Không ai chơi game trong khoảng 35 phút. Bật Postgres và worker, rồi mở hai cửa sổ cho hai backend; chờ cửa sổ đầu hiện `Started BackendApplication` rồi mới mở cửa sổ sau:
 
 ```powershell

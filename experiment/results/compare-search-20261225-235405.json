@@ -1,0 +1,2248 @@
+{
+ "env": {
+  "ollama": "0.40.24",
+  "bge-m3:latest": "790764642607"
+ },
+ "rows": [
+  {
+   "id": "S1",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S1",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S1",
+   "kind": "SAME",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S1",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S1",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 51
+  },
+  {
+   "id": "S1",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S1",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 9
+  },
+  {
+   "id": "S1",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 2
+  },
+  {
+   "id": "S2",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S2",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S2",
+   "kind": "SAME",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S2",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S2",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 5
+  },
+  {
+   "id": "S2",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S2",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S2",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S3",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S3",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S3",
+   "kind": "SAME",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S3",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S3",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 12
+  },
+  {
+   "id": "S3",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S3",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S3",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S4",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S4",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S4",
+   "kind": "SAME",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S4",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S4",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 9
+  },
+  {
+   "id": "S4",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S4",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S4",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S5",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S5",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S5",
+   "kind": "SAME",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S5",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S5",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 16
+  },
+  {
+   "id": "S5",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S5",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 2
+  },
+  {
+   "id": "S5",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S6",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S6",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S6",
+   "kind": "SAME",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S6",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S6",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 28
+  },
+  {
+   "id": "S6",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S6",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 5
+  },
+  {
+   "id": "S6",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S7",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S7",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S7",
+   "kind": "SAME",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S7",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S7",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 9
+  },
+  {
+   "id": "S7",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S7",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 2
+  },
+  {
+   "id": "S7",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 2
+  },
+  {
+   "id": "S8",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S8",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S8",
+   "kind": "SAME",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S8",
+   "kind": "SAME",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S8",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S8",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S8",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S8",
+   "kind": "SAME",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S9",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 2
+  },
+  {
+   "id": "S9",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 7
+  },
+  {
+   "id": "S9",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 2
+  },
+  {
+   "id": "S9",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 3
+  },
+  {
+   "id": "S9",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 86
+  },
+  {
+   "id": "S9",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 7
+  },
+  {
+   "id": "S9",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 27
+  },
+  {
+   "id": "S9",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 47
+  },
+  {
+   "id": "S10",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S10",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 2
+  },
+  {
+   "id": "S10",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S10",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S10",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 22
+  },
+  {
+   "id": "S10",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 2
+  },
+  {
+   "id": "S10",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 3
+  },
+  {
+   "id": "S10",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 3
+  },
+  {
+   "id": "S11",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S11",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 18
+  },
+  {
+   "id": "S11",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 2
+  },
+  {
+   "id": "S11",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S11",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 35
+  },
+  {
+   "id": "S11",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 14
+  },
+  {
+   "id": "S11",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 12
+  },
+  {
+   "id": "S11",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 15
+  },
+  {
+   "id": "S12",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S12",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 16
+  },
+  {
+   "id": "S12",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 2
+  },
+  {
+   "id": "S12",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S12",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 79
+  },
+  {
+   "id": "S12",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 16
+  },
+  {
+   "id": "S12",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 31
+  },
+  {
+   "id": "S12",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 49
+  },
+  {
+   "id": "S13",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S13",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S13",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S13",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S13",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S13",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S13",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S13",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S14",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 3
+  },
+  {
+   "id": "S14",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S14",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S14",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S14",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 21
+  },
+  {
+   "id": "S14",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S14",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 4
+  },
+  {
+   "id": "S14",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 3
+  },
+  {
+   "id": "S15",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S15",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S15",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S15",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S15",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 47
+  },
+  {
+   "id": "S15",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S15",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 9
+  },
+  {
+   "id": "S15",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 2
+  },
+  {
+   "id": "S16",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S16",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S16",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S16",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S16",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 3
+  },
+  {
+   "id": "S16",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S16",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S16",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S17",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 3
+  },
+  {
+   "id": "S17",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 4
+  },
+  {
+   "id": "S17",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S17",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S17",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 60
+  },
+  {
+   "id": "S17",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 4
+  },
+  {
+   "id": "S17",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 15
+  },
+  {
+   "id": "S17",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 24
+  },
+  {
+   "id": "S18",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S18",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 2
+  },
+  {
+   "id": "S18",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S18",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S18",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 63
+  },
+  {
+   "id": "S18",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 2
+  },
+  {
+   "id": "S18",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 16
+  },
+  {
+   "id": "S18",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 19
+  },
+  {
+   "id": "S19",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 2
+  },
+  {
+   "id": "S19",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 3
+  },
+  {
+   "id": "S19",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 2
+  },
+  {
+   "id": "S19",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 2
+  },
+  {
+   "id": "S19",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 150
+  },
+  {
+   "id": "S19",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 3
+  },
+  {
+   "id": "S19",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 29
+  },
+  {
+   "id": "S19",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 122
+  },
+  {
+   "id": "S20",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 6
+  },
+  {
+   "id": "S20",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 66
+  },
+  {
+   "id": "S20",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 19
+  },
+  {
+   "id": "S20",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 9
+  },
+  {
+   "id": "S20",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 5
+  },
+  {
+   "id": "S20",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 66
+  },
+  {
+   "id": "S20",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 18
+  },
+  {
+   "id": "S20",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 10
+  },
+  {
+   "id": "S21",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S21",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S21",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S21",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S21",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 27
+  },
+  {
+   "id": "S21",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S21",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 4
+  },
+  {
+   "id": "S21",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 3
+  },
+  {
+   "id": "S22",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S22",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S22",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S22",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S22",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 46
+  },
+  {
+   "id": "S22",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S22",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 6
+  },
+  {
+   "id": "S22",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S23",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S23",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S23",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S23",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S23",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 4
+  },
+  {
+   "id": "S23",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 7
+  },
+  {
+   "id": "S23",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 4
+  },
+  {
+   "id": "S23",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 5
+  },
+  {
+   "id": "S24",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S24",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 8
+  },
+  {
+   "id": "S24",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 2
+  },
+  {
+   "id": "S24",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S24",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 35
+  },
+  {
+   "id": "S24",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 8
+  },
+  {
+   "id": "S24",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 9
+  },
+  {
+   "id": "S24",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 8
+  },
+  {
+   "id": "S25",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 2
+  },
+  {
+   "id": "S25",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 5
+  },
+  {
+   "id": "S25",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 2
+  },
+  {
+   "id": "S25",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 2
+  },
+  {
+   "id": "S25",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 9
+  },
+  {
+   "id": "S25",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 5
+  },
+  {
+   "id": "S25",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 5
+  },
+  {
+   "id": "S25",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 3
+  },
+  {
+   "id": "S26",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 3
+  },
+  {
+   "id": "S26",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 14
+  },
+  {
+   "id": "S26",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 2
+  },
+  {
+   "id": "S26",
+   "kind": "OTHER",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S26",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 131
+  },
+  {
+   "id": "S26",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 14
+  },
+  {
+   "id": "S26",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 45
+  },
+  {
+   "id": "S26",
+   "kind": "OTHER",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 86
+  },
+  {
+   "id": "S27",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S27",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S27",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S27",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S27",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 3
+  },
+  {
+   "id": "S27",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S27",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 2
+  },
+  {
+   "id": "S27",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S28",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S28",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S28",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S28",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S28",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 5
+  },
+  {
+   "id": "S28",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S28",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S28",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S29",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S29",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 3
+  },
+  {
+   "id": "S29",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S29",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S29",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 4
+  },
+  {
+   "id": "S29",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 3
+  },
+  {
+   "id": "S29",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S29",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S30",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S30",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S30",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S30",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S30",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 10
+  },
+  {
+   "id": "S30",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S30",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 2
+  },
+  {
+   "id": "S30",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S31",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S31",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S31",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S31",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S31",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 60
+  },
+  {
+   "id": "S31",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S31",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 11
+  },
+  {
+   "id": "S31",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 2
+  },
+  {
+   "id": "S32",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S32",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S32",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S32",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S32",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 5
+  },
+  {
+   "id": "S32",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S32",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S32",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S33",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S33",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S33",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S33",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S33",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 79
+  },
+  {
+   "id": "S33",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S33",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 13
+  },
+  {
+   "id": "S33",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 3
+  },
+  {
+   "id": "S34",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 2
+  },
+  {
+   "id": "S34",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S34",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S34",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S34",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 122
+  },
+  {
+   "id": "S34",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S34",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 20
+  },
+  {
+   "id": "S34",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 14
+  },
+  {
+   "id": "S35",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S35",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S35",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S35",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S35",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 56
+  },
+  {
+   "id": "S35",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S35",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 11
+  },
+  {
+   "id": "S35",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 6
+  },
+  {
+   "id": "S36",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 3
+  },
+  {
+   "id": "S36",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S36",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S36",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S36",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 82
+  },
+  {
+   "id": "S36",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S36",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 15
+  },
+  {
+   "id": "S36",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 11
+  },
+  {
+   "id": "S37",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S37",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S37",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S37",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S37",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 16
+  },
+  {
+   "id": "S37",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S37",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 2
+  },
+  {
+   "id": "S37",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 2
+  },
+  {
+   "id": "S38",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S38",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S38",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S38",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S38",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 8
+  },
+  {
+   "id": "S38",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S38",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S38",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S39",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 8
+  },
+  {
+   "id": "S39",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S39",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 3
+  },
+  {
+   "id": "S39",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 3
+  },
+  {
+   "id": "S39",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 37
+  },
+  {
+   "id": "S39",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S39",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 8
+  },
+  {
+   "id": "S39",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 7
+  },
+  {
+   "id": "S40",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa",
+   "place": 1
+  },
+  {
+   "id": "S40",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S40",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S40",
+   "kind": "CLOSE",
+   "version": "text",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  },
+  {
+   "id": "S40",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa",
+   "place": 3
+  },
+  {
+   "id": "S40",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo chữ",
+   "place": 1
+  },
+  {
+   "id": "S40",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "ghép hai thứ hạng",
+   "place": 1
+  },
+  {
+   "id": "S40",
+   "kind": "CLOSE",
+   "version": "plain",
+   "way": "theo nghĩa, cộng thêm cho đoạn trùng chữ",
+   "place": 1
+  }
+ ]
+}
