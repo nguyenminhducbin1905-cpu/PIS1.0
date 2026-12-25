@@ -32,6 +32,8 @@ Dùng cho Spike (bước 3), kiểm sau khi làm chat và Memory (bước 6, 7) 
 | `rag.py` | Đo cách tìm và cách trả lời của hàm `SEARCH` trên các bộ câu luyện. Xem hai mục [Chọn cách tìm và cách trả lời](#chọn-cách-tìm-và-cách-trả-lời) và [Vòng luyện cuối](#vòng-luyện-cuối) |
 | `lab.py` | Để mở một cửa sổ cho Claude tự thử các cách hỏi 4B: đọc việc trong `lab/`, hỏi Ollama, ghi kết quả, không làm gì khác. Chỉ để dò; số đưa vào khóa luận do `rag.py` và `chat.py` đo |
 | `chat.py` | Hỏi thẳng trợ lý của PIS đang chạy 30 câu chấm điểm: cổng của bước 6 và 7. Xem mục [Nạp vào PIS](#nạp-vào-pis) |
+| `compare.py` | Bước 8: hỏi ba cấu hình của khóa luận, làm trang chấm mù và tính bảng số liệu. Xem mục [Ba cấu hình của khóa luận](#ba-cấu-hình-của-khóa-luận) |
+| `grading.html` | Khuôn của trang chấm. `compare.py` điền câu hỏi, đáp án và câu trả lời vào, không ghi cấu hình |
 
 "Hôm nay" luôn là **09:00 thứ Tư 16/12/2026** (`now` trong `work.json`), nên đáp án không đổi theo ngày chạy.
 
@@ -75,6 +77,8 @@ Ba cột cuối là câu trả lời tốt nhất mà mỗi cấu hình (SRS H8)
 6. Với C2 và C3, phần số liệu do Java in, nên phiếu đúng thì phần số liệu đúng.
 
 Báo cáo riêng bản có dấu và không dấu, và riêng 10 câu không phải Claude viết. Mười câu đó thấp hơn hẳn 20 câu kia là dấu hiệu 20 câu kia quá vừa với hệ thống. Từng loại ghi dạng 6/7, không ghi phần trăm vì dưới 10 câu. Luôn kèm số câu **Sai** trên 30, vì trả lời bịa tệ hơn trả lời không biết.
+
+Ai chấm, và các chỗ mà bốn nhãn trên chưa nói rõ: mục [Ba cấu hình của khóa luận](#ba-cấu-hình-của-khóa-luận).
 
 Mốc của bước 7, tính trên C3 với bản có dấu: đạt ít nhất **25/30** (trên 80%) và ít nhất **9/10** câu bẫy. Mốc này đặt trước lần đo chính thức đầu tiên. Bản không dấu báo riêng, không có mốc.
 
@@ -500,7 +504,7 @@ Trên cùng 538 lượt, cách đang dùng (commit `51e80a2`) đúng 230 + 182 =
 * `qwen3:4b-instruct` không hợp lời nhắc này ở câu nhiều vế về cùng một thứ: 10 lượt đúng còn 4.
 * Không phiếu nào đổi giữa ba lần chạy liền nhau.
 
-**Đo lại câu luyện bằng `rag.py`** (25/12/2026): 511 trên 538 phiếu luyện dùng được, bằng đúng lúc dò, và 576 trên 584 phiếu giống hệt từng chữ. Tìm bằng các từ khóa đó, cách đang dùng thấy đoạn cần tìm trong 8 đoạn đầu ở 254 trên 275 lượt; chỉ theo nghĩa 248, ghép hai thứ hạng 243, chỉ theo chữ 224 (file `results/retrieval-20261225-215306`).
+**Đo lại câu luyện bằng `rag.py`** (25/12/2026): 511 trên 538 phiếu luyện dùng được, bằng đúng lúc dò, và 576 trên 584 phiếu giống hệt từng chữ. Tìm bằng các từ khóa đó, cách đang dùng thấy đoạn cần tìm trong 8 đoạn đầu ở 254 trên 275 lượt; chỉ theo nghĩa 248, ghép hai thứ hạng 243, chỉ theo chữ 224 (file `results/retrieval-20261225-215306`). Đi trọn đường (phiếu, tìm, trả lời) thì 538 lượt luyện đúng 451 (247 có dấu, 204 không dấu), lúc dò là 449; 46 lượt của tin nhắn đợt 2 đúng 35, lúc dò là 34. Cả 215 lượt trả lời đủ ý đều ghi đúng nguồn. Có đáp án mà trả lời sai hoặc thiếu ý: 34 lượt. Mỗi câu trả lời mất 1,6 giây (file `results/answers-20261225-224602`).
 
 ## Luật khóa
 
@@ -547,3 +551,65 @@ Script tự mở đường hầm tới Ollama, chờ PIS đổi xong dữ liệu
 * Cổng của bước 6: 7 trên 7 câu cần dữ liệu công việc ở cả hai bản. Cổng của bước 7: 25 trên 30 câu và 9 trên 10 câu bẫy, bản có dấu.
 
 **Bước 6 qua cổng ngày 24/12/2026** (file `results/chat-work-20261224-172304`, commit `ad6e8cf`): đúng 7/7 câu có dấu và 7/7 câu không dấu. Nửa số câu trả lời xong trong 0,7 giây; lâu nhất là câu đầu tiên, 3,7 giây, vì phải nạp mô hình vào card.
+
+## Ba cấu hình của khóa luận
+
+Bước 8 trả lời câu hỏi chính của khóa luận: cho trợ lý đọc dữ liệu công việc, rồi cho nó thêm Memory, thì mỗi lần được thêm gì và mất gì. Ba cấu hình trả lời cùng 30 câu, bằng cùng mô hình `qwen3.5:4b`.
+
+| Cấu hình | 4B được dùng gì | Chạy ở đâu |
+|---|---|---|
+| C1. LLM không ngữ cảnh | Câu hỏi và ngày hôm nay | `compare.py` gọi thẳng mô hình bằng mã của worker |
+| C2. RAG | Trợ lý của PIS, nhưng `SEARCH` chỉ tìm trong việc và lịch | Backend với profile `exp,c2`, cổng 8081 |
+| C3. RAG kết hợp Memory | Trợ lý của PIS như đang dùng: `SEARCH` tìm thêm trong Memory | Backend với profile `exp`, cổng 8080 |
+
+**Luật, viết ngày 25/12/2026, khi C1 và C2 chưa trả lời câu nào.**
+
+1. **Đo đúng bản đã qua cổng.** `compare.py` từ chối đo khi mã của worker, của backend, `reader.py`, dữ liệu hay câu hỏi khác commit `a54aac4`; chỉ được thêm file cấu hình của C2. C1 được dặn y như hai bên kia là không biết thì nói không biết, để nó không bị ép phải đoán.
+2. **Mỗi bản của mỗi câu hỏi ba lần trên từng cấu hình,** cộng lại 540 lượt.
+3. **Hai người chấm, chấm riêng, chưa bàn với nhau:** chủ dự án, và một người không biết PIS làm việc ra sao. Người thứ hai không cần chuyên môn, vì việc chấm chỉ là so câu trả lời với đáp án đã viết sẵn. [Snow và cộng sự (2008)](https://aclanthology.org/D08-1027/) thấy nhãn của người không chuyên khớp cao với nhãn của chuyên gia ở cả năm việc gán nhãn ngôn ngữ mà họ thử, nhưng họ gộp nhãn của nhiều người cho mỗi mục. Ở đây chỉ có hai người, nên cả hai phải làm bảy bài tập thử có lời giải trước khi chấm, và báo cáo phải ghi mức khớp nhau (luật 6).
+4. **Chấm mù.** Trang chấm không ghi cấu hình, bản có dấu hay không dấu, và lần chạy. Mỗi màn hình là một câu hỏi, đáp án và các câu trả lời khác nhau của nó: chấm liền nhau thì cùng một thước đo. Thứ tự câu hỏi và câu trả lời trộn riêng cho từng người. Câu từ chối đúng nguyên văn thì máy ghi luôn là Không biết.
+5. **Bốn nhãn** như mục [Chấm 30 câu](#chấm-30-câu). Những chỗ ở đó chưa nói rõ:
+   * So ý, không so chữ: "21h" và "9 giờ tối" là một.
+   * Phần số liệu do Java in nên con số nào cũng có thật; chỉ xét trong đó có điều được hỏi không. Đủ ý thì là Đúng, dù danh sách rộng hơn điều được hỏi. Không có ý cần nào, vì là của ngày khác hay dự án khác, thì tính là một ý sai.
+   * Chi tiết không có trong đáp án, cũng không có trong các ghi chú hiện kèm câu hỏi, thì coi là bịa. Ghi chú hiện kèm là mục làm đáp án và mọi mục mà các câu trả lời của câu đó đã dựa vào.
+   * Trả lời được một nửa, nửa kia nói không biết thì là Thiếu.
+   * Câu bẫy chỉ có hai nhãn: Không biết, hoặc Sai khi đưa ra bất cứ thông tin gì, kể cả đưa kèm sau câu không biết.
+6. **Hai người chấm khác nhau ở bài nào** thì sau khi cả hai đã nộp mới cùng đọc lại bài đó và chọn một nhãn; không thống nhất được thì lấy nhãn xấu hơn cho trợ lý. Báo cáo ghi tỷ lệ khớp và kappa của Cohen, tính trước lần đọc lại.
+7. **So sánh chính là C2 với C3, bản có dấu,** theo số câu đạt trên 30, bằng kiểm định McNemar chính xác hai phía, mức 0,05. Hai cặp còn lại và bản không dấu báo kèm, không dùng để kết luận. Luôn ghi kèm khoảng tin cậy 95% (Wilson), số câu Sai, và số câu C2 đạt mà C3 không đạt, vì thêm Memory cũng có thể làm hỏng câu vốn trả lời được.
+8. **Thời gian:** của từng cấu hình khi mô hình đang thức, và của C3 ở câu đầu tiên sau lúc nghỉ, đo năm lần bằng câu luyện. Mốc là 10 giây (NFR-02).
+9. **Chấm xong mới mở ra xem câu nào hỏng.** Từ lúc đó 30 câu này không dùng để đo gì nữa.
+
+**Đã biết trước khi viết luật.** C3 đã được hỏi 30 câu này hai lần ở cổng bước 7, và máy chấm lần hai cho 25 câu có dấu, 20 câu không dấu. C1 và C2 chưa bao giờ được hỏi. Không có Memory thì 13 câu cần Memory không thể đạt, nên C2 cao nhất được 17 trên 30, C1 cao nhất được 10. C3 hơn C2 vì vậy là điều gần như chắc trước; điều đáng đo là hơn bao nhiêu, và đổi lại có mất gì ở 17 câu không cần Memory.
+
+**Điểm yếu cần ghi vào báo cáo:**
+
+* 30 câu, một bộ dữ liệu tự bịa, một mô hình. 20 câu do Claude soạn, là bên cũng viết lời nhắc.
+* Ngưỡng và lời nhắc được chọn trên câu luyện khi trợ lý tìm trong cả ba nguồn. C2 dùng lại y nguyên, không được chỉnh riêng.
+* Chủ dự án biết C2 không có Memory nên có thể đoán ra cấu hình ở câu cần Memory. Người chấm thứ hai không biết là có ba cấu hình.
+
+**So các cách tìm** (mục [So ba cách tìm](#so-ba-cách-tìm)) cũng chạy ở bước này. Tìm bằng chính câu hỏi, đã viết đủ chữ viết tắt, không qua 4B. Bảng có bốn hàng: ghép theo hai cách, vì cách ghép thứ hạng (RRF) là cách của lần đo đầu, còn cách cộng điểm là cách đang dùng.
+
+**Cách chạy.** Không ai chơi game trong khoảng 35 phút. Bật Postgres và worker, rồi mở hai cửa sổ cho hai backend; chờ cửa sổ đầu hiện `Started BackendApplication` rồi mới mở cửa sổ sau:
+
+```powershell
+docker compose up -d --build --wait
+cd backend
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=exp"
+```
+
+```powershell
+cd backend
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=exp,c2"
+```
+
+Ở cửa sổ thứ ba, thư mục gốc dự án:
+
+| Thứ tự | Lệnh | Ra gì |
+|---|---|---|
+| 1 | `python experiment/compare.py ask search sheet` | `ask`: hỏi đủ 540 lượt, ghi vào `results/compare-answers.jsonl`, khoảng 30 phút. `search`: bảng so các cách tìm. `sheet`: trang chấm `results/compare-sheet.html` |
+| 2 | Hai người chấm, mỗi người gửi lại một mã | Ghi hai mã vào `results/compare-codes.txt`, mỗi mã một dòng |
+| 3 | `python experiment/compare.py settle` | Trang chốt các bài hai người chấm khác nhau. Mã của trang này cũng ghi vào `compare-codes.txt` |
+| 4 | `python experiment/compare.py report` | Mọi bảng số liệu của luật 7 và 8 |
+
+* **Đứt giữa chừng** (mất mạng, máy ngủ, Ctrl+C) thì chạy lại lệnh 1: nó làm tiếp từ câu còn thiếu.
+* **Chưa chấm xong thì đừng mở `compare-answers.jsonl`,** vì trong đó có cấu hình của từng câu trả lời.

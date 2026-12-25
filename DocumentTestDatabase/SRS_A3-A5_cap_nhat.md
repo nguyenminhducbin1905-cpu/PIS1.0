@@ -201,6 +201,7 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
 20. PIS 2.0: sửa H1, câu hỏi hai ý thì Java cắt ra và hỏi 4B từng ý, thay cho hỏi cả câu một lần. Đã đo trên 20 câu mới do người khác viết (24/12/2026).
 21. PIS 2.0: làm xong phần hỏi đáp trên dữ liệu công việc (trang Trợ lý) và chốt các luật còn để ngỏ: nội dung câu trả lời của từng hàm (H4), giờ hạn 20 giây và ba mã lỗi (H7), bản thực nghiệm chạy bằng profile `exp` (H8), nhật ký hỏi AI (H11). **Khác bảng yêu cầu:** chưa làm bảng `CHAT_MESSAGE`; cuộc trò chuyện chỉ nằm trong trình duyệt, máy chủ không lưu câu hỏi và câu trả lời (24/12/2026).
 22. PIS 2.0: làm Memory và tìm kiếm (H5, H6, H12). **Khác bảng yêu cầu** (FR-MEM-01, BR-25 và bảng `MEMORY`): không chia năm loại, không có trạng thái duyệt và độ tin cậy. Hai đường vào đều do chủ tự bấm lưu nên cái gì đã nằm trong bảng là đã duyệt. Khi nào AI được tự đề xuất Memory thì thêm trạng thái chờ duyệt bằng một migration. Tìm theo chữ dùng BM25 trong Java thay cho full-text của PostgreSQL; đoạn chữ của sự kiện có thêm địa điểm (24/12/2026).
+23. PIS 2.0: đổi sang `qwen3.5:4b` và bắt 4B viết lại điều được hỏi trước khi chọn hàm (H1, H6, H7). Chốt cách chấm ba cấu hình của khóa luận: hai người chấm mù (H8) (25/12/2026).
 
 ---
 
@@ -511,7 +512,7 @@ Trường mỗi hàm dùng: `STATS` dùng khoảng thời gian; `AGENDA` dùng k
 * Trên ngưỡng thì 4B nhận câu hỏi, các đoạn có đánh số và ngày hôm nay (vì có điều chỉ đúng tới một ngày nào đó). Nó viết một **dòng nháp** (cần biết điều gì, đoạn số mấy cho biết điều đó), rồi mới viết câu trả lời: một hoặc hai câu, chỉ dùng các đoạn chứa đúng điều được hỏi.
 * Dòng nháp không hiện ra: worker bỏ nó đi, chỉ gửi câu trả lời về Java. 4B viết chưa tới câu trả lời thì tính là hỏng (H7). Trước khi có dòng nháp và các ví dụ hỏi khác chữ, 4B hay nói không biết dù đoạn đúng nằm ngay đó: trên câu luyện khó, `qwen3:4b-instruct` đúng 18 trên 60 lượt khi chưa có, 30 khi có. Trên 24 tin kiểm lại (mỗi tin hai bản) thì chỉ ngang cách cũ, 32 và 31 trên 48 lượt, nên có thêm vòng luyện cuối; cách đang dùng (H7) đúng 43 trên 60 lượt câu luyện khó đó.
 * Không đoạn nào chứa điều được hỏi thì 4B viết đúng câu "Không biết: PIS chưa có dữ liệu này", và Java nhận ra lời từ chối bằng chính câu đó. Phần lớn việc nói không biết dựa vào đây: ngưỡng 0,503 chỉ chặn được 9 trên 119 lượt luyện không có đáp án, vì đoạn tìm thấy thường rất gần nhưng thiếu đúng điều được hỏi.
-* **Nguồn do Java ghi**, không hỏi 4B: đoạn trùng chữ với câu trả lời nhất, rồi mỗi đoạn thêm được chữ mà các đoạn trước không có (chữ đã nằm trong câu hỏi thì không tính). Trên câu luyện, cả 212 lượt trả lời đủ ý đều ghi đúng nguồn. Bắt 4B tự ghi số của đoạn trước khi viết thì nó trả lời kém hẳn: đúng 69 thay vì 106 trên 125 lượt.
+* **Nguồn do Java ghi**, không hỏi 4B: đoạn trùng chữ với câu trả lời nhất, rồi mỗi đoạn thêm được chữ mà các đoạn trước không có (chữ đã nằm trong câu hỏi thì không tính). Trên câu luyện, cả 215 lượt trả lời đủ ý đều ghi đúng nguồn. Bắt 4B tự ghi số của đoạn trước khi viết thì nó trả lời kém hẳn: đúng 69 thay vì 106 trên 125 lượt.
 * Câu hỏi hai ý thì 4B chỉ nhận ý đã sinh ra lời gọi `SEARCH`, không nhận cả câu. Java không cắt được mà phiếu của cả câu có hai lời gọi (H1) thì 4B nhận từ khóa của lời gọi đó (25/12/2026): trên câu luyện sửa được 9 lượt, làm hỏng 2.
 * Phiếu không có `SEARCH` thì Java **không** tự tìm thêm trong Memory. Đã thử hai lần trên câu luyện, lần sau với cách trả lời mới: được 6 lượt mà hỏng 22 lượt, vì câu trả lời bằng số liệu bị chèn thêm một điều không ai hỏi.
 
@@ -524,10 +525,12 @@ Trường mỗi hàm dùng: `STATS` dùng khoảng thời gian; `AGENDA` dùng k
 
 **H8. Ba cấu hình thực nghiệm của đề cương** (C1, C2, C3 của khóa luận, không phải luật C1 đến C7 ở mục sau).
 * C1 (LLM không ngữ cảnh): 4B chỉ có câu hỏi và ngày hôm nay.
-* C2 (RAG): H1 đến H6, `SEARCH` chỉ tìm trong `TASK` và `EVENT`.
+* C2 (RAG): H1 đến H6, `SEARCH` chỉ tìm trong `TASK` và `EVENT`. Chạy bằng profile `exp,c2`, ở cổng 8081, nên C2 và C3 trả lời được trong cùng một lần đo.
 * C3 (RAG kết hợp Memory): như C2, `SEARCH` thêm `MEMORY`.
 
 `SEARCH` nhận danh sách nguồn được phép (`app.ai.search-in`), nên C2 và C3 chạy trên cùng một mã.
+
+**Cách chấm** (chốt 25/12/2026, trước khi C1 và C2 trả lời câu nào). Mỗi câu hỏi ba lần trên từng cấu hình. Hai người chấm riêng mà không biết câu trả lời nào của cấu hình nào: chủ, và một người không biết PIS làm việc ra sao. Bài nào hai người khác nhau thì cùng đọc lại rồi mới chốt. So sánh chính là C2 với C3 trên câu có dấu. Luật đầy đủ ở mục "Ba cấu hình của khóa luận" của `experiment/README.md`.
 
 Dữ liệu, câu hỏi và cách chấm nằm trong thư mục `experiment/`, khóa bằng commit trước Spike (bước 3) và không sửa nữa. Tất cả là dữ liệu tự bịa, không bao giờ dùng dữ liệu thật của chủ. Bản chạy thực nghiệm là backend chạy với profile `exp`: database riêng `pis_exp`, không gửi tin cho ai, và đồng hồ đứng yên ở `now` của `experiment/data/work.json` để đáp án không đổi theo ngày chạy. Bản trên máy chủ từ chối khởi động nếu đồng hồ bị đặt đứng yên.
 

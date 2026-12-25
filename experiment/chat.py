@@ -19,7 +19,6 @@ from check import memories, test, work
 from spike import EMBED, PAUSE, VERSIONS, connect, locked_commit, opener, save, slip_ok
 from app import ollama  # sau spike, vi spike moi them worker/ vao duong tim
 
-PIS = "http://127.0.0.1:8080"
 ACCOUNT = {"username": "exp", "password": "exp"}  # application-exp.properties
 NO_DATE = "(câu hỏi không nói ngày)"  # tro ly ghi vay khi tu lay khoang ngay mac dinh
 UNKNOWN = "Không biết: PIS chưa có dữ liệu này"
@@ -32,69 +31,72 @@ REHEARSAL = {"worker": [("K10", "text"), ("K17", "text"), ("K26", "text"), ("L28
 RESTART = {"worker": "Chạy: docker compose up -d --build worker", "backend": "Tắt cửa sổ backend bằng Ctrl+C, mở lại với profile exp"}
 
 
-def api(path, body=None, token=None):
-    headers = {"Content-Type": "application/json", **({"Authorization": "Bearer " + token} if token else {})}
-    request = urllib.request.Request(PIS + path, None if body is None else json.dumps(body).encode(), headers)
-    with opener.open(request, timeout=60) as response:
-        return json.load(response)
+class Pis:
+    """Mot ban PIS dang chay o may nay. label: ten moi truong phai co (exp, hay exp-c2), de khong hoi nham ban khac."""
 
+    def __init__(self, label="exp", port=8080):
+        self.url, self.label, self.token = "http://127.0.0.1:%d" % port, label, None
 
-def log_in():
-    """Chi hoi ban thuc nghiem: tai khoan exp khong co o ban nao khac, va dong ho phai dung o moc cua bo cau hoi."""
-    try:
-        token = api("/api/auth/login", ACCOUNT)["accessToken"]
-        today = api("/api/today", token=token)["today"]
-        saved = len(api("/api/ai/memories", token=token))
-    except urllib.error.HTTPError as error:
-        sys.exit("PIS đang chạy không phải bản thực nghiệm mới nhất (lỗi %d). Chạy lại backend với profile exp." % error.code)
-    except urllib.error.URLError:
-        sys.exit("Không gọi được PIS ở %s. Chạy backend với profile exp trước." % PIS)
-    if today != work["now"][:10]:
-        sys.exit("Đồng hồ của PIS đang ở %s, phải là %s." % (today, work["now"][:10]))
-    if saved != len(memories):
-        sys.exit("PIS đang có %d Memory, bộ dữ liệu có %d. Nạp cho đủ (python experiment/seed.py), và xóa Memory thêm tay nếu có." % (saved, len(memories)))
-    return token
+    def call(self, path, body=None):
+        headers = {"Content-Type": "application/json", **({"Authorization": "Bearer " + self.token} if self.token else {})}
+        request = urllib.request.Request(self.url + path, None if body is None else json.dumps(body).encode(), headers)
+        with opener.open(request, timeout=60) as response:
+            return json.load(response)
 
-
-def wait_for_vectors(token):
-    """Hoi khi chua du vector thi so do chi la cua phan tim theo chu."""
-    start = time.perf_counter()
-    while True:
-        progress = api("/api/ai/embeddings", token=token)
-        if progress["ready"] == progress["total"]:
-            return
-        if time.perf_counter() - start > PATIENCE:
-            sys.exit("PIS mới đổi được %(ready)d trên %(total)d mục thành vector. Xem worker và Ollama còn chạy không." % progress)
-        print("\rChờ PIS đổi dữ liệu thành vector: %(ready)d trên %(total)d " % progress, end="", flush=True)
-        time.sleep(2)
-
-
-def ask(question, token):
-    """Mat ket noi hay qua gio khong phai la tra loi sai, nen cho roi hoi lai dung cau do. 4B tu viet hong thi hoi lai cung hong
-    nhu vay, vi nhiet do 0."""
-    for tries in (2, 1, 0):
+    def log_in(self):
+        """Chi hoi ban thuc nghiem: tai khoan exp khong co o ban nao khac, va dong ho phai dung o moc cua bo cau hoi."""
         try:
-            answers = api("/api/ai/chat", {"question": question}, token)["answers"]
-            if not tries or not any(answer["text"].startswith(UNWRITTEN) for answer in answers):
-                return answers
+            self.token = self.call("/api/auth/login", ACCOUNT)["accessToken"]
+            label, today = self.call("/api/instance")["label"], self.call("/api/today")["today"]
+            saved = len(self.call("/api/ai/memories"))
         except urllib.error.HTTPError as error:
-            if not tries:
-                sys.exit("\nTrợ lý không trả lời được: %s. Xem worker và Ollama còn chạy không." % json.load(error).get("code", error.code))
-        time.sleep(PAUSE)
+            sys.exit("PIS ở %s không phải bản thực nghiệm mới nhất (lỗi %d). Chạy lại backend với profile exp." % (self.url, error.code))
+        except urllib.error.URLError:
+            sys.exit("Không gọi được bản %s của PIS ở %s. Chạy backend trước, xem README.md." % (self.label, self.url))
+        if label != self.label:
+            sys.exit("PIS ở %s đang là bản %s, phải là %s. Xem lại profile lúc chạy backend." % (self.url, label, self.label))
+        if today != work["now"][:10]:
+            sys.exit("Đồng hồ của PIS đang ở %s, phải là %s." % (today, work["now"][:10]))
+        if saved != len(memories):
+            sys.exit("PIS đang có %d Memory, bộ dữ liệu có %d. Nạp cho đủ (python experiment/seed.py), và xóa Memory thêm tay nếu có." % (saved, len(memories)))
 
+    def wait_for_vectors(self):
+        """Hoi khi chua du vector thi so do chi la cua phan tim theo chu."""
+        start = time.perf_counter()
+        while True:
+            progress = self.call("/api/ai/embeddings")
+            if progress["ready"] == progress["total"]:
+                return
+            if time.perf_counter() - start > PATIENCE:
+                sys.exit("PIS mới đổi được %(ready)d trên %(total)d mục thành vector. Xem worker và Ollama còn chạy không." % progress)
+            print("\rChờ PIS đổi dữ liệu thành vector: %(ready)d trên %(total)d " % progress, end="", flush=True)
+            time.sleep(2)
 
-def rehearse(token):
-    """Sai mot luot thi bo qua: cung mot cau hoi hai lan, 4B thinh thoang van viet khac di."""
-    for part, turns in REHEARSAL.items():
-        print("\rDiễn tập, phần %s                    " % part, end="", flush=True)
-        right = 0
-        for name, version in turns:
-            q = rag.QUESTIONS[name]
-            answers = ask(q[version], token)
-            right += rag.passed(q, slip_of(answers), [answer["text"] for answer in answers if answer["fn"] == "SEARCH"])
-        if right < len(turns) - 1:
-            sys.exit("\nDiễn tập chỉ đúng %d trên %d lượt ở phần %s nên chưa hỏi cổng; có lẽ phần đó còn chạy bản cũ. %s, rồi chạy lại lệnh này."
-                     % (right, len(turns), part, RESTART[part]))
+    def ask(self, question):
+        """Mat ket noi hay qua gio khong phai la tra loi sai, nen cho roi hoi lai dung cau do. 4B tu viet hong thi hoi lai cung
+        hong nhu vay, vi nhiet do 0."""
+        for tries in (2, 1, 0):
+            try:
+                answers = self.call("/api/ai/chat", {"question": question})["answers"]
+                if not tries or not any(answer["text"].startswith(UNWRITTEN) for answer in answers):
+                    return answers
+            except urllib.error.HTTPError as error:
+                if not tries:
+                    sys.exit("\nTrợ lý không trả lời được: %s. Xem worker và Ollama còn chạy không." % json.load(error).get("code", error.code))
+            time.sleep(PAUSE)
+
+    def rehearse(self):
+        """Sai mot luot thi bo qua: cung mot cau hoi hai lan, 4B thinh thoang van viet khac di."""
+        for part, turns in REHEARSAL.items():
+            print("\rDiễn tập, phần %s                    " % part, end="", flush=True)
+            right = 0
+            for name, version in turns:
+                q = rag.QUESTIONS[name]
+                answers = self.ask(q[version])
+                right += rag.passed(q, slip_of(answers), [answer["text"] for answer in answers if answer["fn"] == "SEARCH"])
+            if right < len(turns) - 1:
+                sys.exit("\nDiễn tập chỉ đúng %d trên %d lượt ở phần %s nên chưa hỏi câu chấm nào; có lẽ phần đó còn chạy bản cũ. %s, rồi chạy lại lệnh này."
+                         % (right, len(turns), part, RESTART[part]))
 
 
 def slip_of(answers):
@@ -122,15 +124,16 @@ def doubtful(q, answers):
 
 
 def main():
-    commit, env, token = locked_commit(), connect([ollama.MODEL, EMBED]), log_in()
-    wait_for_vectors(token)
-    rehearse(token)
+    commit, env, pis = locked_commit(), connect([ollama.MODEL, EMBED]), Pis()
+    pis.log_in()
+    pis.wait_for_vectors()
+    pis.rehearse()
     rows = []
     for version in VERSIONS:
         for index, q in enumerate(test, 1):
             print("\rHỏi bản %s: câu %d/%d            " % (VERSIONS[version], index, len(test)), end="", flush=True)
             start = time.perf_counter()
-            answers = ask(q[version], token)
+            answers = pis.ask(q[version])
             rows.append({"id": q["id"], "type": q["type"], "version": version, "seconds": time.perf_counter() - start,
                          "answers": answers, "ok": passed(q, answers), "doubtful": passed(q, answers) and doubtful(q, answers)})
 
