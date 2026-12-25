@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 OLLAMA = urlsplit(os.environ.get("OLLAMA_URL") or "http://127.0.0.1:11434")
-MODEL = os.environ.get("AI_MODEL") or "qwen3:4b-instruct"
+MODEL = os.environ.get("AI_MODEL") or "qwen3.5:4b"
 NUM_CTX = 4096  # moi loi goi phai cung num_ctx, khac di thi Ollama nap lai mo hinh
 EMBED_MODEL = "bge-m3"
 EMBED_NUM_CTX = 1024  # doan dai nhat Java gui la 1.000 ky tu

@@ -4,7 +4,6 @@
   python experiment/spike.py slip --official    ty le phieu dung, tren 30 cau cham diem (chi khi da khoa)
   python experiment/spike.py search             tim bang cau goc hay bang tu khoa 4B viet lai thi dung hon
   python experiment/spike.py speed              toc do, VRAM, chay chung voi bge-m3, ngu canh qua dai
-  python experiment/spike.py ways               cau hai y: so nam cach dien phieu, chi tren cau luyen
 
 So voi Claude: blind.py. Cach dung va cach doc ket qua: README.md, muc "Do thu".
 """
@@ -17,12 +16,14 @@ import time
 import urllib.error
 import urllib.request
 from datetime import datetime
-from functools import partial
 from itertools import permutations
 from statistics import median
 
-from check import HERE, NOW, WAITING, errors, fresh, memories, practice, sources, spans, test, tuning, work
+from check import HERE, NOW, WAITING, errors, fresh, memories, sources, spans, test, tuning, work
 from reader import asks, expand, read_times
+
+sys.path.append(str(HERE.parent / "worker"))
+from app import slip as worker_slip  # noqa: E402  goi thang ma cua worker, nen cai duoc do la cai PIS dang chay
 
 OLLAMA = "http://127.0.0.1:11434"
 MODELS = ["qwen3:4b-instruct", "qwen3.5:4b"]  # khong dung qwen3:4b: do la ban chi chay o che do suy nghi
@@ -126,32 +127,6 @@ def unload(keep=None):
 
 
 # ---------- Phieu (SRS H1 den H3) ----------
-def slip_schema(least=1, listed=False):
-    """least: so loi goi it nhat. listed: 4B chep cac y duoc hoi ra truoc, roi moi chon ham."""
-    def shape(fn, **fields):
-        return {"type": "object", "properties": {"fn": {"const": fn}, **fields}, "required": ["fn", *fields], "additionalProperties": False}
-
-    project = {"enum": PROJECTS + [None]}
-    shapes = [shape("TODAY"), shape("STATS"), shape("AGENDA", project=project), shape("TASKS", project=project),
-              shape("SEARCH", keyword={"type": "string"}), shape("NONE")]
-    fields = {"asks": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 2}} if listed else {}
-    fields["calls"] = {"type": "array", "items": {"anyOf": shapes}, "minItems": least, "maxItems": 2}
-    return {"type": "object", "properties": fields, "required": list(fields), "additionalProperties": False}
-
-
-def slip_messages(question, listed=False):
-    def prompt(name):
-        return (HERE / "prompts" / name).read_text(encoding="utf-8")
-
-    system = prompt("slip.txt").replace("{projects}", ", ".join(PROJECTS)) + (prompt("asks.txt") if listed else "")
-    messages = [{"role": "system", "content": system}]
-    for example, asked in zip(tuning["slipExamples"], practice["exampleAsks"]):  # vi du trong prompt phai dung khuon, ke ca Project de trong
-        calls = [{**call, "project": call.get("project")} if call["fn"] == "AGENDA" else call for call in example["calls"]]
-        messages += [{"role": "user", "content": expand(example["question"])},
-                     {"role": "assistant", "content": json.dumps({"asks": asked, "calls": calls} if listed else {"calls": calls}, ensure_ascii=False)}]
-    return messages + [{"role": "user", "content": question}]
-
-
 def with_time(calls, question):
     """Java dien khoang ngay doc duoc trong cau hoi vao cac loi goi can thoi gian, theo thu tu."""
     if not any(call["fn"] in ("STATS", "AGENDA") for call in calls):
@@ -169,10 +144,11 @@ def with_time(calls, question):
     return calls
 
 
-def fill(model, question, seed=1, least=1, listed=False):
+def fill(model, question, seed=1):
     """Java viet du chu viet tat, 4B chon ham, Java dien thoi gian."""
     question = expand(question)
-    reply = chat(model, slip_messages(question, listed), 300 if listed else 200, schema=slip_schema(least, listed), options={"temperature": 0, "seed": seed})
+    reply = chat(model, worker_slip.messages(question, PROJECTS), worker_slip.LONGEST_SLIP, schema=worker_slip.schema(PROJECTS),
+                 options={"temperature": 0, "seed": seed})
     try:
         reply["calls"] = with_time(json.loads(reply["text"])["calls"], question)
     except ValueError:
@@ -199,17 +175,18 @@ def show(calls):
 
 
 def one_by_one(model, question, usual, seed=1):
-    """Cach da chon cho cau hai y (README, muc Cau hoi hai y): Java cat cau, hoi 4B tung y. usual la phieu khi hoi ca cau."""
+    """Cach da chon cho cau hai y (README, muc Cau hoi hai y): Java cat cau, hoi 4B tung y. usual la phieu khi hoi ca cau.
+    parts, chi co khi ghep: ve cau hoi cua tung loi goi."""
     asked = asks(expand(question))
     if len(asked) == 1:
         return usual
     each = [fill(model, part, seed) for part in asked]
-    calls = [call for reply in each for call in reply["calls"]]
-    chosen = [call["fn"] for call in calls]
+    calls, parts = [call for reply in each for call in reply["calls"]], [part for part, reply in zip(asked, each) for _ in reply["calls"]]
+    chosen, texts, seconds = [call["fn"] for call in calls], [reply["text"] for reply in each], sum(reply["seconds"] for reply in each)
     # Chi ghep khi mot y ra SEARCH va y kia ra du lieu cong viec. Con lai, ke ca khi mot y khong dien duoc, dung phieu cua ca cau
-    joined = len(chosen) == 2 and chosen.count("SEARCH") == 1 and "NONE" not in chosen
-    return {**usual, "calls": calls if joined else usual["calls"], "text": [reply["text"] for reply in each],
-            "seconds": sum(reply["seconds"] for reply in each) + (0 if joined else usual["seconds"])}
+    if len(chosen) == 2 and chosen.count("SEARCH") == 1 and "NONE" not in chosen:
+        return {**usual, "calls": calls, "parts": parts, "text": texts, "seconds": seconds}
+    return {**usual, "text": texts, "seconds": seconds + usual["seconds"]}
 
 
 def slip(args):
@@ -277,7 +254,7 @@ def slip(args):
                 for version in VERSIONS:
                     if not right(model, "mới", version, [q]):
                         lines.append("- %s \"%s\" → %s" % (q["id"], q[version], show(of(model, "mới", version, q)[0]["calls"])))
-    save("slip-" + name, {"commit": commit, "env": env, "runs": runs, "prompt": slip_messages(""), "schema": slip_schema(), "answers": answers}, lines)
+    save("slip-" + name, {"commit": commit, "env": env, "runs": runs, "prompt": worker_slip.messages("", PROJECTS), "schema": worker_slip.schema(PROJECTS), "answers": answers}, lines)
 
 
 # ---------- Cach tim ----------
@@ -340,74 +317,7 @@ def search(args):
                     missed.append('- %s "%s" → "%s": %s' % (q["id"], q[version], "; ".join(words), marks))
         cells = [" / ".join(str(sum(r[key] for r in rows if (r["model"], r["version"]) == (model, version))) for version in VERSIONS) for key in ("SEARCH", *ways)]
         lines.append("| %s | %s |" % (model, " | ".join(cells)))
-    save("search", {"env": env, "prompt": slip_messages(""), "rows": rows}, lines + missed)
-
-
-# ---------- Cau hai y ----------
-WAYS = ["như đang dùng", "4B chép các ý ra trước", "Java đếm ý, bắt đủ hai lời gọi", "Java đếm ý, từ hai ý thì 4B chép ra trước", "Java cắt câu, hỏi 4B từng ý"]
-SLACK = 5  # hon kem nhau khong qua chung nay luot thi coi la hoa. Dat truoc khi chay (README)
-
-
-def usual_ways(model, question):
-    """Cach 1, 3 va 5: deu dung prompt dang dung. Nhiet do 0 nen cau mot y khong phai hoi lai."""
-    usual = fill(model, question)
-    if len(asks(expand(question))) == 1:
-        return usual, usual, usual
-    forced = fill(model, question, least=2)
-    forced["calls"] = [call for index, call in enumerate(forced["calls"]) if call not in forced["calls"][:index]]
-    return usual, forced, one_by_one(model, question, usual)
-
-
-def ways(args):
-    """Cau hai y: cach nao dien du phieu? Mot cau dung khi phieu dung va tim thay dieu can tim. Luat chon ghi san trong README."""
-    models = [args.model] if args.model else MODELS
-    questions = (practice["questions"] + tuning["slipQuestions"])[:args.max]
-    env, rows = connect([*models, EMBED]), []
-
-    def ask_all(model, turn, ask):
-        replies = {}
-        for index, q in enumerate(questions, 1):
-            print("\r%s, lượt %d/2: câu %d/%d " % (model, turn, index, len(questions)), end="", flush=True)
-            replies.update({(q["id"], version): ask(model, q[version]) for version in VERSIONS})
-        print()
-        return replies
-
-    for model in models:
-        fill(model, "xin chào")
-        # Het cac cach dung prompt cu roi moi toi prompt moi. Doi prompt qua lai thi Ollama phai doc lai prompt moi cau, so giay se sai
-        old, new = ask_all(model, 1, usual_ways), ask_all(model, 2, partial(fill, listed=True))
-        for q in questions:
-            kind = ("Hai ý" if all(len(slip) == 2 and slip[0] != slip[1] for slip in q["slips"])
-                    else "Một ý, hỏi nhiều vế" if len(asks(expand(q["text"]))) > 1 else "Một ý")
-            for version in VERSIONS:
-                usual, forced, split = old[q["id"], version]
-                listed = new[q["id"], version]
-                for way, reply in zip(WAYS, [usual, listed, forced, listed if len(asks(expand(q[version]))) > 1 else usual, split]):
-                    rows.append({"model": model, "version": version, "id": q["id"], "kind": kind, "way": way, "calls": reply["calls"],
-                                 "text": reply["text"], "seconds": reply["seconds"], "ok": slip_ok(reply["calls"], q["slips"])})
-
-    mark_found(rows, questions)
-
-    def cell(column, **same):
-        mine = [[row[column] for row in rows if row["version"] == version and same.items() <= row.items()] for version in VERSIONS]
-        return "%d / %d trên %d" % (sum(mine[0]), sum(mine[1]), len(mine[0]))
-
-    kinds = ["Một ý, hỏi nhiều vế", "Một ý"]
-    lines = ["Năm cách điền phiếu, trên %d câu luyện. Mỗi ô: có dấu / không dấu. Đúng là phiếu đúng và tìm thấy điều cần tìm." % len(questions), "",
-             "| Mô hình | Cách | Hai ý: riêng phiếu | Hai ý: đúng | %s | Giây mỗi câu hai ý |" % " | ".join(kinds), "|---|---|---|---|---|---|---|"]
-    for model in models:
-        for number, way in enumerate(WAYS, 1):
-            seconds = [row["seconds"] for row in rows if (row["model"], row["way"], row["kind"]) == (model, way, "Hai ý")]
-            cells = [cell("ok", model=model, way=way, kind="Hai ý")] + [cell("right", model=model, way=way, kind=kind) for kind in ["Hai ý", *kinds]]
-            lines.append("| %s | %d. %s | %s | %.1f |" % (model, number, way, " | ".join(cells), median(seconds)))
-    total = {way: sum(row["right"] for row in rows if row["way"] == way) for way in WAYS}
-    single = {way: sum(row["right"] for row in rows if row["way"] == way and row["kind"] != "Hai ý") for way in WAYS}
-    allowed = [way for way in WAYS if single[way] >= single[WAYS[0]] - SLACK]
-    chosen = next(way for way in allowed if total[way] >= max(total[w] for w in allowed) - SLACK)
-    lines += ["", "Tổng số lượt đúng trên %d lượt: %s" % (len(rows) // len(WAYS), "; ".join("cách %d được %d" % (n, total[way]) for n, way in enumerate(WAYS, 1)))]
-    if not args.model and not args.max:
-        lines.append("Theo luật chọn trong README: cách %d, %s" % (WAYS.index(chosen) + 1, chosen))
-    save("ways", {"env": env, "prompt": slip_messages("", listed=True), "schema": slip_schema(listed=True), "rows": rows}, lines)
+    save("search", {"env": env, "prompt": worker_slip.messages("", PROJECTS), "rows": rows}, lines + missed)
 
 
 # ---------- Toc do ----------
@@ -505,10 +415,10 @@ def guarded(action, args):
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Đo mô hình trong nhà (bước 3 của PIS 2.0)")
-    parser.add_argument("what", choices=["slip", "search", "speed", "ways"])
+    parser.add_argument("what", choices=["slip", "search", "speed"])
     parser.add_argument("--official", action="store_true", help="slip: dùng 30 câu chấm điểm")
     parser.add_argument("--model", choices=MODELS, help="chỉ đo một mô hình")
     parser.add_argument("--runs", type=int, help="slip: số lần chạy mỗi câu (mặc định 3 khi chấm điểm, 1 khi chỉnh prompt)")
-    parser.add_argument("--max", type=int, help="slip, search, ways: chỉ chạy bấy nhiêu câu đầu (dùng khi thử lúc đang chơi game)")
+    parser.add_argument("--max", type=int, help="slip, search: chỉ chạy bấy nhiêu câu đầu (dùng khi thử lúc đang chơi game)")
     chosen = parser.parse_args()
-    guarded({"slip": slip, "search": search, "speed": speed, "ways": ways}[chosen.what], chosen)
+    guarded({"slip": slip, "search": search, "speed": speed}[chosen.what], chosen)

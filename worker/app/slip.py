@@ -1,21 +1,20 @@
 """Dien phieu cho mot cau hoi (SRS H1): 4B chi chon ham, Project va tu khoa. Java lam phan con lai.
 
-Loi nhac va cac vi du trong prompts/ giu nguyen ban da do o buoc 3 (experiment/prompts/slip.txt va slipExamples). Test
-WorkerPromptTest cua backend so hai noi: sua mot chu la so do khong con dung cho PIS nua.
+4B viet lai dieu duoc hoi (truong need) roi moi chon ham. Thieu dong do thi gap cau hoi ke mot tinh huong truoc, no hay
+chon ham theo tinh huong chu khong theo dieu duoc hoi (experiment/README.md). Java khong can dong do nen worker bo di.
+
+Chi dung thu vien chuan cua Python, vi experiment/spike.py goi thang file nay khi do: cai duoc do la cai PIS dang chay.
 """
 import json
-
-from pydantic import BaseModel, ValidationError
+from dataclasses import dataclass
 
 from app import ollama, prompt
 
-SYSTEM = prompt.text("slip.txt")
-EXAMPLES = [(example["question"], json.dumps({"calls": example["calls"]}, ensure_ascii=False))
-            for example in json.loads(prompt.text("slip_examples.json"))]
-LONGEST_SLIP = 200  # token
+LONGEST_SLIP = 260  # token, tinh ca dong need
 
 
-class Call(BaseModel):
+@dataclass
+class Call:
     """Mot loi goi trong phieu. Truong ham do khong dung thi rong."""
 
     fn: str
@@ -23,22 +22,23 @@ class Call(BaseModel):
     keyword: str | None = None
 
 
-class Slip(BaseModel):
-    calls: list[Call]
-
-
 def schema(projects: list[str]) -> dict:
-    """Khuon cua phieu: mot hoac hai loi goi, moi ham chi co dung cac truong cua no."""
+    """Khuon cua phieu: dieu duoc hoi, roi mot hoac hai loi goi; moi ham chi co dung cac truong cua no."""
 
-    def shape(fn: str, **fields) -> dict:
-        properties = {"fn": {"const": fn}, **fields}
-        return {"type": "object", "properties": properties, "required": [*properties], "additionalProperties": False}
+    def shape(**fields) -> dict:
+        return {"type": "object", "properties": fields, "required": [*fields], "additionalProperties": False}
 
     project = {"enum": [*projects, None]}
-    shapes = [shape("TODAY"), shape("STATS"), shape("AGENDA", project=project), shape("TASKS", project=project),
-              shape("SEARCH", keyword={"type": "string"}), shape("NONE")]
+    shapes = [shape(fn={"const": "TODAY"}), shape(fn={"const": "STATS"}),
+              shape(fn={"const": "AGENDA"}, project=project), shape(fn={"const": "TASKS"}, project=project),
+              shape(fn={"const": "SEARCH"}, keyword={"type": "string"}), shape(fn={"const": "NONE"})]
     calls = {"type": "array", "items": {"anyOf": shapes}, "minItems": 1, "maxItems": 2}
-    return {"type": "object", "properties": {"calls": calls}, "required": ["calls"], "additionalProperties": False}
+    return shape(need={"type": "string"}, calls=calls)
+
+
+SYSTEM = prompt.text("slip.txt")
+EXAMPLES = [(shown["question"], json.dumps({"need": shown["need"], "calls": shown["calls"]}, ensure_ascii=False))
+            for shown in json.loads(prompt.text("slip_examples.json"))]
 
 
 def messages(question: str, projects: list[str]) -> list[dict]:
@@ -49,6 +49,6 @@ def fill(question: str, projects: list[str], timeout: float) -> tuple[list[Call]
     """Cac loi goi 4B chon. Tra loi sai khuon (vi du bi cat giua chung) thi rong, Java coi nhu NONE."""
     reply = ollama.chat(messages(question, projects), LONGEST_SLIP, timeout, schema(projects))
     try:
-        return Slip.model_validate_json(reply.text).calls, reply
-    except ValidationError:
+        return [Call(**call) for call in json.loads(reply.text)["calls"]], reply
+    except (ValueError, KeyError, TypeError):
         return [], reply

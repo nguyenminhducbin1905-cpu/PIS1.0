@@ -15,4 +15,9 @@ record SlipCall(AiFunction fn, String project, String keyword, DateSpan time, St
     SlipCall at(DateSpan newTime) {
         return new SlipCall(fn, project, keyword, newTime, question);
     }
+
+    /** Tu khoa la dung phan duoc hoi cua loi goi nay, khong kem y con lai cua cau hoi. */
+    SlipCall askedByKeyword() {
+        return new SlipCall(fn, project, keyword, time, keyword);
+    }
 }

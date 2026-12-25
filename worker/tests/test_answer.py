@@ -20,7 +20,7 @@ def test_returns_the_answer_without_the_thinking_and_what_it_cost(monkeypatch):
     with fake_ollama(monkeypatch, WRITTEN):
         response = ask()
     assert response.status_code == 200
-    assert response.json() == {"answer": "Qua email.", "model": "qwen3:4b-instruct", "tokensIn": 1166, "tokensOut": 25}
+    assert response.json() == {"answer": "Qua email.", "model": "qwen3.5:4b", "tokensIn": 1166, "tokensOut": 25}
 
 
 def test_the_model_sees_only_the_day_the_numbered_passages_and_the_question(monkeypatch):

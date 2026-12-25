@@ -12,7 +12,8 @@ from app import ollama
 from app.main import app
 
 client = TestClient(app)
-AGENDA = {"calls": [{"fn": "AGENDA", "project": "Nhà trọ"}, {"fn": "SEARCH", "keyword": "bác Sơn thu tiền ngày nào"}]}
+AGENDA = {"need": "Tuần này nhà trọ có gì? Bác Sơn thu tiền ngày nào?",
+          "calls": [{"fn": "AGENDA", "project": "Nhà trọ"}, {"fn": "SEARCH", "keyword": "bác Sơn thu tiền ngày nào"}]}
 
 
 def ask(question="tuần này nhà trọ có gì", projects=("Nhà trọ", "Khóa luận"), seconds=20.0):
@@ -27,7 +28,7 @@ def test_returns_the_slip_and_what_it_cost(monkeypatch):
     assert response.json() == {
         "calls": [{"fn": "AGENDA", "project": "Nhà trọ", "keyword": None},
                   {"fn": "SEARCH", "project": None, "keyword": "bác Sơn thu tiền ngày nào"}],
-        "model": "qwen3:4b-instruct", "tokensIn": 1166, "tokensOut": 25}
+        "model": "qwen3.5:4b", "tokensIn": 1166, "tokensOut": 25}
 
 
 def test_asks_ollama_the_way_it_was_measured(monkeypatch):
@@ -35,9 +36,9 @@ def test_asks_ollama_the_way_it_was_measured(monkeypatch):
         ask()
     path, body = received[0]
     assert path == "/api/chat"
-    assert body["model"] == "qwen3:4b-instruct"
+    assert body["model"] == "qwen3.5:4b"
     assert (body["stream"], body["think"], body["truncate"], body["keep_alive"]) == (False, False, False, "1m")
-    assert body["options"] == {"num_ctx": 4096, "num_predict": 200, "temperature": 0}
+    assert body["options"] == {"num_ctx": 4096, "num_predict": 260, "temperature": 0}
 
 
 def test_the_question_comes_last_and_the_projects_are_the_owners(monkeypatch):
@@ -52,6 +53,16 @@ def test_the_question_comes_last_and_the_projects_are_the_owners(monkeypatch):
     shapes = [shape["properties"] for shape in calls["items"]["anyOf"]]
     choices = [fields["project"]["enum"] for fields in shapes if "project" in fields]
     assert choices == [["Nhà trọ", "Khóa luận", None]] * 2
+
+
+def test_it_restates_what_is_asked_before_choosing(monkeypatch):
+    """Ollama bat 4B viet cac truong theo dung thu tu trong khuon, nen need phai dung truoc calls."""
+    with fake_ollama(monkeypatch, json.dumps(AGENDA)) as received:
+        ask()
+    body = received[0][1]
+    assert [*body["format"]["properties"]] == body["format"]["required"] == ["need", "calls"]
+    shown = [json.loads(said["content"]) for said in body["messages"] if said["role"] == "assistant"]
+    assert len(shown) == 27 and all([*slip] == ["need", "calls"] and slip["need"] for slip in shown)
 
 
 @pytest.mark.parametrize(
@@ -88,7 +99,7 @@ def test_504_when_ollama_is_too_slow(monkeypatch):
 
 
 def test_502_with_the_reason_when_ollama_reports_an_error(monkeypatch):
-    with fake_ollama(monkeypatch, {"error": "model 'qwen3:4b-instruct' not found"}, status=404):
+    with fake_ollama(monkeypatch, {"error": "model 'qwen3.5:4b' not found"}, status=404):
         response = ask()
     assert response.status_code == 502
     assert "not found" in response.json()["detail"]

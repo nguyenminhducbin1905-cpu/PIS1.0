@@ -1,12 +1,13 @@
 """Buoc 7 cua PIS 2.0: do cach tim va cach tra loi cua ham SEARCH tren cac bo cau luyen va cac tin kiem lai.
 
-  python experiment/rag.py vectors     phieu va vector cua moi cau, ghi ra vectors.json (khoang 15 phut)
-  python experiment/rag.py search      so cac cach tim, chon nguong. Dung vectors.json, khong can Ollama
+  python experiment/rag.py vectors     phieu va vector cua moi cau, ghi ra vectors.json (khoang 20 phut)
+  python experiment/rag.py search      so cac cach tim, xem nguong chan duoc gi. Dung vectors.json, khong can Ollama
   python experiment/rag.py answers     4B tra loi bang cac doan tim duoc, dung nhu PIS dang lam (khoang 15 phut)
 
-Ghi nhieu lenh lien nhau thi chay lan luot. vectors.json tao lai luc nao cung duoc nen khong commit. Luat chon viet truoc
-khi do: README.md, hai muc "Chon cach tim va cach tra loi" va "Chon lai cach tra loi". Lan so cac cach viet mot doan
-(tieu de, dia diem, Project) chay lai duoc tu commit d17acf3. Chi dung thu vien chuan cua Python.
+Do mo hinh PIS dang dung; muon do mo hinh kia thi dat bien AI_MODEL cho ca ba lenh. Ghi nhieu lenh lien nhau thi chay lan
+luot. vectors.json tao lai luc nao cung duoc nen khong commit. Luat chon viet truoc khi do: README.md, tu muc "Chon cach
+tim va cach tra loi" toi "Vong luyen cuoi". Lan so cac cach viet mot doan (tieu de, dia diem, Project) chay lai duoc tu
+commit d17acf3. Chi dung thu vien chuan cua Python.
 """
 import argparse
 import base64
@@ -21,16 +22,12 @@ from operator import mul
 from statistics import median
 
 from check import HERE, confirm, final, mixed, practice, reworded, sources, tuning, work
-from reader import asks, expand, strip_marks
-from spike import (EMBED, MODELS, RESULTS, VERSIONS, connect, embed, fill, guarded, keywords, one_by_one, same_call, save, slip_ok,
-                   unload)
-
-sys.path.append(str(HERE.parent / "worker"))
-from app import answer, ollama  # noqa: E402  goi thang ma cua worker, nen cai duoc do la cai PIS dang chay
+from reader import expand, strip_marks
+from spike import EMBED, VERSIONS, connect, embed, fill, guarded, keywords, one_by_one, same_call, save, slip_ok, unload
+from app import answer, ollama  # sau spike, vi spike moi them worker/ vao duong tim
 
 SAVED = HERE / "vectors.json"
-SPLIT = "Java cắt câu, hỏi 4B từng ý"  # cach dien phieu PIS dang dung, trong ket qua cua "spike.py ways"
-received = [q for q in final if "text" in q]  # 24 tin dot 2: chua nhan tin thi chua co gi de do
+received = [q for q in final if "text" in q and "skip" not in q]  # 24 tin dot 2; skip: ly do bo cau do, quyet dinh truoc khi do
 SETS = {"Câu luyện cũ": tuning["threshold"] + practice["questions"] + tuning["slipQuestions"], "Câu luyện khó": reworded,
         "24 tin kiểm lại": confirm, "Câu luyện trộn": mixed, **({"24 tin đợt 2": received} if received else {})}
 QUESTIONS = {q["id"]: q for group in SETS.values() for q in group}
@@ -123,38 +120,35 @@ def passages():
     return found
 
 
-def slips(questions):
+def asked_parts(question, slip):
+    """Dieu 4B phai tra loi cho tung loi goi SEARCH (SlipFiller cua PIS): mot ve neu Java da cat cau, ca cau neu phieu chi co mot
+    loi goi, con lai la tu khoa, vi ca cau thi con hoi ca y kia."""
+    calls = slip["calls"]
+    if "parts" in slip:
+        return [part for part, call in zip(slip["parts"], calls) if call["fn"] == "SEARCH"]
+    return keywords(calls) if len(calls) > 1 else [question] * len(keywords(calls))
+
+
+def slips(model):
     """Phieu dien dung nhu PIS: Java cat cau, hoi 4B tung y."""
     found = []
-    for model in MODELS:
-        for index, q in enumerate(questions, 1):
-            print("\r%s: phiếu của câu %d/%d " % (model, index, len(questions)), end="", flush=True)
-            for version in VERSIONS:
-                slip = one_by_one(model, q[version], fill(model, q[version]))
-                found.append({"model": model, "id": q["id"], "version": version, "calls": slip["calls"], "text": slip["text"]})
-        print()
+    for index, q in enumerate(QUESTIONS.values(), 1):
+        print("\r%s: phiếu của câu %d/%d " % (model, index, len(QUESTIONS)), end="", flush=True)
+        for version in VERSIONS:
+            slip = one_by_one(model, q[version], fill(model, q[version]))
+            found.append({"id": q["id"], "version": version, "calls": slip["calls"], "asked": asked_parts(expand(q[version]), slip)})
+    print()
     return found
 
 
-def split_rows():
-    """Phieu cua 101 cau luyen, dien theo cach PIS dang dung, lay tu lan do "spike.py ways" gan nhat."""
-    ways = sorted(RESULTS.glob("ways-*.json"))
-    if not ways:
-        sys.exit("Thiếu kết quả của lệnh ways trong results/. Chạy trước: python experiment/spike.py ways")
-    return [row for row in json.loads(ways[-1].read_text(encoding="utf-8"))["rows"] if row["way"] == SPLIT]
-
-
 def vectors(args):
-    rows = split_rows()
-    env, start = connect([*MODELS, EMBED]), time.perf_counter()
-    turns = slips(tuning["threshold"] + reworded + confirm + mixed + received) + [{key: row[key] for key in ("model", "id", "version", "calls", "text")} for row in rows]
-    asked = [expand(q[version]) for q in QUESTIONS.values() for version in VERSIONS]
-    texts = sorted({*passages().values(), *asked, *(part for question in asked for part in asks(question)),
-                    *(word for turn in turns for word in keywords(turn["calls"]))})
+    model, start = ollama.MODEL, time.perf_counter()
+    env, turns = connect([model, EMBED]), slips(model)
+    texts = sorted({*passages().values(), *(word for turn in turns for word in keywords(turn["calls"]))})
     print("Đang đổi %d đoạn chữ thành vector..." % len(texts), flush=True)
     found = [base64.b64encode(struct.pack("<%de" % len(vector), *vector)).decode() for vector in embed(texts, on_cpu=True)]
     unload()  # tra RAM cho may ban
-    SAVED.write_text(json.dumps({"env": env, "turns": turns, "texts": texts, "vectors": found}, ensure_ascii=False), encoding="utf-8")
+    SAVED.write_text(json.dumps({"env": env, "model": model, "turns": turns, "texts": texts, "vectors": found}, ensure_ascii=False), encoding="utf-8")
     print("Xong sau %.0f giây. Đã ghi: %s" % (time.perf_counter() - start, SAVED))
 
 
@@ -187,8 +181,8 @@ def load_saved():
     if not SAVED.exists():
         sys.exit("Chưa có vectors.json. Chạy trước: python experiment/rag.py vectors")
     saved = json.loads(SAVED.read_text(encoding="utf-8"))
-    if "turns" not in saved:
-        sys.exit("vectors.json là của bản cũ. Chạy lại: python experiment/rag.py vectors")
+    if saved.get("model") != ollama.MODEL or {turn["id"] for turn in saved["turns"]} != set(QUESTIONS):
+        sys.exit("vectors.json là của mô hình khác hoặc bộ câu cũ. Chạy lại: python experiment/rag.py vectors")
     return saved
 
 
@@ -200,14 +194,9 @@ WAYS = {"theo nghĩa": lambda near, by_word: ranked(near),
         CHOSEN: lambda near, by_word: ranked(added(near, by_word))}
 
 
-def level(saved, model, store):
-    """Nguong do giong: cao nhat ma van giu it nhat 38 tren 40 luot co dap an cua 40 cau chon nguong. Kem do giong cua moi luot."""
-    closest = {True: [], False: []}
-    for turn in saved["turns"]:
-        q = QUESTIONS[turn["id"]]
-        if turn["model"] == model and q in tuning["threshold"]:
-            closest[bool(q["relevant"])].append(max(map(store.closest, keywords(turn["calls"]) or [expand(q[turn["version"]])])))
-    return math.floor(sorted(closest[True])[2] * 1000) / 1000, closest
+# Nguong do giong cua PIS (app.ai.min-similarity). Chon truoc cong lan mot, bang luat "cao nhat ma van giu it nhat 38 tren 40
+# luot co dap an cua 40 cau chon nguong"; tu do giu nguyen, vi 40 cau do de hon cac bo soan sau (README, muc Vong luyen cuoi)
+LEVELS = {"qwen3:4b-instruct": 0.48, "qwen3.5:4b": 0.503}
 
 
 def search(args):
@@ -220,7 +209,7 @@ def search(args):
             scores = [(store.similarities(keyword), by_words(keyword, store.texts)) for keyword in found]
             for way, order in WAYS.items():
                 places = [store.place(order(*pair), relevant) for pair in scores]
-                rows.append({"way": way, "place": min(filter(None, places), default=None), **{key: turn[key] for key in ("model", "id", "version")}})
+                rows.append({"way": way, "place": min(filter(None, places), default=None), "id": turn["id"], "version": turn["version"]})
 
     def cell(way, ids, kept):
         mine = [[bool(r["place"]) and r["place"] <= kept for r in rows if r["way"] == way and r["id"] in ids and r["version"] == version] for version in VERSIONS]
@@ -229,19 +218,21 @@ def search(args):
     def turns_of(ids):
         return " / ".join(str(sum(r["way"] == CHOSEN and r["id"] in ids and r["version"] == version for r in rows)) for version in VERSIONS)
 
-    lines = ["Số lượt thấy đoạn cần tìm, gộp hai mô hình. Mỗi ô: có dấu / không dấu.", "",
+    lines = ["Số lượt thấy đoạn cần tìm, tìm bằng từ khóa của %s. Mỗi ô: có dấu / không dấu." % saved["model"], "",
              "| Cách tìm | %s |" % " | ".join("%s, trong %d đoạn đầu" % (name, kept) for name in SETS for kept in (5, KEPT)), "|---" * (1 + 2 * len(SETS)) + "|"]
     lines += ["| %s | %s |" % (way, " | ".join(cell(way, ids, kept) for ids in IDS.values() for kept in (5, KEPT))) for way in WAYS]
+    lowest = LEVELS[saved["model"]]
     lines += ["| *Số lượt* | %s |" % " | ".join(turns_of(ids) for ids in IDS.values() for _ in range(2)), "",
-              "Ngưỡng độ giống theo nghĩa: cao nhất mà vẫn giữ ít nhất 38 trên 40 lượt có đáp án.", "",
-              "| Mô hình | Ngưỡng | Giữ được lượt có đáp án | Chặn được lượt không có đáp án |", "|---|---|---|---|"]
-    levels = {}
-    for model in MODELS:
-        levels[model], closest = level(saved, model, store)
-        lines.append("| %s | %.3f | %d trên %d | %d trên %d |" % (
-            model, levels[model], sum(one >= levels[model] for one in closest[True]), len(closest[True]),
-            sum(one < levels[model] for one in closest[False]), len(closest[False])))
-    save("retrieval", {"env": saved["env"], "levels": levels, "rows": rows}, lines)
+              "Ngưỡng độ giống %.3f, tính trên các lượt mà phiếu có tìm:" % lowest, "",
+              "| Bộ câu | Giữ được lượt có đáp án | Chặn được lượt không có đáp án |", "|---|---|---|"]
+    for name, ids in IDS.items():
+        near = {True: [], False: []}
+        for turn in saved["turns"]:
+            q = QUESTIONS[turn["id"]]
+            if turn["id"] in ids and "relevant" in q and keywords(turn["calls"]):
+                near[bool(q["relevant"])].append(max(map(store.closest, keywords(turn["calls"]))) >= lowest)
+        lines.append("| %s | %d trên %d | %d trên %d |" % (name, sum(near[True]), len(near[True]), near[False].count(False), len(near[False])))
+    save("retrieval", {"env": saved["env"], "model": saved["model"], "level": lowest, "rows": rows}, lines)
 
 
 # ---------- Tra loi bang cac doan tim duoc ----------
@@ -255,15 +246,6 @@ def ask(question, texts):
         return answer.write(question, texts, TODAY, timeout=120).text.strip()
     except ollama.OllamaError as error:
         sys.exit("\nMất kết nối giữa chừng (%s). Xem Ollama và đường hầm còn chạy không, rồi chạy lại." % error)
-
-
-def asked_parts(question, calls, texts):
-    """Cau 4B phai tra loi cho tung loi goi SEARCH: mot ve neu Java da cat cau, con lai la ca cau (SlipFiller cua PIS)."""
-    if isinstance(texts, list):
-        each = [(call["fn"], part) for part, text in zip(asks(question), texts) for call in json.loads(text)["calls"]]
-        if [call["fn"] for call in calls] == [fn for fn, _ in each]:
-            return [part for fn, part in each if fn == "SEARCH"]
-    return [question] * len(keywords(calls))
 
 
 KINDS = ["chỉ chấm phiếu", "cần Memory", "cần cả hai", "không có đáp án"]
@@ -301,10 +283,9 @@ def passed(q, calls, said):
 
 def answers(args):
     check_ranking()
-    saved, start, model = load_saved(), time.perf_counter(), ollama.MODEL
-    store = Store(saved)
-    lowest, _ = level(saved, model, store)
-    env, rows = connect([model]), []
+    saved, start = load_saved(), time.perf_counter()
+    model, store, turns = saved["model"], Store(saved), saved["turns"]
+    env, rows, lowest = connect([model]), [], LEVELS[model]
 
     def reply(question, keyword):
         texts, began = [store.texts[i] for i in best(keyword, store.texts, store.similarities(keyword))], time.perf_counter()
@@ -314,13 +295,11 @@ def answers(args):
                 "used": [] if said.startswith(UNKNOWN) else [texts[i] for i in used_in(said, question, texts)],
                 "seconds": time.perf_counter() - began}
 
-    turns = [turn for turn in saved["turns"] if turn["model"] == model]
     for index, turn in enumerate(turns, 1):
         print("\r%s: lượt %d/%d " % (model, index, len(turns)), end="", flush=True)
         q, calls, replies = QUESTIONS[turn["id"]], turn["calls"], []
         if "relevant" in q:
-            question = expand(q[turn["version"]])
-            replies = [reply(part, keyword) for part, keyword in zip(asked_parts(question, calls, turn["text"]), keywords(calls))]
+            replies = [reply(part, keyword) for part, keyword in zip(turn["asked"], keywords(calls))]
         rows.append({"id": turn["id"], "version": turn["version"], "kind": kind(q), "calls": calls, "replies": replies,
                      "ok": passed(q, calls, [one["answer"] for one in replies])})
 

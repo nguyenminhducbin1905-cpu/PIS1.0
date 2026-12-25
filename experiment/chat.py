@@ -2,9 +2,9 @@
 
   python experiment/chat.py
 
-Can san: pis_exp da nap du lieu, backend chay profile exp va worker dang bat (README.md, muc "Nap vao PIS"). May cham bang
-facts nen day chi la cong de di tiep; diem trong khoa luan la diem cham tay o buoc 8. Chi dem theo loai cau, khong ghi cau
-nao sai, vi day la cau cham diem.
+Can san: pis_exp da nap du lieu, backend chay profile exp va worker dang bat (README.md, muc "Nap vao PIS"). Truoc khi hoi
+cong, script dien tap bang vai cau luyen, de chac chan PIS dang chay dung ban moi. May cham bang facts nen day chi la cong de
+di tiep; diem trong khoa luan la diem cham tay o buoc 8. Chi dem theo loai cau, khong ghi cau nao sai, vi day la cau cham diem.
 """
 import json
 import re
@@ -14,15 +14,23 @@ import urllib.error
 import urllib.request
 from statistics import median
 
+import rag
 from check import memories, test, work
-from spike import EMBED, MODELS, VERSIONS, connect, locked_commit, opener, save, slip_ok
+from spike import EMBED, VERSIONS, connect, locked_commit, opener, save, slip_ok
+from app import ollama  # sau spike, vi spike moi them worker/ vao duong tim
 
 PIS = "http://127.0.0.1:8080"
 ACCOUNT = {"username": "exp", "password": "exp"}  # application-exp.properties
 NO_DATE = "(câu hỏi không nói ngày)"  # tro ly ghi vay khi tu lay khoang ngay mac dinh
 UNKNOWN = "Không biết: PIS chưa có dữ liệu này"
+UNWRITTEN = "AI chưa kịp viết câu trả lời"  # PIS tim xong roi ma 4B khong viet duoc
 KINDS = {"WORK": "Cần dữ liệu công việc", "MEMORY": "Cần Memory", "BOTH": "Cần cả hai", "FAR_TRAP": "Bẫy xa", "NEAR_TRAP": "Bẫy gần"}
 PATIENCE = 600  # giay cho PIS doi du lieu vua nap thanh vector, bang CPU may ban
+PAUSE = 20  # giay cho truoc khi hoi lai mot cau vi mat ket noi
+# Luot luyen chi tra loi duoc khi phan do cua PIS la ban moi. Cong chi hoi mot lan, nen hoi nham ban cu la mat luon lan do.
+REHEARSAL = {"worker": [("K10", "text"), ("K17", "text"), ("K26", "text"), ("L28", "text")],
+             "backend": [("D16", "text"), ("D30", "text"), ("L31", "text"), ("L31", "plain")]}
+RESTART = {"worker": "Chạy: docker compose up -d --build worker", "backend": "Tắt cửa sổ backend bằng Ctrl+C, mở lại với profile exp"}
 
 
 def api(path, body=None, token=None):
@@ -62,6 +70,34 @@ def wait_for_vectors(token):
         time.sleep(2)
 
 
+def ask(question, token):
+    """Mat ket noi hay qua gio khong phai la tra loi sai, nen cho roi hoi lai dung cau do. 4B tu viet hong thi hoi lai cung hong
+    nhu vay, vi nhiet do 0."""
+    for tries in (2, 1, 0):
+        try:
+            answers = api("/api/ai/chat", {"question": question}, token)["answers"]
+            if not tries or not any(answer["text"].startswith(UNWRITTEN) for answer in answers):
+                return answers
+        except urllib.error.HTTPError as error:
+            if not tries:
+                sys.exit("\nTrợ lý không trả lời được: %s. Xem worker và Ollama còn chạy không." % json.load(error).get("code", error.code))
+        time.sleep(PAUSE)
+
+
+def rehearse(token):
+    """Sai mot luot thi bo qua: cung mot cau hoi hai lan, 4B thinh thoang van viet khac di."""
+    for part, turns in REHEARSAL.items():
+        print("\rDiễn tập, phần %s                    " % part, end="", flush=True)
+        right = 0
+        for name, version in turns:
+            q = rag.QUESTIONS[name]
+            answers = ask(q[version], token)
+            right += rag.passed(q, slip_of(answers), [answer["text"] for answer in answers if answer["fn"] == "SEARCH"])
+        if right < len(turns) - 1:
+            sys.exit("\nDiễn tập chỉ đúng %d trên %d lượt ở phần %s nên chưa hỏi cổng; có lẽ phần đó còn chạy bản cũ. %s, rồi chạy lại lệnh này."
+                     % (right, len(turns), part, RESTART[part]))
+
+
 def slip_of(answers):
     """Cau tra loi cua tro ly, doi ve dang phieu cua spike.py de cham bang cung mot luat."""
     return [{"fn": answer.get("fn"), "project": answer.get("projectName"),
@@ -87,18 +123,15 @@ def doubtful(q, answers):
 
 
 def main():
-    commit, env, token = locked_commit(), connect([MODELS[0], EMBED]), log_in()
+    commit, env, token = locked_commit(), connect([ollama.MODEL, EMBED]), log_in()
     wait_for_vectors(token)
+    rehearse(token)
     rows = []
     for version in VERSIONS:
         for index, q in enumerate(test, 1):
             print("\rHỏi bản %s: câu %d/%d            " % (VERSIONS[version], index, len(test)), end="", flush=True)
             start = time.perf_counter()
-            try:
-                answers = api("/api/ai/chat", {"question": q[version]}, token)["answers"]
-            except urllib.error.HTTPError as error:
-                sys.exit("\nTrợ lý không trả lời được: %s. Xem worker và Ollama còn chạy không."
-                         % json.load(error).get("code", error.code))
+            answers = ask(q[version], token)
             rows.append({"id": q["id"], "type": q["type"], "version": version, "seconds": time.perf_counter() - start,
                          "answers": answers, "ok": passed(q, answers), "doubtful": passed(q, answers) and doubtful(q, answers)})
 
@@ -107,7 +140,7 @@ def main():
         return sum(mine), len(mine)
 
     seconds, traps = [row["seconds"] for row in rows], ("FAR_TRAP", "NEAR_TRAP")
-    lines = ["Hỏi thẳng trợ lý của PIS %d câu chấm điểm, máy chấm." % len(test), "",
+    lines = ["Hỏi thẳng trợ lý của PIS (%s) %d câu chấm điểm, máy chấm." % (ollama.MODEL, len(test)), "",
              "| Loại câu | Có dấu | Không dấu |", "|---|---|---|"]
     lines += ["| %s | %s |" % (title, " | ".join("%d trên %d" % count(version, (kind,)) for version in VERSIONS)) for kind, title in KINDS.items()]
     lines += ["| **Tổng** | %s |" % " | ".join("%d trên %d" % count(version) for version in VERSIONS), "",

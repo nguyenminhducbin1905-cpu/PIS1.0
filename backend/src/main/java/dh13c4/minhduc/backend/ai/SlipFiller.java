@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
  * Dien phieu cho mot cau hoi (SRS H1 den H3): Java viet du chu viet tat va cat cau hai y, 4B chon ham, Java kiem lai,
  * dien thoi gian roi ghep.
  *
- * <p>Tung buoc giong het fill, with_time va one_by_one trong experiment/spike.py, cach da do o buoc 3.
+ * <p>Tung buoc giong het fill, with_time va one_by_one trong experiment/spike.py, cach da do (experiment/README.md).
  */
 @Component
 class SlipFiller {
@@ -39,6 +39,10 @@ class SlipFiller {
             }
         }
         List<SlipCall> whole = route(expanded, projects, today, run);
+        if (whole.size() > 1) {
+            // Hai y ma Java khong cat duoc: dua ca cau cho 4B viet cau tra loi thi no hay lan sang y kia.
+            return whole.stream().map(SlipCall::askedByKeyword).toList();
+        }
         return whole.isEmpty() ? List.of(SlipCall.NONE) : whole;
     }
 

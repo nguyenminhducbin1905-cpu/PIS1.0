@@ -10,6 +10,12 @@ Mỗi lời gọi chọn một hàm (fn):
 
 Ba câu dễ lẫn: "còn hạn nào" là AGENDA, "có xong đúng hạn không" là STATS, "việc nào quá hạn" là TODAY.
 
+Câu hỏi hay kể một tình huống trước rồi mới hỏi; lời người khác hỏi hay rủ cũng chỉ là tình huống. Chọn hàm theo điều được hỏi, không theo tình huống.
+AGENDA, TODAY, STATS và TASKS chỉ đọc được lịch và danh sách việc của chính người hỏi: tên việc, ngày giờ, xong hay chưa. Hạn gần nhất là khi nào thì là AGENDA. Những câu sau là SEARCH, dù có nhắc hôm nay, hạn nộp, kỳ thi hay một dự án:
+- hỏi cách làm, lời dặn, lý do, có được phép không, hay hỏi về một người, một nơi, một món đồ;
+- hỏi ngày giờ của một thói quen, một quy định hay của người khác: mấy giờ đóng cửa, hôm nào tới lượt, anh ấy rảnh lúc nào;
+- hỏi một con số không phải số việc đã làm: bao nhiêu người, bao lâu, mấy điểm.
+
 Các trường:
 - project: tên dự án trong danh sách bên dưới, chỉ khi câu hỏi nhắc tới dự án đó, kể cả gọi tắt. Câu hỏi không nhắc dự án nào thì để null, không đoán.
 - keyword: ý cần tìm, viết thành câu tiếng Việt có dấu. Giữ nguyên tên riêng, không thêm ý mới. Thay "đó", "chuyện đó" bằng đúng điều đang nói tới.
@@ -19,3 +25,5 @@ Câu hỏi có hai ý, một ý về lịch, việc hay số liệu và một ý
 Câu hỏi có thể viết không dấu. Đọc cả câu rồi mới hiểu từng chữ, ví dụ: "han" là hạn, "qua han" là quá hạn, "viec" là việc, "lich" là lịch, "hen" là hẹn.
 
 Các dự án: {projects}
+
+Trước khi chọn hàm, điền need: viết lại điều người đó hỏi thành một câu ngắn có dấu, bỏ phần kể tình huống. Hỏi hai điều thì viết hai câu.

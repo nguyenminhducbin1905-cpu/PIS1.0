@@ -403,7 +403,7 @@ Hỏi bằng câu bình thường về việc, lịch, số liệu và những �
 **Một câu hỏi đi qua** (gói `ai/`):
 1. `ChatService`: ba lệnh và câu xã giao thì trả lời luôn bằng `TelegramAnswers`, như bot Telegram; "nhớ giúp tôi là…" thì `RememberRequest` tách ra điều cần nhớ. Cả hai không cần AI.
 2. `QuestionReader` viết đủ chữ viết tắt, cắt câu hai ý và đọc ngày. Đây là bản Java của `experiment/reader.py`: `QuestionReaderTest` chạy đúng các bài trong `experiment/reader.json`, nên sửa luật đọc thì sửa cả hai nơi.
-3. `SlipFiller` nhờ worker (`AiWorker`) hỏi 4B chọn hàm và Project, kiểm lại phiếu rồi điền ngày.
+3. `SlipFiller` nhờ worker (`AiWorker`) hỏi 4B chọn hàm và Project, kiểm lại phiếu rồi điền ngày. 4B viết lại điều được hỏi trước khi chọn, worker bỏ dòng đó.
 4. `WorkAnswers` lấy số liệu và ghép câu trả lời. Cách ghi từng dòng (`today/WorkText`) dùng chung với bot Telegram.
 5. Riêng hàm `SEARCH` thì `SearchAnswers` làm: `PassageStore` đọc các đoạn chữ kèm độ giống, `PassageRanking` chọn tối đa 8 đoạn đáng đọc nhất (theo nghĩa, cộng thêm một chút cho đoạn trùng chữ), rồi 4B viết một dòng nháp và câu trả lời từ các đoạn đó, worker bỏ dòng nháp, và Java so chữ của câu trả lời với từng đoạn để ghi nguồn. Không đoạn nào đủ gần thì trả lời không biết, không hỏi 4B. 4B không kịp viết thì trang hiện nguyên các đoạn đó. `PassageRanking` là bản Java của `experiment/rag.py`: hai bên cùng qua các bài trong `experiment/ranking.json`.
 6. `AiLog` ghi một dòng vào `ai.ai_log`: kết cục, hàm, số token, thời gian. Không có nội dung câu hỏi.
@@ -412,7 +412,7 @@ Hỏi bằng câu bình thường về việc, lịch, số liệu và những �
 
 **Giao diện** (`frontend/src/features/assistant/`, trang **Trợ lý** `/assistant`, phần Memory ở `/assistant?view=memory`). Mỗi câu hỏi là một mutation của TanStack Query được giữ lại, nên cuộc trò chuyện vẫn còn khi đổi trang và hết khi tải lại trang hoặc đăng xuất. Câu báo cho từng mã lỗi ở `assistant-view.ts`.
 
-**Test:** `ChatControllerTest` chạy từ API tới `pis_test` với worker giả trên localhost (`FakeWorker`) và so câu trả lời với API của web. `EmbeddingSyncTest` và `EmbeddingAfterSaveTest` giữ vector khớp với dữ liệu. `WorkerPromptTest` giữ prompt điền phiếu của worker giống từng chữ bản đã đo trong `experiment/`.
+**Test:** `ChatControllerTest` chạy từ API tới `pis_test` với worker giả trên localhost (`FakeWorker`) và so câu trả lời với API của web. `EmbeddingSyncTest` và `EmbeddingAfterSaveTest` giữ vector khớp với dữ liệu. `WorkerPromptTest` giữ lời nhắc của worker khớp với phần Java. Muốn sửa lời nhắc thì đo lại trước (`experiment/README.md`).
 
 **Xem AI chạy nhanh hay chậm, hay hỏng vì gì:**
 ```powershell
@@ -596,7 +596,7 @@ Worker là chương trình Python (FastAPI) chuyên gọi mô hình: Ollama, sau
 | Biến | Laptop | Máy chủ |
 |---|---|---|
 | `OLLAMA_URL` | `http://host.docker.internal:11434`: cổng 11434 của chính laptop, nối sang máy bàn bằng đường hầm SSH | `http://10.0.0.1:11434`: gọi thẳng máy bàn qua mạng riêng |
-| `AI_MODEL` | mặc định `qwen3:4b-instruct` | như laptop |
+| `AI_MODEL` | mặc định `qwen3.5:4b`; đổi thì sửa theo `app.ai.min-similarity` | như laptop |
 
 Hai file Compose đã đặt sẵn `OLLAMA_URL`. App tìm worker qua `APP_AI_WORKER_URL`: laptop mặc định `http://127.0.0.1:8000`, máy chủ đặt trong `docker-compose.prod.yml`.
 

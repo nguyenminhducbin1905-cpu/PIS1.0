@@ -13,15 +13,14 @@ Dùng cho Spike (bước 3), kiểm sau khi làm chat và Memory (bước 6, 7) 
 | `questions/test.json` | 30 câu hỏi để chấm |
 | `questions/search.json` | 40 câu để so ba cách tìm |
 | `questions/hard.json` | 10 việc khó để chấm mù Claude với mô hình 4B |
-| `questions/tuning.json` | 40 câu chọn ngưỡng, 50 câu chỉnh prompt và các ví dụ trong prompt. **Không dùng để chấm** |
+| `questions/tuning.json` | 40 câu chọn ngưỡng, 50 câu chỉnh prompt và 14 ví dụ đầu tiên của prompt. **Không dùng để chấm** |
 | `asks/practice.json` | 51 câu luyện cho [câu hỏi hai ý](#câu-hỏi-hai-ý). Soạn sau khi khóa nên để ngoài `questions/`. **Không dùng để chấm** |
 | `asks/test.json` | 20 câu mới do người khác viết (24/12/2026), để chấm cách xử lý câu hai ý đã chọn |
 | `asks/answers.json` | 44 câu luyện khó cho phần trả lời từ Memory, soạn sau khi cổng bước 7 chưa đạt. **Không dùng để chấm** |
 | `asks/confirm.json` | 24 tin nhắn viết từ tình huống cho sẵn, dùng một lần để kiểm lại cách trả lời được chọn. Đã dùng xong, từ nay chỉ để luyện |
 | `asks/mixed.json` | 60 câu luyện đủ loại như bộ chấm, soạn cho [vòng luyện cuối](#vòng-luyện-cuối). **Không dùng để chấm** |
-| `asks/confirm2.json` | 24 tình huống để một người khác viết thành tin nhắn, kèm đáp án viết trước. Dùng một lần để kiểm lại cách được chọn ở vòng luyện cuối |
-| `prompts/slip.txt` | Prompt điền phiếu. Sửa ở đây khi chỉnh prompt |
-| `prompts/asks.txt` | Đoạn thêm vào `slip.txt` khi thử cách 4B chép các ý ra trước (lệnh 7) |
+| `asks/confirm2.json` | 24 tin nhắn của người viết thứ hai, tình huống và đáp án viết trước, dùng một lần để kiểm lại cách được chọn ở vòng luyện cuối. Đã dùng xong, từ nay chỉ để luyện |
+| `../worker/app/prompts/` | Lời nhắc điền phiếu và lời nhắc trả lời của PIS. Script ở đây gọi thẳng mã của worker, nên không có bản chép nào |
 | `ranking.json` | Bài kiểm của cách tìm trong `rag.py`. Lớp Java `PassageRanking` cũng phải qua đúng các bài này |
 | `reader.py` | Phần Java làm trước khi hỏi 4B: viết đủ chữ viết tắt, đọc khoảng thời gian và đếm số ý được hỏi (SRS H3) |
 | `reader.json` | Bài kiểm của `reader.py`. Lớp Java `QuestionReader` cũng phải qua đúng các bài này |
@@ -30,7 +29,7 @@ Dùng cho Spike (bước 3), kiểm sau khi làm chat và Memory (bước 6, 7) 
 | `blind.py` | Chấm mù Claude với mô hình trong nhà |
 | `results/` | Kết quả đo, mỗi lần chạy hai file `.md` và `.json`. Commit cùng dự án |
 | `seed.py` | Nạp `work.json` và `memories.json` vào database riêng `pis_exp`. Phần nào đã có thì giữ nguyên |
-| `rag.py` | Đo cách tìm và cách trả lời của hàm `SEARCH` trên các bộ câu luyện. Xem hai mục [Chọn cách tìm và cách trả lời](#chọn-cách-tìm-và-cách-trả-lời) và [Chọn lại cách trả lời](#chọn-lại-cách-trả-lời-sau-khi-cổng-bước-7-chưa-đạt) |
+| `rag.py` | Đo cách tìm và cách trả lời của hàm `SEARCH` trên các bộ câu luyện. Xem hai mục [Chọn cách tìm và cách trả lời](#chọn-cách-tìm-và-cách-trả-lời) và [Vòng luyện cuối](#vòng-luyện-cuối) |
 | `lab.py` | Để mở một cửa sổ cho Claude tự thử các cách hỏi 4B: đọc việc trong `lab/`, hỏi Ollama, ghi kết quả, không làm gì khác. Chỉ để dò; số đưa vào khóa luận do `rag.py` và `chat.py` đo |
 | `chat.py` | Hỏi thẳng trợ lý của PIS đang chạy 30 câu chấm điểm: cổng của bước 6 và 7. Xem mục [Nạp vào PIS](#nạp-vào-pis) |
 
@@ -107,10 +106,9 @@ Cần Python 3.10 trở lên (`python --version`; máy có nhiều bản thì th
 | 1 | `python experiment/spike.py slip` | Ngay | Prompt đã tốt chưa, sai ở câu nào (50 câu chỉnh prompt) |
 | 2 | `python experiment/spike.py search` | Ngay | Hàm `SEARCH` nên tìm bằng câu gốc, bằng từ khóa 4B viết, hay cả hai |
 | 3 | `python experiment/spike.py speed` | Ngay, lúc không ai chơi game | Bao lâu thì có chữ đầu tiên, tốn bao nhiêu VRAM, `bge-m3` nên nằm trên card hay trong RAM |
-| 4 | `python experiment/spike.py slip --official` | Sau khi khóa. Khoảng 15 phút | Mô hình nào điền phiếu đúng hơn trên 30 câu chấm điểm. Từ 24/12/2026 đo cả cách cũ lẫn cách mới cho câu hai ý, trên cả 20 câu mới |
+| 4 | `python experiment/spike.py slip --official` | Sau khi khóa. Khoảng 30 phút | Mô hình nào điền phiếu đúng hơn trên 30 câu chấm điểm. Từ 24/12/2026 đo cả cách cũ lẫn cách mới cho câu hai ý, trên cả 20 câu mới |
 | 5 | `python experiment/blind.py run` | Sau khi khóa, có khóa API Claude | Claude và mô hình trong nhà cùng làm 10 việc khó |
 | 6 | `python experiment/blind.py grade` | Sau lệnh 5 | Claude có thắng ít nhất 8/10 không |
-| 7 | `python experiment/spike.py ways` | Ngay, lúc không ai chơi game. Khoảng 25 phút | Câu hỏi hai ý nên điền phiếu theo cách nào. Chỉ dùng câu luyện |
 
 Thử lúc đang chơi game: `python experiment/spike.py slip --model <mô hình> --max 10`, rồi xem game có khựng không.
 
@@ -118,7 +116,7 @@ Thử lúc đang chơi game: `python experiment/spike.py slip --model <mô hình
 
 **Ai làm gì trong một phiếu:** Java viết đủ chữ viết tắt và đọc khoảng thời gian; 4B chọn hàm, chọn Project và viết từ khóa; Java ghép lại. Script làm đúng như vậy, nên số đo là của cả đường đi, không phải của riêng 4B.
 
-**Chỉnh prompt chỉ dựa vào lệnh 1 và 2.** Sửa `prompts/slip.txt` hoặc `slipExamples`, chạy lại, xem câu sai còn lại. Chỉnh xong trước khi khóa, vì `slipExamples` nằm trong `questions/`. Không sửa prompt sau khi đã xem kết quả lệnh 4; nếu buộc phải sửa thì chạy lại lệnh 4 cho cả hai mô hình và ghi vào báo cáo. Điểm yếu cần ghi vào báo cáo: người viết prompt và bộ chỉnh prompt (Claude) cũng soạn 20 trên 30 câu chấm điểm. Lệnh 4 vì vậy in thêm cột theo người viết.
+**Chỉnh prompt chỉ dựa vào lệnh 1 và 2.** Sửa `slip.txt` hoặc `slip_examples.json` trong `worker/app/prompts/`, chạy lại, xem câu sai còn lại. Chỉnh xong trước khi khóa. Không sửa prompt sau khi đã xem kết quả lệnh 4; nếu buộc phải sửa thì chạy lại lệnh 4 cho cả hai mô hình và ghi vào báo cáo. Điểm yếu cần ghi vào báo cáo: người viết prompt và bộ chỉnh prompt (Claude) cũng soạn 20 trên 30 câu chấm điểm. Lệnh 4 vì vậy in thêm cột theo người viết.
 
 Nhật ký chỉnh prompt. Mỗi ô là số câu đúng: có dấu / không dấu.
 
@@ -173,7 +171,7 @@ Vì câu hai ý yếu như vậy, cách điền phiếu cho loại câu này đ�
 
 "Mai mình có lịch gì, và cô dặn mang theo gì?" cần hai lời gọi: một cho lịch, một cho Memory. 4B hay chỉ điền lời gọi đầu. Điều này chỉ thấy rõ sau khi đo chính thức, nên nếu đổi cách điền phiếu thì là đổi **sau khi đã biết điểm**. Để kết quả vẫn đáng tin, làm đúng thứ tự sau:
 
-1. **Xong 24/12/2026.** Thử năm cách trên câu luyện bằng lệnh 7. Luật ghi sẵn ở dưới chọn cách 5.
+1. **Xong 24/12/2026.** Thử năm cách trên câu luyện bằng lệnh `spike.py ways` (đã bỏ khỏi mã, chạy lại được từ commit `203be06`). Luật ghi sẵn ở dưới chọn cách 5.
 2. **Xong 24/12/2026, commit `537609f`.** Chốt cách 5: hàm `asks()` trong `reader.py` và `one_by_one()` trong `spike.py`. Từ đây không sửa hai hàm đó, cũng không sửa prompt.
 3. **Xong 24/12/2026.** Người khác viết 20 câu mới từ tình huống cho sẵn: 15 câu hai ý và 5 câu hỏi nhiều vế về cùng một thứ. Claude dán nhãn, lưu vào `asks/test.json`, chưa chạy luật cắt hay mô hình trên các câu này. Khóa ở commit `9cc4c02`, trước khi đo.
 4. **Xong 24/12/2026.** Chạy lại lệnh 4, đúng một lần, cho cả hai mô hình. Lệnh này đo cách cũ và cách mới cạnh nhau. Bằng chứng chính là 20 câu mới; 30 câu chính thức dùng để so trước và sau. Kết quả: giữ cách 5, số liệu ở cuối mục này.
@@ -262,11 +260,11 @@ Bước 7 phải chọn sáu thứ cho hàm `SEARCH`: cách tìm, tìm theo ch�
 
 | Thứ tự | Lệnh | Ra gì |
 |---|---|---|
-| 1 | `python experiment/rag.py vectors` | `vectors.json`: phiếu của các câu chưa có phiếu, vector của mọi đoạn và mọi câu tìm. Khoảng 15 phút. Tạo lại lúc nào cũng được nên không commit |
-| 2 | `python experiment/rag.py search` | Bảng so bốn cách tìm trên từng bộ câu luyện, và ngưỡng (luật 4). Dùng `vectors.json`, không cần Ollama |
+| 1 | `python experiment/rag.py vectors` | `vectors.json`: phiếu của mọi câu luyện, vector của mọi đoạn và mọi từ khóa. Khoảng 20 phút. Tạo lại lúc nào cũng được nên không commit |
+| 2 | `python experiment/rag.py search` | Bảng so bốn cách tìm trên từng bộ câu luyện, và ngưỡng đang dùng giữ, chặn được những gì. Dùng `vectors.json`, không cần Ollama |
 | 3 | `python experiment/rag.py answers` | Trên các bộ câu luyện, trọn đường đi đúng bao nhiêu lượt (chấm như cổng) và nguồn có đúng không. Đo đúng cách PIS đang dùng, bằng chính mã của worker. Khoảng 15 phút, lúc không ai chơi game |
 
-Chạy liền một mạch: `python experiment/rag.py vectors search answers`. Các số ở mục này đo ngày 24/12/2026. Lần so cách viết một đoạn (luật 3) và luật 6 chạy lại được từ commit `d17acf3`; `rag.py` bây giờ đo cách chọn ở mục sau.
+Chạy liền một mạch: `python experiment/rag.py vectors search answers`. Các số ở mục này đo ngày 24/12/2026. Lần so cách viết một đoạn (luật 3) và luật 6 chạy lại được từ commit `d17acf3`; `rag.py` bây giờ đo cách PIS đang dùng, chọn ở [Vòng luyện cuối](#vòng-luyện-cuối).
 
 **Luật chọn, viết ngày 24/12/2026, trước khi có vector và trước khi 4B viết câu trả lời nào.** Một lượt là một câu, một bản, một mô hình. Hơn kém nhau không quá 5 lượt thì coi là hòa, như các lần chọn trước.
 
@@ -410,6 +408,64 @@ Luyện lại trên `asks/answers.json`: 30 câu có đáp án, hỏi bằng ch�
 7. **Kiểm lại đúng một lần trên 24 tin mới** do một người chưa viết đợt nào viết, đo cùng lúc với cách đang dùng (commit `51e80a2`). Tình huống và đáp án nằm sẵn trong `asks/confirm2.json`, cùng cơ cấu với bộ chấm trừ bẫy xa: 6 câu cần số liệu, 7 cần Memory, 6 cần cả hai, 5 bẫy gần. **Hơn từ 3 lượt trở lên trên 48 thì dùng cách mới, không thì giữ cách đang dùng.** Lần trước đặt "hơn là dùng", nên hơn một lượt cũng thành đổi.
 8. **Hỏi cổng lần hai, đúng một lần,** bằng cách còn lại sau luật 7. Sau đó chạy lại lệnh 4 cho cả hai mô hình, như đã đặt ra khi khóa prompt. Đạt hay không cũng không sửa nữa: giữ cách tốt nhất và báo đúng số.
 
+**Điều luật quên nói, thêm ngày 25/12/2026,** khi mới có phiếu và chưa có câu trả lời nào: đổi lời nhắc thì từ khóa đổi theo, nên ngưỡng độ giống tính lại bằng cách cũ sẽ nhảy từ khoảng 0,5 lên 0,59. Ở mức đó, 37 trên 251 lượt có đáp án của `qwen3.5:4b` bị chặn trước khi tới 4B, vì 40 câu chọn ngưỡng dễ hơn hẳn các bộ soạn sau. Vì vậy giữ nguyên hai ngưỡng đang dùng, 0,480 và 0,503.
+
+**Kết quả luật 3, lời nhắc điền phiếu** (25/12/2026, đo bằng `lab.py`). Số phiếu dùng được trên 538 lượt, có dấu + không dấu; trong ngoặc là riêng 130 lượt chỉ cần số liệu.
+
+| Bản | `qwen3.5:4b` | `qwen3:4b-instruct` |
+|---|---|---|
+| (a) đang dùng | 250 + 213 = 463 (111) | 249 + 228 = 477 (113) |
+| (b) thêm luật và chín ví dụ | 254 + 217 = 471 (118) | **257 + 235 = 492 (112)** |
+| (c) thêm một dòng nháp | 247 + 230 = 477 (107) | không đo, vì (d) không hơn (b) |
+| (d) cả hai | 254 + 240 = 494 (116) | 250 + 226 = 476 (103) |
+| Bản sửa thêm | **261 + 250 = 511 (120)** | 258 + 236 = 494 (108) |
+
+* **Bản sửa thêm** viết rõ hơn bốn chỗ và thêm bốn ví dụ: lời người khác hỏi hay rủ cũng chỉ là tình huống; hạn gần nhất là khi nào thì là `AGENDA`; giờ giấc của một thói quen, một quy định hay của người khác là `SEARCH`; một con số không phải số việc đã làm cũng là `SEARCH`. Với `qwen3.5:4b` thì sửa từ (d), với `qwen3:4b-instruct` thì sửa từ (b).
+* **Dòng nháp giúp mô hình này mà hại mô hình kia.** `qwen3:4b-instruct` viết lại câu hỏi xong thì hay chọn nhầm hàm số liệu hơn. Bản sửa thêm của nó hòa với (b) và mất 5 lượt câu số liệu so với (a), nên luật loại.
+
+**Kết quả luật 4, khâu trả lời.** Số lượt đúng trọn đường trên 538 lượt, mỗi mô hình dùng lời nhắc điền phiếu vừa chọn.
+
+| Cách trả lời | `qwen3.5:4b` | `qwen3:4b-instruct` |
+|---|---|---|
+| Như đang dùng | 242 + 205 = 447 | 236 + 186 = 422 |
+| **Câu hai ý Java không cắt được thì hỏi 4B bằng từ khóa** | **245 + 204 = 449** | **240 + 187 = 427** |
+| Thêm hai ví dụ bẫy | 246 + 204 = 450 | 236 + 183 = 419 |
+
+* **Hỏi bằng từ khóa: dùng.** Sửa được 9 lượt, làm hỏng 2, cộng cả hai mô hình.
+* **Hai ví dụ bẫy: không dùng.** Hơn 3 lượt ở mô hình này, kém 3 lượt ở mô hình kia.
+
+**Kết quả luật 5: dùng `qwen3.5:4b`,** đủ cả ba điều.
+
+| Điều kiện | `qwen3.5:4b` | `qwen3:4b-instruct` |
+|---|---|---|
+| 128 câu soạn sau cổng lần một, có dấu: phải hơn quá 5 | 114 | 105 |
+| 269 câu luyện, có dấu: không kém quá 5 | 245 | 240 |
+| 269 câu luyện, không dấu: không kém quá 5 | 204 | 187 |
+| 60 câu bẫy có dấu: đúng ít nhất 54 | 56 | 58 |
+
+Trên cùng 538 lượt, cách đang dùng (commit `51e80a2`) đúng 230 + 182 = 412, cách mới đúng 449. Chỉ cách mới đúng: 68 lượt; chỉ cách đang dùng đúng: 31.
+
+**Kết quả luật 6: 8,5 giây,** trong mốc 10 giây. Đó là câu đầu tiên sau lúc nghỉ, ở giữa của năm lần: 6,2 giây cho phiếu, 1,9 giây cho câu trả lời, cộng 0,5 giây đổi từ khóa thành vector (lấy từ lệnh 3). Lần lâu nhất 10,9 giây. Khi mô hình đang thức, tính từ thời gian của từng lời gọi, nửa số câu luyện xong trong 3,4 giây và 95% xong trong 5,7 giây. `qwen3:4b-instruct` mất 7,4 giây sau lúc nghỉ.
+
+**Kết quả luật 7, kiểm lại trên tin nhắn của người viết thứ hai** (25/12/2026, `asks/confirm2.json`). Rà nhãn theo câu chữ trước khi đo: V6 hỏi cả lịch lẫn buổi chưa tập nên nhận thêm phiếu hai lời gọi; V24 ("mk wifi là gì") không nhắc quán nào nên không còn là câu bẫy, bỏ ở cả hai cách. Còn 23 tin, 46 lượt; mỗi ô: có dấu + không dấu.
+
+| Tin nhắn | Đang dùng | Cách mới |
+|---|---|---|
+| 6 tin cần số liệu | 5 + 3 | 6 + 4 |
+| 7 tin cần Memory | 5 + 4 | 6 + 4 |
+| 6 tin cần cả hai | 2 + 3 | 4 + 4 |
+| 4 tin bẫy | 4 + 3 | 4 + 2 |
+| **Cộng** | **16 + 13 = 29** | **20 + 14 = 34** |
+
+* **Hơn 5 lượt, luật đòi 3, nên dùng cách mới.**
+* **Là dấu hiệu tốt, chưa phải bằng chứng chắc.** Chỉ cách mới đúng 11 lượt, chỉ cách đang dùng đúng 6 lượt (kiểm định dấu hai phía, p = 0,33). Khoảng tin cậy 95% (Wilson) của bản có dấu: 20/23 là 68 đến 95%, 16/23 là 49 đến 84%. Cổng đòi 25/30, tức 83%.
+
+**Cách mới đã đưa vào PIS:** mô hình `qwen3.5:4b`, ngưỡng 0,503, lời nhắc điền phiếu bản sửa thêm của mô hình đó, và hỏi bằng từ khóa khi phiếu của cả câu có hai lời gọi. `spike.py` và `rag.py` nay gọi thẳng mã của worker. Cho PIS thật (Java và worker) trả lời lại 584 lượt này bằng đúng những gì mô hình đã viết lúc đo: 582 lượt ra y hệt, 2 lượt chỉ khác thứ tự của hai đoạn gần như bằng điểm nhau.
+
+**Chỗ còn yếu, để đọc kết quả cổng cho đúng.** Trên 269 câu luyện có dấu, cách mới sai 24 câu: 7 câu phiếu sai, 6 câu tìm không ra đoạn, 7 câu có đoạn mà 4B nói không biết hoặc viết sai, 4 câu bẫy mà nó lấy đoạn gần đó. Bản không dấu sai 65 câu.
+
+**Hỏi lại cùng một câu chưa chắc ra đúng câu trả lời cũ,** dù nhiệt độ bằng 0: trong 38 lời gọi đo hai lần, 4 lần câu chữ khác đi, có một lần `qwen3:4b-instruct` đổi hẳn từ không biết sang trả lời được. Vì vậy hơn kém 1 hay 2 lượt không có nghĩa gì.
+
 ## Luật khóa
 
 * Chốt `reader.py` và prompt trước, rồi mới rà nhãn thời gian của `test.json` theo SRS H3. Làm ngược lại thì thành chỉnh công cụ theo đề thi. Đã rà ngày 23/12/2026, sau khi chốt: khớp cả 30 câu. Rà lại cùng ngày sau khi thay 10 câu: vẫn khớp cả 30, hai bản.
@@ -446,9 +502,11 @@ python experiment/seed.py
 python experiment/chat.py
 ```
 
-Script tự mở đường hầm tới Ollama, chờ PIS đổi xong dữ liệu thành vector, hỏi 30 câu chấm điểm, mỗi câu hai bản, rồi chỉ in số câu đạt theo loại. Kết quả nằm trong `results/`.
+Script tự mở đường hầm tới Ollama, chờ PIS đổi xong dữ liệu thành vector, diễn tập, hỏi 30 câu chấm điểm, mỗi câu hai bản, rồi chỉ in số câu đạt theo loại. Kết quả nằm trong `results/`.
 
-* Câu thường đạt khi đủ các ý trong `facts`; câu cần dữ liệu công việc thì phiếu cũng phải đúng. Câu bẫy đạt khi trả lời không biết.
+* **Diễn tập** là hỏi tám lượt câu luyện mà bản cũ của worker hoặc của backend trả lời sai. Sai quá một lượt ở phần nào thì script dừng, chưa hỏi câu chấm nào, và nói phải khởi động lại phần đó: cổng chỉ hỏi một lần, nên không được hỏi nhầm bản cũ.
+* **Mất kết nối hoặc quá giờ** thì script chờ 20 giây rồi hỏi lại đúng câu đó, tối đa hai lần nữa: đó là lỗi của đường truyền, không phải câu trả lời sai. Vẫn hỏng thì script dừng mà không in điểm nào, nên chạy lại từ đầu không tính là hỏi hai lần.
+* **Cách chấm:** câu thường đạt khi đủ các ý trong `facts`; câu cần dữ liệu công việc thì phiếu cũng phải đúng. Câu bẫy đạt khi trả lời không biết.
 * **Đây là máy chấm, chỉ để biết đi tiếp được chưa.** Máy không nhận ra một ý sai nằm cạnh ý đúng, nên in thêm số lượt cần người đọc lại: có chữ trong `watch`, hoặc 4B viết một con số không có trong nguồn. Điểm trong khóa luận là điểm chấm tay, theo mục [Chấm 30 câu](#chấm-30-câu), ở bước 8.
 * Cổng của bước 6: 7 trên 7 câu cần dữ liệu công việc ở cả hai bản. Cổng của bước 7: 25 trên 30 câu và 9 trên 10 câu bẫy, bản có dấu.
 

@@ -1,5 +1,5 @@
 {
-  "note": "Câu luyện cho câu hỏi hai ý, soạn ngày 24/12/2026, sau khi đã biết điểm chính thức. KHÔNG dùng để chấm. slips như trong test.json. relevant: nguồn phải nằm trong 5 đoạn đầu tìm được. exampleAsks: các ý của từng ví dụ trong slipExamples, theo đúng thứ tự. facts (thêm trước khi 4B viết câu trả lời nào): ý phải có trong câu trả lời tìm từ relevant, của các câu ở đây và của 20 câu chọn ngưỡng có đáp án; mỗi ý là một danh sách cách viết được chấp nhận.",
+  "note": "Câu luyện cho câu hỏi hai ý, soạn ngày 24/12/2026, sau khi đã biết điểm chính thức. KHÔNG dùng để chấm. slips như trong test.json. relevant: nguồn phải nằm trong 5 đoạn đầu tìm được. facts (thêm trước khi 4B viết câu trả lời nào): ý phải có trong câu trả lời tìm từ relevant, của các câu ở đây và của 20 câu chọn ngưỡng có đáp án; mỗi ý là một danh sách cách viết được chấp nhận.",
   "questions": [
     {"id": "D1", "text": "sáng thứ 5 t có lịch gì vậy, mà họp với anh Tuấn thì nên gói trong bao lâu", "plain": "sang thu 5 t co lich gi vay, ma hop voi anh tuan thi nen goi trong bao lau", "slips": [[{"fn": ["AGENDA"], "date": "2026-12-17"}, {"fn": ["SEARCH"]}]], "relevant": ["memory:53"]},
     {"id": "D2", "text": "hồ sơ xin việc còn những việc gì rồi chị Mai nhận giấy tờ dạng nào ấy nhỉ", "plain": "ho so xin viec con nhung viec gi roi chi mai nhan giay to dang nao ay nhi", "slips": [[{"fn": ["TASKS"], "project": ["Hồ sơ xin việc"]}, {"fn": ["SEARCH"]}]], "relevant": ["memory:61"]},
@@ -66,21 +66,5 @@
     "D26": [["trong năm"]], "D27": [["một tiếng", "1 tiếng", "một giờ", "1 giờ"]], "D28": [["tầng 4"]], "D29": [["đặt câu hỏi"]], "D30": [["thứ Tư"], ["Chủ nhật"]],
     "D31": [["trên máy"]], "D36": [["lễ tân"], ["mỗi tháng", "hằng tháng", "hàng tháng", "đầu tháng", "một tháng", "1 tháng"]], "D38": [["hai quyển", "2 quyển", "hai cuốn", "2 cuốn"], ["xanh"]], "D43": [["ngày 5"]], "D46": [["bạc xỉu"]],
     "D51": [["Quân"]]
-  },
-  "exampleAsks": [
-    ["Hôm nay còn việc gì, việc nào trễ?"],
-    ["Việc nào trễ rồi?"],
-    ["Tháng trước xong bao nhiêu việc?"],
-    ["Gần đây mình có hay dời hạn không?"],
-    ["Tháng này mình tiêu hết bao nhiêu tiền?"],
-    ["Cô hướng dẫn thích nhận báo cáo kiểu gì?"],
-    ["Đi phỏng vấn nên mặc gì?"],
-    ["Tuần này có hạn gì với cô?", "Cô hướng dẫn muốn nhận bài kiểu gì?"],
-    ["Tuần sau có họp nhóm không?", "Nhóm hay họp ở đâu?"],
-    ["Dự án khóa luận có những task nào?"],
-    ["Hồ sơ xin việc làm tới đâu rồi?"],
-    ["Tuần này dự án khóa luận còn hạn gì?"],
-    ["Tuần sau có hạn nộp gì không?"],
-    ["Thứ Sáu này mình có gì?"]
-  ]
+  }
 }

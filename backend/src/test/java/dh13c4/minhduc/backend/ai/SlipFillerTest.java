@@ -76,6 +76,26 @@ class SlipFillerTest {
         assertThat(asked).containsExactly("mai có lịch gì", "cô Hạnh dặn gì");
     }
 
+    /** "Voi" khong chac noi hai y nen Java khong cat; 4B tu tach duoc thi tu khoa moi la phan duoc hoi. */
+    @Test
+    void twoTopicsJavaCannotSplitAreAnsweredByKeyword() {
+        String question = "cho mình xem lịch ngày mai với cỡ áo của Vy";
+        slips.put(question, List.of(call("AGENDA"), search("áo của Vy cỡ mấy")));
+
+        assertThat(fill(question)).containsExactly(
+                new SlipCall(AiFunction.AGENDA, null, null, span("2026-12-17", "2026-12-17"), null),
+                new SlipCall(AiFunction.SEARCH, null, "áo của Vy cỡ mấy", null, "áo của Vy cỡ mấy"));
+        assertThat(asked).containsExactly(question);
+    }
+
+    @Test
+    void oneTopicIsAnsweredTheWayItWasAsked() {
+        slips.put("mua áo cho Vy lấy size nào", List.of(search("áo của Vy cỡ mấy")));
+
+        assertThat(fill("mua áo cho Vy lấy size nào")).containsExactly(
+                new SlipCall(AiFunction.SEARCH, null, "áo của Vy cỡ mấy", null, "mua áo cho Vy lấy size nào"));
+    }
+
     @Test
     void twoHalvesOfOneTopicFallBackToTheWholeQuestion() {
         slips.put("mai họp với ai", List.of(call("AGENDA")));

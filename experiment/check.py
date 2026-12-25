@@ -107,8 +107,8 @@ expect(rehearsed <= known and not rehearsed & scoring, "Cau luyen soan sau dung 
 expect(not {r for q in reworded + confirm + mixed for r in q.get("relevant", [])} & {r for q in final for r in q.get("relevant", [])},
        "24 tin dot 2 dung lai Memory da luyen")
 scored = [(q["id"], strip_marks(q["text"])) for q in test + search + fresh]
-shown = json.loads((HERE.parent / "worker" / "app" / "prompts" / "answer_examples.json").read_text(encoding="utf-8"))
-others = [(q["id"], strip_marks(q["text"])) for q in training + rehearsal if "text" in q] + [("vi du prompt", strip_marks(e["question"])) for e in tuning["slipExamples"] + shown]
+shown = [example for name in ("slip", "answer") for example in load("../worker/app/prompts/%s_examples.json" % name)]
+others = [(q["id"], strip_marks(q["text"])) for q in training + rehearsal if "text" in q] + [("vi du prompt", strip_marks(e["question"])) for e in shown]
 for index, (name, text) in enumerate(scored):
     for other, other_text in scored[index + 1:] + others:
         expect(SequenceMatcher(None, text, other_text).ratio() < 0.85, "%s gan trung voi %s: %s" % (name, other, other_text))
@@ -120,7 +120,6 @@ expect(set(practice["facts"]) == set(answerable), "facts cua cau luyen khong kho
 for name, facts in practice["facts"].items():
     for ways in facts:
         expect(any(way.lower() in sources()[r].lower() for way in ways for r in answerable.get(name, [])), "%s: khong thay %s trong nguon" % (name, ways))
-expect([len(asked) for asked in practice["exampleAsks"]] == [len(e["calls"]) for e in tuning["slipExamples"]], "exampleAsks khong khop slipExamples")
 
 # Viec kho: ngu canh khong duoc chua truong khong gui cho Claude (SRS H9)
 private = [m["text"] for m in memories] + [t["description"] for t in work["tasks"] if "description" in t]
