@@ -3,7 +3,7 @@
   python experiment/compare.py ask         hoi ca ba cau hinh, moi cau hai ban, moi ban ba lan (khoang 30 phut)
   python experiment/compare.py search      so cac cach tim tren 40 cau cua search.json (khoang 2 phut)
   python experiment/compare.py sheet       gop cac cau tra loi giong nhau, giau cau hinh, ghi trang cham
-  python experiment/compare.py settle      trang chot cac bai ma hai nguoi cham khac nhau
+  python experiment/compare.py settle      trang de hai nguoi cham cung doc lai cac bai can chot (luat 6)
   python experiment/compare.py report      bang so lieu, tinh tu ma cua nguoi cham
 
 Luat viet truoc khi do: README.md, muc "Ba cau hinh cua khoa luan". Cham chua xong thi dung mo compare-answers.jsonl, vi trong
@@ -22,7 +22,7 @@ from math import comb, sqrt
 from statistics import median, quantiles
 
 import rag
-from chat import KINDS, UNKNOWN, UNWRITTEN, Pis, passed
+from chat import KINDS, UNKNOWN, UNWRITTEN, Pis, complete, passed
 from check import HERE, memories, memory_text, search as search_set, test
 from reader import expand
 from spike import EMBED, RESULTS, VERSIONS, connect, embed, guarded, locked_commit, save, unload
@@ -169,11 +169,11 @@ def graded():
 
 
 def page(name, title, rows, items, sheet, given=None):
-    """given: hai nhan da cham cua cac bai phai chot. Trang chi co cau hoi, dap an va cau tra loi, khong co cau hinh, ban hay lan chay."""
+    """given: cac bai phai doc lai (ham again). Trang chi co cau hoi, dap an va cau tra loi, khong co cau hinh, ban hay lan chay."""
     questions = {}
     for number, (key, parts) in enumerate(items, 1):
         if given is None or number in given:
-            questions.setdefault(key, []).append({"n": number, "parts": json.loads(parts), **({"given": given[number]} if given else {})})
+            questions.setdefault(key, []).append({"n": number, "parts": json.loads(parts), **({"given": given[number]} if given and given[number] else {})})
 
     def notes(q):
         """Ghi chu goc de doi chieu chi tiet thua: muc lam dap an, va moi muc ma cac cau tra loi dua vao, bat ke cau hinh."""
@@ -207,13 +207,28 @@ def codes(items, sheet):
     for who in "12":
         if len(marks.get(who, {})) != len(items):
             sys.exit("Người chấm %s mới chấm %d trên %d bài. Mã chép từ trang chấm để trong %s, mỗi mã một dòng." % (who, len(marks.get(who, {})), len(items), CODES.name))
-    apart = {number: (marks["1"][number], marks["2"][number]) for number in marks["1"] if marks["1"][number] != marks["2"][number]}
-    return marks, apart
+    return marks
+
+
+def again(items, marks):
+    """Cac bai phai doc lai theo luat 6, kem hai nhan neu hai nguoi khac nhau. Khong xet cau hinh.
+
+    Cung nhan thi van doc lai hai loai, chi o cau co dap an: cung ghi Sai, vi ca hai nguoi da ghi Sai cho cau noi khong biet; va nhan
+    trai voi may so chu ve viec da du y hay chua.
+    """
+    chosen = {}
+    for number, (key, parts) in enumerate(items, 1):
+        q, one, two = QUESTIONS[key], marks["1"][number], marks["2"][number]
+        if one != two:
+            chosen[number] = (one, two)
+        elif not trap(q) and (one == "S" or (one == "D") != complete(q, "\n".join(part["text"] for part in json.loads(parts)))):
+            chosen[number] = None
+    return chosen
 
 
 def settle(args):
     _, rows, _, items, name = graded()
-    page("settle", "Chốt các bài chấm khác nhau", rows, items, name, codes(items, name)[1])
+    page("settle", "Đọc lại để chốt", rows, items, name, again(items, codes(items, name)))
 
 
 # ---------- Bang so lieu ----------
@@ -239,17 +254,27 @@ def kappa(first, second):
 
 def report(args):
     first, rows, keys, items, name = graded()
-    marks, apart = codes(items, name)
-    if not set(apart) <= set(marks.get("chot", {})):
-        sys.exit("Còn bài hai người chấm khác nhau mà chưa chốt. Chạy: python experiment/compare.py settle")
-    label = {key: marks["chot"][number] if number in apart else marks["1"][number] for number, key in enumerate(items, 1)}
-    each = {}
-    for row, key in zip(rows, keys):
-        each.setdefault((row["config"], row["version"], row["id"]), []).append(label.get(key, "K"))
-    # Ba lan ba nhan khac nhau thi tinh la Sai
-    final = {key: next((one for one, times in Counter(found).items() if times * 2 > RUNS), "S") for key, found in each.items()}
+    marks = codes(items, name)
+    reread = again(items, marks)
+    apart = [number for number, given in reread.items() if given]
+    if not set(reread) <= set(marks.get("chot", {})):
+        sys.exit("Còn bài phải đọc lại mà chưa chốt. Chạy: python experiment/compare.py settle")
 
-    def good(config, version, q):
+    def labels(settled):
+        """Nhan cua tung bai: nhan chot o cac bai trong settled, con lai la nhan chung cua hai nguoi."""
+        return {key: marks["chot" if number in settled else "1"][number] for number, key in enumerate(items, 1)}
+
+    def finals(label):
+        each = {}
+        for row, key in zip(rows, keys):
+            each.setdefault((row["config"], row["version"], row["id"]), []).append(label.get(key, "K"))
+        # Ba lan ba nhan khac nhau thi tinh la Sai
+        return {key: next((one for one, times in Counter(found).items() if times * 2 > RUNS), "S") for key, found in each.items()}
+
+    label, strict = labels(reread), finals(labels(apart))
+    final = finals(label)
+
+    def good(config, version, q, final=final):
         return final[config, version, q["id"]] == ("K" if trap(q) else "D")
 
     def row_of(title, value):
@@ -274,9 +299,14 @@ def report(args):
             lost, won = (sum(good(x, version, q) and not good(y, version, q) for q in test) for x, y in ((before, after), (after, before)))
             chance = sign_test(won, lost)
             lines.append("| %s với %s | %d | %d | %s |" % (before, after, lost, won, "%.4f" % chance if chance >= 0.0001 else "dưới 0.0001"))
-    agreed = kappa(marks["1"], marks["2"])
-    lines += ["", "Hai người chấm khớp nhau ở %d trên %d bài, kappa của Cohen %.2f, tính trước khi chốt %d bài khác nhau. Câu từ chối đúng nguyên văn do máy ghi nhãn, không tính ở đây." % (
-        len(items) - len(apart), len(items), agreed, len(apart))]
+    agreed, same = kappa(marks["1"], marks["2"]), [number for number in reread if number not in apart]
+    lines += ["", "Hai người chấm khớp nhau ở %d trên %d bài, kappa của Cohen %.2f, tính trước khi đọc lại. Câu từ chối đúng nguyên văn do máy ghi nhãn, không tính ở đây." % (
+        len(items) - len(apart), len(items), agreed)]
+    lines += ["", "Cùng đọc lại %d bài (luật 6): %d bài khác nhãn, và %d bài cùng nhãn, trong đó %d bài đổi nhãn. Nếu chỉ chốt các bài khác nhãn như luật viết trước khi đo thì:" % (
+        len(reread), len(apart), len(same), sum(marks["chot"][number] != marks["1"][number] for number in same)), "", row_of("", str), "|---|---|---|---|"]
+    for version, title in VERSIONS.items():
+        lines += [row_of("Số câu đạt, bản %s" % title, lambda config: str(sum(good(config, version, q, strict) for q in test))),
+                  row_of("Số câu nhận nhãn Sai, bản %s" % title, lambda config: str(sum(strict[config, version, q["id"]] == "S" for q in test)))]
     pairs = [(passed(QUESTIONS[row["id"]], row["answers"]), label.get(key, "K") == ("K" if trap(QUESTIONS[row["id"]]) else "D"))
              for row, key in zip(rows, keys) if row["config"] != "C1"]
     lines += ["", "Máy chấm (như ở cổng) cùng kết luận với người ở %d trên %d lượt của C2 và C3. Chỉ máy cho đạt: %d lượt; chỉ người cho đạt: %d lượt." % (

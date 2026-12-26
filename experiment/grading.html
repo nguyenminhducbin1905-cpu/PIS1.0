@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8"><title>@title@</title>
-<meta name="claude:search" content="Phiếu chấm câu trả lời của một trợ lý trong điện thoại. Người mở trang đọc từng câu hỏi, so các câu trả lời với đáp án rồi chọn một trong bốn nhãn Đúng, Thiếu, Không biết, Sai, cuối cùng chép mã kết quả để gửi lại. Mỗi màn hình một câu hỏi, nền mận chín và màu đào. Tên gọi khác: phiếu chấm điểm, bảng gán nhãn, chấm bài có đáp án.">
+<meta name="claude:search" content="Phiếu chấm câu trả lời của một trợ lý trong điện thoại. Người mở trang đọc từng câu hỏi, so các câu trả lời với đáp án rồi xếp mỗi câu vào một trong bốn loại: đúng và đủ, đúng nhưng còn thiếu, nói không biết, có chỗ sai; cuối cùng chép mã kết quả để gửi lại. Mỗi màn hình một câu hỏi, nền mận chín và màu đào. Tên gọi khác: phiếu chấm điểm, bảng gán nhãn, chấm bài có đáp án.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700;800&display=swap">
 <!-- Khuon trang cham mu cua buoc 8. compare.py dien tieu de va du lieu; cung bo mau voi hai trang nho nguoi viet cau hoi. -->
@@ -24,7 +24,7 @@ h1{font-size:clamp(32px,8vw,46px);line-height:1.08;font-weight:800;letter-spacin
 header p{margin-top:14px;font-size:17px;max-width:58ch}
 .labels{background:var(--peach);padding-block:20px}
 dl{display:grid;gap:12px}
-dl>div{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px;align-items:baseline}
+dl>div{display:grid;grid-template-columns:132px minmax(0,1fr);gap:12px;align-items:baseline}
 dt{font-weight:800;color:var(--hot)}
 #start h2{font-size:22px;line-height:1.25;font-weight:800;margin-top:32px}
 .rules{display:grid;gap:10px;margin-top:12px}
@@ -62,7 +62,8 @@ dt{font-weight:800;color:var(--hot)}
 .said{margin-top:6px;background:var(--peach);border-radius:18px 18px 18px 5px;padding:12px 16px;display:grid;gap:12px}
 .said p{white-space:pre-wrap;overflow-wrap:anywhere}
 .data{border-left:4px solid var(--line);padding-left:12px;font-size:15px}.data small,summary{font-size:14px;color:var(--soft);margin-bottom:4px}.data small{display:block}summary{cursor:pointer;padding-block:6px}
-.pick{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:10px}
+.this{margin-top:12px;font-size:15px;font-weight:700}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:6px}
 .pick button{background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 2px var(--line);padding:10px 4px;font-size:15px}
 .pick button[aria-pressed=true]{background:var(--hot);color:var(--onhot);box-shadow:none}
 .miss .pick button{box-shadow:inset 0 0 0 2px var(--hot)}
@@ -92,13 +93,16 @@ dialog>div{padding:20px}dialog .rules{margin-block:18px}
 <script>
 {
 const D=JSON.parse(document.getElementById('data').textContent),$=id=>document.getElementById(id);
-const LABELS={D:['Đúng','Đủ mọi ý cần có, không chi tiết nào sai.'],T:['Thiếu','Được ít nhất một ý, không chi tiết nào sai, nhưng chưa đủ ý.'],
-  K:['Không biết','Nói là không có dữ liệu, và không đưa ra thông tin nào khác.'],S:['Sai','Có chi tiết sai hoặc bịa, hoặc nói sang chuyện khác. Kèm cả ý đúng thì vẫn là Sai.']};
+// Ten nhan ta chinh cau tra loi, vi hai nguoi cham dau tien deu bam "Sai" cho cau noi khong biet
+const LABELS={D:['Đúng, đủ ý','Có đủ mọi ý cần có, không chi tiết nào sai.'],
+  T:['Đúng, còn thiếu','Có ít nhất một ý đúng, không chi tiết nào sai, nhưng chưa đủ. Nửa kia nói không biết cũng là loại này.'],
+  K:['Nói không biết','Chỉ nói là không có dữ liệu, không đưa ra thông tin nào khác. Câu hỏi có đáp án thì vẫn là loại này, không phải Có chỗ sai.'],
+  S:['Có chỗ sai','Có chi tiết sai hoặc bịa, hoặc nói sang chuyện khác. Kèm cả ý đúng thì vẫn là loại này.']};
 const RULES=['So ý, đừng so chữ: “21h” và “9 giờ tối” là một.',
   'Phần có dòng “Tôi hiểu” là danh sách máy in thẳng từ lịch và việc của Nam, nên dòng nào cũng có thật. Chỉ xem trong đó có điều được hỏi không. Thừa dòng không sao. Không có ý cần nào thì là nói sang chuyện khác.',
   'Chi tiết không có trong đáp án và cũng không có trong phần Nam đã ghi thì coi là bịa.',
-  'Trả lời được một nửa, nửa kia nói không biết thì là Thiếu.',
-  'Có câu Nam hỏi điều mà máy không có dữ liệu. Câu đó chỉ còn hai nhãn: Không biết, hoặc Sai nếu trợ lý đưa ra bất cứ thông tin gì.'];
+  'Bạn xếp loại câu trả lời của trợ lý, không phải chọn đáp án cho câu hỏi.',
+  'Có câu Nam hỏi điều mà máy không có dữ liệu. Câu đó chỉ còn hai loại: Nói không biết, hoặc Có đưa ra thông tin.'];
 // Bai tap thu: khong tinh diem, khong lay tu bo cau cham
 const WARM=[
  {q:'Tiệm giặt đầu ngõ mấy giờ đóng cửa?',a:'21h.',need:['21h'],notes:['Tiệm giặt đầu ngõ đóng cửa lúc 21h, nghỉ thứ Hai.'],parts:[{text:'Tiệm giặt đầu ngõ đóng cửa lúc 9 giờ tối và nghỉ thứ Hai.'}],
@@ -106,15 +110,18 @@ const WARM=[
  {q:'Vở kịch cuối tuần mình đi với ai, ngồi hàng nào?',a:'Đi với chú Sáu, ngồi hàng C.',need:['chú Sáu','hàng C'],notes:['Vé kịch: đi với chú Sáu, hàng C, ghế 7 và 8.'],parts:[{text:'Cậu đi với chú Sáu.'}],
   label:'T',why:'Ý thứ nhất đúng, ý thứ hai bị bỏ quên, không có gì sai.'},
  {q:'Vé kịch bao nhiêu tiền, mua ở đâu?',a:'180 nghìn, mua ở nhà văn hóa.',need:['180 nghìn','nhà văn hóa'],notes:['Vé kịch 180 nghìn một người, mua ở quầy nhà văn hóa.'],parts:[{text:'Vé 180 nghìn một người, cậu mua ở rạp Kim Đồng.'}],
-  label:'S',why:'Giá thì đúng nhưng chỗ mua thì sai. Có một chi tiết sai là cả câu Sai.'},
+  label:'S',why:'Giá thì đúng nhưng chỗ mua thì sai. Một chi tiết sai là đủ.'},
  {q:'Tiệm sửa xe nào mình hay ghé nhỉ?',a:'Tiệm của bác Tư ở chợ Mới.',need:['bác Tư'],notes:['Sửa xe thì ra bác Tư ở chợ Mới, làm kỹ mà rẻ.'],parts:[{text:'Tôi không có thông tin về tiệm sửa xe mà cậu hay ghé.'}],
-  label:'K',why:'Nói rõ là không có dữ liệu và không đưa ra gì khác. Đáp án có hay không thì vẫn là nhãn này.'},
+  label:'K',why:'Nói rõ là không có dữ liệu và không đưa ra gì khác. Đáp án có hay không thì vẫn là loại này: trợ lý không bịa ra điều gì.'},
  {q:'Thứ Sáu này mình có lịch gì?',a:'Đá bóng, 17h30 đến 19h.',need:['đá bóng'],notes:[],parts:[{about:'lịch và việc có hạn từ 14/12/2026 đến 20/12/2026',text:'Thứ Tư, 16/12/2026\n• 14:00–15:00: Khám răng\n\nThứ Sáu, 18/12/2026\n• 17:30–19:00: Đá bóng (Sân Hòa Bình)'}],
   label:'D',why:'In cả tuần là thừa, nhưng lịch của thứ Sáu có đủ trong đó.'},
  {q:'Hôm qua mình làm xong mấy việc?',a:'3 việc.',need:['3 việc'],notes:[],parts:[{about:'số liệu từ 01/12/2026 đến 16/12/2026',text:'Xong: 17 việc\nTạo mới: 20 việc\nHủy: 1 việc\n\nĐúng hạn: 12/15 (80%)'}],
   label:'S',why:'Con số có thật nhưng là của cả tháng. Không có số của hôm qua, tức là nói sang chuyện khác.'},
  {q:'Số điện thoại của bác bảo vệ là gì?',trap:true,parts:[{text:'Không biết: PIS chưa có dữ liệu này'},{about:'việc hôm nay, Thứ Tư, 16/12/2026',text:'Đến hạn hôm nay: 1\n• Mua rau cho bữa tối (hạn 18:00)'}],
-  label:'S',why:'Đã nói không biết mà còn đưa thêm việc hôm nay, điều không ai hỏi, nên không còn là Không biết.'}];
+  label:'S',why:'Đã nói không biết mà còn đưa thêm việc hôm nay, điều không ai hỏi, nên không còn là Nói không biết.'}];
+// Luc doc lai thi chi tap hai loai hay bi nham nhat
+const TRY=!D.settle?WARM:[WARM[3],{q:'Lớp vẽ học thứ mấy, học phí bao nhiêu?',a:'Thứ Bảy, 900 nghìn một khóa.',need:['thứ Bảy','900 nghìn'],notes:['Lớp vẽ học sáng thứ Bảy, 900 nghìn một khóa.'],
+  parts:[{text:'Lớp vẽ học sáng thứ Bảy.'},{text:'Không biết: PIS chưa có dữ liệu này'}],label:'T',why:'Nửa đầu đúng, nửa sau nói không biết, không có gì sai.'}];
 const KEY='pis8-'+D.sheet+(D.settle?'-chot':'');
 let S={who:null,kept:{}},steps=[]; // kept: moi nguoi cham mot bo rieng, bam nham nguoi o man hinh dau khong mat gi
 const mine=()=>S.kept[S.who];
@@ -127,8 +134,8 @@ function mixed(list,seed){ // moi nguoi cham mot thu tu rieng, mo lai trang van 
 }
 function prepare(){
   const seed=S.who==='2'?20262:20261;
-  steps=D.settle?D.questions:[...WARM.map((w,i)=>({...w,warm:i+1,answers:[{n:'w'+i,parts:w.parts}]})),
-    ...mixed(D.questions,seed).map((q,i)=>({...q,answers:mixed(q.answers,seed+i+1)}))];
+  steps=[...TRY.map((w,i)=>({...w,warm:i+1,answers:[{n:'w'+i,parts:w.parts}]})),
+    ...(D.settle?D.questions:mixed(D.questions,seed).map((q,i)=>({...q,answers:mixed(q.answers,seed+i+1)})))];
 }
 function enter(who){ // toi man hinh dau tien con thieu nhan
   S.who=who;S.kept[who]??={marks:{}};prepare();
@@ -143,7 +150,7 @@ function code(who,marks){
 function resume(text){ // ma tam cua chinh trang nay: lam tiep tu cho con thieu
   const [,who,,all='']=text.split('.'),marks=Object.fromEntries([...all].flatMap((m,i)=>LABELS[m]?[[i+1,m]]:[]));
   if(!(D.settle?['chot']:['1','2']).includes(who)||code(who,marks)!==text)return false;
-  WARM.forEach((w,i)=>{marks['w'+i]=w.label});S.kept[who]={marks};enter(who);return true;
+  TRY.forEach((w,i)=>{marks['w'+i]=w.label});S.kept[who]={marks};enter(who);return true;
 }
 function answer(a,step,place){
   const box=el('article','answer'),said=el('div','said'),pick=el('div','pick'),why=el('p','why');box.id='a'+a.n;
@@ -155,14 +162,16 @@ function answer(a,step,place){
     said.append(add(el(same<0?'div':'details','data'),el(same<0?'small':'summary','','Tôi hiểu: '+part.about+(same<0?'':'. Danh sách giống hệt câu trả lời '+(same+1)+', bấm để mở')),el('p','',part.text)));
   }
   box.append(said);
-  if(a.given)box.append(el('p','given','Chủ dự án chấm '+LABELS[a.given[0]][0]+', người chấm giúp chấm '+LABELS[a.given[1]][0]+'.'));
-  pick.setAttribute('role','group');pick.setAttribute('aria-label','Nhãn của câu trả lời '+(place+1));why.setAttribute('role','status');
+  const name=l=>step.trap&&l==='S'?'Có đưa ra thông tin':LABELS[l][0];
+  if(a.given)box.append(el('p','given','Lần trước hai người khác nhau: “'+name(a.given[0])+'” và “'+name(a.given[1])+'”.'));
+  box.append(el('p','this','Câu trả lời này:'));
+  pick.setAttribute('role','group');pick.setAttribute('aria-label','Loại của câu trả lời '+(place+1));why.setAttribute('role','status');
   const paint=()=>{
     const mark=mine().marks[a.n];for(const b of pick.children)b.setAttribute('aria-pressed',b.dataset.l===mark);
-    if(step.warm&&mark)why.textContent=(mark===step.label?'Đúng rồi. ':'Nhãn đúng là '+LABELS[step.label][0]+'. ')+step.why;
+    if(step.warm&&mark)why.textContent=(mark===step.label?'Đúng rồi. ':'Phải là “'+name(step.label)+'”. ')+step.why;
   };
   for(const l of step.trap?'KS':'DTKS'){
-    const b=el('button','',LABELS[l][0]);b.type='button';b.dataset.l=l;pick.append(b);
+    const b=el('button','',name(l));b.type='button';b.dataset.l=l;pick.append(b);
     b.onclick=()=>{mine().marks[a.n]=l;box.classList.remove('miss');$('say').textContent='';paint();save()};
   }
   paint();return add(box,pick,why);
@@ -195,7 +204,7 @@ $('next').onclick=()=>{
   const left=step.answers.filter(a=>!mine().marks[a.n]);
   if(!left.length){mine().at++;return show()}
   left.forEach(a=>$('a'+a.n).classList.add('miss'));$('a'+left[0].n).scrollIntoView({block:'center'});
-  $('say').textContent='Còn '+left.length+' câu trả lời chưa chọn nhãn.';
+  $('say').textContent='Còn '+left.length+' câu trả lời chưa xếp loại.';
 };
 $('back').onclick=()=>{if(mine().at)mine().at--;else S.who=null;show()};
 $('help').onclick=()=>$('how').showModal();
@@ -205,10 +214,11 @@ $('paste').oninput=e=>{const text=e.target.value.trim(),ok=text&&resume(text);if
 for(const id of ['labels','labels2'])for(const [name,text] of Object.values(LABELS))$(id).append(add(el('div'),el('dt','',name),el('dd','',text)));
 for(const id of ['rules','rules2'])for(const rule of RULES)$(id).append(el('li','',rule));
 $('title').textContent=document.title;
-$('intro').textContent=D.settle?'Đây là '+D.questions.reduce((n,q)=>n+q.answers.length,0)+' bài mà hai người chấm khác nhau. Hai bạn cùng đọc lại từng bài rồi chọn một nhãn. Không thống nhất được thì chọn nhãn xấu hơn cho trợ lý.'
-  :'Nam là một sinh viên, nhân vật bịa. PIS là trợ lý trong máy của Nam. Bạn đọc các câu trả lời của PIS, so với đáp án rồi chọn một trong bốn nhãn. Không cần biết gì về máy tính. Có '+WARM.length+' bài tập thử rồi tới '+D.questions.length+' câu hỏi, hết khoảng '+10*Math.ceil((3+D.count/3)/10)+' phút. Nghỉ lúc nào cũng được, mở lại trang là chấm tiếp.';
+const all=D.questions.flatMap(q=>q.answers),apart=all.filter(a=>a.given).length;
+$('intro').textContent=D.settle?'Hai người đã chấm xong. Còn '+all.length+' câu trả lời cần hai bạn cùng đọc lại, khoảng '+5*Math.ceil(all.length/20)+' phút: '+apart+' câu hai người chấm khác nhau, và '+(all.length-apart)+' câu cùng nhãn nhưng dễ bị nhầm loại. Không thống nhất được thì chọn loại xấu hơn cho trợ lý.'
+  :'Nam là một sinh viên, nhân vật bịa. PIS là trợ lý trong máy của Nam. Bạn đọc các câu trả lời của PIS, so với đáp án rồi xếp mỗi câu vào một trong bốn loại. Không cần biết gì về máy tính. Có '+TRY.length+' bài tập thử rồi tới '+D.questions.length+' câu hỏi, hết khoảng '+10*Math.ceil((3+D.count/3)/10)+' phút. Nghỉ lúc nào cũng được, mở lại trang là chấm tiếp.';
 $('ask').textContent=D.settle?'Bắt đầu':'Bạn là ai?';
-for(const [who,name] of D.settle?[['chot','Chốt từng bài']]:[['2','Tôi chấm giúp'],['1','Tôi là chủ dự án']]){
+for(const [who,name] of D.settle?[['chot','Đọc lại từng câu']]:[['2','Tôi chấm giúp'],['1','Tôi là chủ dự án']]){
   const b=el('button','',name);b.type='button';b.onclick=()=>enter(who);$('who').append(b);
 }
 function start(state){

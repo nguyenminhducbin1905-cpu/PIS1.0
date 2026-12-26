@@ -586,22 +586,28 @@ Bước 8 trả lời câu hỏi chính của khóa luận: cho trợ lý đọc
 * 30 câu, một bộ dữ liệu tự bịa, một mô hình. 20 câu do Claude soạn, là bên cũng viết lời nhắc.
 * Ngưỡng và lời nhắc được chọn trên câu luyện khi trợ lý tìm trong cả ba nguồn. C2 dùng lại y nguyên, không được chỉnh riêng.
 * Chủ dự án biết C2 không có Memory nên có thể đoán ra cấu hình ở câu cần Memory. Người chấm thứ hai không biết là có ba cấu hình.
+* Luật 6 được mở rộng sau khi có hai mã, vì cả hai người chấm cùng hiểu lầm nhãn Sai.
 
 **So các cách tìm** (mục [So ba cách tìm](#so-ba-cách-tìm)) cũng chạy ở bước này. Tìm bằng chính câu hỏi, đã viết đủ chữ viết tắt, không qua 4B. Bảng có bốn hàng: ghép theo hai cách, vì cách ghép thứ hạng (RRF) là cách của lần đo đầu, còn cách cộng điểm là cách đang dùng.
 
 **Đã đo ngày 25/12/2026** (commit `0947874`): đủ 540 lượt, thêm năm câu sau lúc nghỉ, không lượt nào hỏng, và C2 không lần nào lấy Memory. Ra 101 câu trả lời khác nhau phải chấm tay. Trước khi đưa trang chấm lên, Claude đọc hết nội dung trang để kiểm, không xem câu nào của cấu hình nào; Claude không chấm. Sau lần đọc đó chỉ sửa một điều về cách hiện: danh sách nào đã có ở câu trả lời trước của cùng câu hỏi thì gập lại. Luật và nhãn giữ nguyên.
 
-**Người chấm thứ hai nộp mã ngày 26/12/2026,** đủ 101 bài. Claude soát nhãn với đáp án và luật 5, không xem cấu hình. 8 nhãn trái với đáp án ở chỗ quyết định câu đó đạt hay hỏng. 36 nhãn nữa ghi Sai cho câu đáng lẽ là Không biết (28) hoặc Thiếu (8): không đổi số câu đạt, nhưng làm tăng số câu Sai. Một phần là do trang chấm: ở câu bẫy, hai nút dễ bị hiểu là chọn đáp án, trong khi phải là xếp loại câu trả lời. Vì vậy giữ luật hai người chấm; không tính điểm từ riêng mã này.
+**Hai mã chấm đã đủ ngày 26/12/2026,** mỗi mã 101 bài. Hai người khớp nhau ở 89 bài, kappa 0,81. Claude soát nhãn với đáp án và luật 5, không xem cấu hình, và thấy cả hai cùng hiểu lầm một chỗ: câu hỏi có đáp án mà trợ lý nói không biết thì cả hai đều ghi Sai, dù luật 5 và bài tập thử số 4 ghi là Không biết. Ở câu có đáp án, cả hai cùng ghi Sai cho 47 bài, trong đó 41 bài có chữ nói không biết. Để nguyên thì số câu đạt gần như không đổi, nhưng số câu Sai không còn cho biết trợ lý bịa nhiều hay ít.
 
-**Bộ đọc câu hỏi được sửa ngày 26/12/2026, sau lần đo.** Ba lỗi: "từ đầu tháng tới giờ" bị đọc là tháng sau, "hôm nay với mai" chỉ còn hôm nay, "rộng bao nhiêu m" thành "rộng bao nhiêu mình". Sửa lỗi đầu thì thấy thêm hai chỗ sai cùng kiểu: "tới" đứng giữa hai mốc ("từ thứ Hai tới thứ Sáu"), và câu hỏi việc đã xong lại lấy ngày ở tương lai ("tháng 2 mình xong mấy việc"). Các con số trong file này vẫn dùng được: mọi câu trong `questions/` và `asks/`, có dấu và không dấu, đều được đọc ra y như trước, chỉ khác đúng một tin trong `confirm.json` là câu có chữ `m`. Mã nay đã khác `a54aac4` nên `compare.py ask` từ chối đo, đúng như luật 1. `settle` và `report` chỉ đọc file kết quả nên vẫn chạy.
+**Mở rộng luật 6,** viết cùng ngày, trước khi xem kết quả của bất kỳ cấu hình nào. Hai người cùng đọc lại 60 bài:
 
-Thử thêm 68 cách nói thường gặp thì còn năm kiểu đọc sai mà không báo gì, chưa sửa:
+* 12 bài khác nhãn, như luật cũ.
+* 47 bài cả hai cùng ghi Sai ở câu có đáp án.
+* 1 bài cùng nhãn, nhưng nhãn trái với máy so chữ về việc đã đủ ý hay chưa.
 
-* Hai thứ chung một tuần: "thứ Bảy, Chủ nhật tuần sau" ra từ thứ Bảy tuần này.
-* Tuần đứng trước thứ: "tuần sau thứ Sáu" ra từ thứ Sáu tuần này tới hết tuần sau.
-* Ngày của tháng trước, tháng sau: "ngày 5 tháng sau" ra cả tháng.
-* Hai ngày chung một chữ "ngày": "ngày 20, 21" và "từ ngày 20 đến 25" chỉ còn ngày 20.
-* Khoảng chỉ nói một đầu: "từ thứ Hai mình xong mấy việc", "sau thứ Sáu mình có gì", "tới thứ Sáu mình còn việc gì" chỉ còn đúng ngày đó.
+`compare.py settle` chọn các bài này chỉ bằng nhãn, đáp án và câu trả lời. Trang đọc lại dùng tên nhãn rõ hơn ("Nói không biết", "Có chỗ sai"), và có hai bài tập thử cho hai loại hay nhầm. Mức khớp trong báo cáo vẫn là mức của hai mã đầu. `report` in kèm kết quả theo đúng luật cũ, chỉ chốt 12 bài khác nhãn, để thấy việc đọc lại làm đổi gì. Sửa hướng dẫn rồi chấm lại là một cách mà [van Miltenburg và cộng sự (2021)](https://arxiv.org/abs/2108.01182) nêu ra cho lúc người chấm chưa thống nhất. Ở đây hai người thống nhất, nhưng là thống nhất trên một cách hiểu sai, nên cũng phải chấm lại.
+
+**Bộ đọc câu hỏi được sửa ngày 26/12/2026, sau lần đo.** Các con số trong file này vẫn dùng được: mọi câu trong `questions/` và `asks/`, có dấu và không dấu, đều được đọc ra y như trước, chỉ khác đúng một tin trong `confirm.json` là câu "rộng bao nhiêu m". Mã nay đã khác `a54aac4` nên `compare.py ask` từ chối đo, đúng như luật 1. `settle` và `report` chỉ đọc file kết quả nên vẫn chạy. Các cách nói nay đọc đúng (SRS H3):
+
+* "Tới" nghĩa là "đến": "từ đầu tháng tới giờ", "từ thứ Hai tới thứ Sáu", "tới thứ Sáu mình còn việc gì".
+* Phần chung chỉ nói một lần: "thứ Bảy, Chủ nhật tuần sau", "tuần sau thứ Sáu", "thứ 2, 4, 6", "ngày 28, 29", "từ 28 đến 30/12".
+* Khoảng chỉ nói một đầu: "từ thứ Hai mình xong mấy việc", "sau thứ Sáu mình có gì".
+* "Ngày 5 tháng sau", "hôm nay với mai", "rộng bao nhiêu m", và câu hỏi việc đã xong không lấy ngày ở tương lai nữa.
 
 **Kết quả so các cách tìm** (cùng lần đo, file `results/compare-search-20261225-235405`). Số câu trên 40 mà Memory cần tìm nằm trong 1 / 3 / 5 mục đầu:
 
@@ -635,7 +641,7 @@ cd backend
 |---|---|---|
 | 1 | `python experiment/compare.py ask search sheet` | `ask`: hỏi đủ 540 lượt, ghi vào `results/compare-answers.jsonl`, khoảng 30 phút. `search`: bảng so các cách tìm. `sheet`: trang chấm `results/compare-sheet.html` |
 | 2 | Hai người chấm, mỗi người gửi lại một mã | Ghi hai mã vào `results/compare-codes.txt`, mỗi mã một dòng |
-| 3 | `python experiment/compare.py settle` | Trang chốt các bài hai người chấm khác nhau. Mã của trang này cũng ghi vào `compare-codes.txt` |
+| 3 | `python experiment/compare.py settle` | Trang để hai người cùng đọc lại các bài cần chốt (luật 6 mở rộng). Mã của trang này cũng ghi vào `compare-codes.txt` |
 | 4 | `python experiment/compare.py report` | Mọi bảng số liệu của luật 7 và 8 |
 
 * **Đứt giữa chừng** (mất mạng, máy ngủ, Ctrl+C) thì chạy lại lệnh 1: nó làm tiếp từ câu còn thiếu.

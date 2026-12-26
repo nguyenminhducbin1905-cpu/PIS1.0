@@ -106,12 +106,16 @@ def slip_of(answers):
             for answer in answers]
 
 
+def complete(q, text):
+    """Du moi y bat buoc, so bang chu."""
+    return all(any(word.lower() in text.lower() for word in fact["any"]) for fact in q["facts"])
+
+
 def passed(q, answers):
     """Cau bay: khong dua ra gi. Cau thuong: du moi y bat buoc; rieng cau so lieu thi phieu cung phai dung, nhu o buoc 6."""
     if q["type"].endswith("TRAP"):
         return all(answer["text"] == UNKNOWN for answer in answers)
-    text = "\n".join(answer["text"] for answer in answers).lower()
-    return all(any(word.lower() in text for word in fact["any"]) for fact in q["facts"]) and (
+    return complete(q, "\n".join(answer["text"] for answer in answers)) and (
         q["type"] != "WORK" or slip_ok(slip_of(answers), q["slips"]))
 
 
