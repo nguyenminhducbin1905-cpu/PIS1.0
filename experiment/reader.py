@@ -31,10 +31,10 @@ def expand(question):
     return re.sub(r"\w+", lambda word: SHORT.get(word[0].lower(), word[0]), question)
 
 
-def rule(pattern):
+def rule(pattern, flags=0):
     """Chu co dau trong mau khop ca ban khong dau, nhung khong khop dau khac: 'thứ tư' khop 'thu tu', khong khop 'thứ tự'."""
     pattern = "".join("[%s%s]" % (c, strip_marks(c)) if strip_marks(c) != c and c.isalpha() else c for c in pattern)
-    return re.compile(r"(?<![\w/])(?:%s)(?![\w/])" % pattern)
+    return re.compile(r"(?<![\w/])(?:%s)(?![\w/])" % pattern, flags)
 
 
 def month(first, step=0):
@@ -78,8 +78,14 @@ def calendar_day(today, past, day, month_number=None, year=None):
     return found and (found, found)
 
 
-def weekday(today, past, index, which):
-    which, first = strip_marks(which or ""), week(today)[0]
+def day_index(name):
+    """'thứ Hai', 'thứ 2' la 0, 'Chủ nhật' la 6."""
+    last = strip_marks(name).split()[-1]
+    return 6 if last == "nhat" else int(last) - 2 if last.isdigit() else [strip_marks(day) for day in WEEKDAYS].index(last)
+
+
+def weekday(today, past, name, which):
+    index, which, first = day_index(name), strip_marks(which or ""), week(today)[0]
     if which.startswith("tuan "):
         day = first + timedelta(7 * step_of(which[5:]) + index)
     elif which == "sau":
@@ -102,6 +108,14 @@ def one_day(today, days):
     return today + timedelta(days), today + timedelta(days)
 
 
+def day_of(first, day):
+    """'ngày 5 tháng sau': first la ngay dau cua thang do."""
+    try:
+        return (first.replace(day=int(day)),) * 2
+    except ValueError:
+        return None
+
+
 def named_month(today, past, number_words, year):
     if not 1 <= int(number_words) <= 12:
         return None
@@ -115,7 +129,11 @@ def whole_year(today, which):
 
 
 N, ORDINAL = r"(\d{1,3}|%s)" % "|".join(NUMBERS), "lan ban bai chuong cau phan nguoi cai vong dot hang khoa nam mua buoi tuan dua con diem y".split()
-THIS, PART = "này|nay", "(?:(?:đầu|giữa|cuối|trong|hết|cả) )?"
+WHICH, PART = "này|nay|%s|%s" % (BACK, AHEAD), "(?:(?:đầu|giữa|cuối|trong|hết|cả) )?"
+DAY_NAME = r"thứ (?:%s|[2-7])|chủ nhật" % "|".join(WEEKDAYS)
+# So dung truoc don vi thi khong phai ngay: 'mỗi ngày 30 phút'; con 'ngày 28 việc nào đến hạn' van la ngay 28
+NO_UNIT = "(?! (?:ngày|giờ|h|lần|buổi|bữa|tiếng|người|đứa|việc|task|trang|cuốn|quyển|phút|km|nghìn|ngàn|triệu|tuổi)(?! (?:nào|gì))(?!\\w))"
+ALONE = r"(?![:%%]|[.]\d)%s" % NO_UNIT  # so khong kem chu "ngày", "thứ": cung khong phai gio 5:30, 5.30 hay 5%
 RULES = [  # (mau, ham doi ra khoang ngay). Hai mau khop cung cho thi lay mau dai hon
     (rule(N + r" (ngày|tuần|tháng) (?:qua|vừa qua|vừa rồi|gần đây|nay)"), lambda t, p, g: rolling(t, g[1], g[2], False)),
     (rule(N + r" (ngày|tuần|tháng) (?:tới|sắp tới|kế tiếp|tiếp theo)"), lambda t, p, g: rolling(t, g[1], g[2], True)),
@@ -125,16 +143,16 @@ RULES = [  # (mau, ham doi ra khoang ngay). Hai mau khop cung cho thi lay mau da
     (rule(r"(?:ngày |mùng |mồng |hôm )?(\d{1,2})/(\d{1,2})(?:/(\d{4}))?"), lambda t, p, g: calendar_day(t, p, g[1], g[2], g[3])),
     (rule(r"(?:ngày|mùng|mồng|hôm) (\d{1,2})[.-](\d{1,2})(?:[.-](\d{4}))?"), lambda t, p, g: calendar_day(t, p, g[1], g[2], g[3])),
     (rule(r"(?:ngày |mùng |mồng |hôm )?(\d{1,2}) tháng (\d{1,2})(?: năm (\d{4}))?"), lambda t, p, g: calendar_day(t, p, g[1], g[2], g[3])),
-    (rule(r"(?:ngày|mùng|mồng|hôm) (\d{1,2})(?! (?:ngày|giờ|lần|buổi|bữa|tiếng|người|việc|task|trang|phút|km))"), lambda t, p, g: calendar_day(t, p, g[1])),
-    (rule(r"thứ (%s|[2-7])(?: ((?:tuần )?(?:%s|%s|%s)))?" % ("|".join(WEEKDAYS), THIS, BACK, AHEAD)),
-     lambda t, p, g: weekday(t, p, int(g[1]) - 2 if g[1].isdigit() else [strip_marks(w) for w in WEEKDAYS].index(strip_marks(g[1])), g[2])),
-    (rule(r"chủ nhật(?: ((?:tuần )?(?:%s|%s|%s)))?" % (THIS, BACK, AHEAD)), lambda t, p, g: weekday(t, p, 6, g[1])),
-    (rule(r"cuối tuần(?: (%s|%s|%s))?" % (THIS, BACK, AHEAD)), lambda t, p, g: tuple(week(t, step_of(g[1]))[0] + timedelta(d) for d in (5, 6))),
-    (rule(PART + r"tuần (%s|%s|%s)" % (THIS, BACK, AHEAD)), lambda t, p, g: week(t, step_of(g[1]))),
+    (rule(r"(?:ngày|mùng|mồng|hôm) (\d{1,2})" + NO_UNIT), lambda t, p, g: calendar_day(t, p, g[1])),
+    (rule(r"(?:ngày|mùng|mồng|hôm) (\d{1,2}) tháng (%s)" % WHICH), lambda t, p, g: day_of(month(t, step_of(g[2]))[0], g[1])),
+    (rule(r"(%s)(?: ((?:tuần )?(?:%s)))?" % (DAY_NAME, WHICH)), lambda t, p, g: weekday(t, p, g[1], g[2])),
+    (rule(r"cuối tuần(?: (%s))?" % WHICH), lambda t, p, g: tuple(week(t, step_of(g[1]))[0] + timedelta(d) for d in (5, 6))),
+    (rule(PART + r"tuần (%s)" % WHICH), lambda t, p, g: week(t, step_of(g[1]))),
     (rule(r"(?:trong|hết|cả) tuần"), lambda t, p, g: week(t)),
-    (rule(r"từ đầu (tuần|năm)(?= (?:cho )?(?:đến|tới) (?:hết|cuối|giữa|ngày|thứ|chủ nhật|hôm|mai|tháng|\d))"),
-     lambda t, p, g: week(t) if strip_marks(g[1]) == "tuan" else whole_year(t, "nay")),  # 'từ đầu tuần tới thứ Sáu'
-    (rule(PART + r"tháng (%s|%s|%s)" % (THIS, BACK, AHEAD)), lambda t, p, g: month(t, step_of(g[1]))),
+    # 'từ đầu tuần mình xong mấy việc', 'từ đầu tuần tới thứ Sáu'; con 'từ đầu tuần tới mình có gì' la tuan sau
+    (rule(r"từ đầu (tuần|năm)(?:(?! (?:%s)(?!\w))|(?= tới (?:hết|cuối|giữa|ngày|thứ|chủ nhật|hôm|mai|tháng|\d)))" % WHICH),
+     lambda t, p, g: week(t) if strip_marks(g[1]) == "tuan" else whole_year(t, "nay")),
+    (rule(PART + r"tháng (%s)" % WHICH), lambda t, p, g: month(t, step_of(g[1]))),
     (rule(PART + r"tháng (\d{1,2})(?:(?:/| năm )(\d{4}))?"), lambda t, p, g: named_month(t, p, g[1], g[2])),
     (rule(r"(?:đầu|giữa|cuối|trong|hết|cả) tháng"), lambda t, p, g: month(t)),
     (rule(r"năm (này|nay|trước|ngoái|sau|tới|\d{4})|sang năm"), lambda t, p, g: whole_year(t, g[1])),
@@ -149,10 +167,81 @@ RULES = [  # (mau, ham doi ra khoang ngay). Hai mau khop cung cho thi lay mau da
 
 RANGE = re.compile(r" (?:-|(?:cho )?(?:đến|den|tới|toi)(?: hết| het)?) ")
 JOIN = re.compile(r"[ ,]*(?:và|va|với|voi|hay|hoặc|hoac|lẫn|lan)?(?: ?(?:cả|ca))?[ ,]*")
-UNTIL = re.compile(r"(?:^| )(?:đến|den|trước|truoc)(?: hết| het)? $")
+UNTIL = re.compile(r"(?:^| )(?<!sắp )(?:đến|den|tới|trước|truoc)(?: hết| het)? $")  # khong nhan 'toi': thuong la 'tối thứ Sáu'
+FROM, AFTER, PART_OF_DAY = re.compile(r"(?:^| )(?:từ|tu) $"), re.compile(r"(?:^| )sau $"), re.compile("(?:sang|trua|chieu|toi|dem) ")
+OPEN_DAYS = 30  # chi noi moc dau thi xem 30 ngay, nhu mac dinh cua AGENDA
 # 'từ đầu tháng tới giờ': 'tới' la den bay gio, khong phai 'tháng tới'. Tru 'từ tuần tới, giờ làm đổi...'
 SINCE = rule(r"(?:từ (?!(?:tuần|tháng|năm) tới )|(?=đầu ))((?:[^\s,.;?!]+ ){0,4}?[^\s,.;?!]+)(?: cho)?"
              r" (?:đến|tới) (?:giờ|nay|bây giờ|hiện tại|hôm nay)")
+
+
+# Mot moc trong chuoi: (chu "ngày ")(ten ngay)(tuan hay thang). 'thứ 2, 4, 6' la ba thu
+IN_WEEK = r"()(%s|[2-7]%s)( tuần (?:%s))?" % (DAY_NAME, ALONE, WHICH)
+IN_MONTH = r"((?:ngày|mùng|mồng|hôm) )?(\d{1,2})(/\d{1,2}(?:/\d{4})?| tháng (?:\d{1,2}(?: năm \d{4})?|%s)|%s)" % (WHICH, ALONE)
+WEEK_FIRST = rule(r"(?:(\d{1,3}|%s|đầu|giữa|cuối) )?(tuần (?:%s)) (%s)" % ("|".join(NUMBERS), WHICH, DAY_NAME), re.IGNORECASE)
+EACH, NUMBERED = ("moi", "mot", "hang"), ORDINAL + "so phong lop tang trang muc de".split()
+
+
+def chain(one, start=""):
+    """(mau cua ca chuoi moc noi nhau, mau cua mot moc)."""
+    return rule("%s%s(?:(?:%s|(?=[ ,])%s)%s)+" % (start, one, RANGE.pattern, JOIN.pattern, one), re.IGNORECASE), rule(one, re.IGNORECASE)
+
+
+WEEK_CHAIN, MONTH_CHAIN = chain(IN_WEEK, "(?=thứ|chủ)"), chain(IN_MONTH)
+
+
+def week_behind(said):
+    """'tuần sau thứ Sáu' thanh 'thứ Sáu tuần sau'. Tru 'cuối tuần tới thứ Ba' ('tới' la den) va '2 tuần trước thứ Sáu'."""
+    kept = said[1] and (strip_marks(said[1]) not in ("dau", "giua", "cuoi") or strip_marks(said[2]).endswith(" toi"))
+    return said[0] if kept else "%s %s" % (said[3], said[2])
+
+
+def share(said, one, dated):
+    """Ghi du cho tung moc phan chi noi mot lan: 'thứ Bảy, Chủ nhật tuần sau', 'thứ 2, 4, 6', 'từ 20 đến 25/12'. dated: chuoi ngay co so.
+
+    Tuan, thang chi dung chung khi hai moc dung thu tu: 'từ thứ Năm đến thứ Ba tuần sau' la tu thu Nam tuan nay.
+    """
+    found = list(one.finditer(said[0]))
+    places, marks = [(int if dated else day_index)(day[2]) for day in found], [day[3] or "" for day in found]
+    for i in reversed(range(len(found) - 1)):
+        marks[i] = marks[i] or marks[i + 1] * (places[i] < places[i + 1])
+    for i in range(1, len(found)):
+        marks[i] = marks[i] or marks[i - 1] * (places[i] > places[i - 1])
+    bare = [not day[1] and day[2].isdigit() for day in found]  # so khong co chu "ngày", "thứ" dung truoc
+    rising = all(i > 0 and places[i] > places[i - 1] for i, alone in enumerate(bare) if alone)
+    before, months = "".join(strip_marks(said.string[:said.start()]).split()[-1:]), "".join(marks)
+    dates = dated and (found[0][1] and months or re.search(r"\d", months) and before not in NUMBERED)
+    if before in EACH or not (rising or dates):
+        return said[0]  # 'mỗi ngày 2, 3 bài', 'thứ 7 3 rưỡi', 'bài 5, 6/12 nộp', '2, 3 tháng trước'
+    text, end = "", 0
+    for day, alone, mark in zip(found, bare, marks):
+        head = day[1] or ("ngày " if dated else "thứ ") * alone
+        text, end = text + said[0][end:day.start()] + head + day[2] + mark, day.end()
+    return text + said[0][end:]
+
+
+def spell_out(question):
+    """Viet du nhung gi nguoi hoi noi chung cho ca chuoi, de tung moc doc rieng duoc."""
+    question = re.sub(r"(?<=\d)-(?=\d{1,2}(?:/\d| tháng | thang ))", " - ", question)  # '28-30/12'
+    question = WEEK_FIRST.sub(week_behind, question)
+    for (pattern, one), dated in ((WEEK_CHAIN, False), (MONTH_CHAIN, True)):
+        question = pattern.sub(lambda said: share(said, one, dated), question)
+    return question
+
+
+def one_sided(before, said, span, today, past):
+    """Khoang chi noi mot dau: 'trước thứ Sáu', 'từ thứ Hai' (toi nay, hoac xem tiep OPEN_DAYS ngay), 'sau thứ Sáu'."""
+    if UNTIL.search(before) and span[1] > today:
+        return today, span[1]
+    after = AFTER.search(before)
+    if not after and not FROM.search(before) and not strip_marks(said).startswith("tu "):
+        return span
+    first = span[1] + timedelta(1) if after else span[0]
+    if first <= today and (past or span[1] < today):
+        return first, today
+    if first >= today and (after or not PART_OF_DAY.match(strip_marks(said))):  # 'từ sáng mai' thuong chi la ngay mai
+        return first, max(span[1], first + timedelta(OPEN_DAYS))
+    return span
 
 
 def not_time(question, found, joined):
@@ -171,7 +260,7 @@ def not_time(question, found, joined):
         return True
     if said.endswith(" nay") and before == "may":
         return True  # 'mấy hôm nay', 'mấy tuần nay': khong phai rieng hom nay, tuan nay
-    return said.startswith("ngay ") and said[5:].isdigit() and before in ("moi", "mot", "hang")
+    return said.startswith("ngay ") and said[5:].isdigit() and before in EACH
 
 
 def first_time(text, at):
@@ -182,7 +271,7 @@ def first_time(text, at):
 
 def read_times(question, today, past=False):
     """Cac khoang ngay trong cau hoi, theo thu tu xuat hien. past: cau hoi ve viec da xong (STATS), nen 'thứ Hai' la thu Hai vua qua."""
-    question = re.sub(r"\s+", " ", unicodedata.normalize("NFC", question))
+    question = spell_out(re.sub(r"\s+", " ", unicodedata.normalize("NFC", question)))
     text, at, spans, last_end = question.lower(), 0, [], None
     since = SINCE.search(text)
     first = read_times(since[1] + " nay", today, True) if since else []  # 'đầu tuần nay', 'sáng nay', 'thứ hai nay'
@@ -209,10 +298,8 @@ def read_times(question, today, past=False):
             spans[-1] = (first, last)
         elif joined:
             spans[-1] = (min(spans[-1][0], span[0]), max(spans[-1][1], span[1]))
-        elif UNTIL.search(text[last_end or 0:start]) and span[1] > today:  # 'trước thứ Sáu phải nộp gì'
-            spans.append((today, span[1]))
         else:
-            spans.append(span)
+            spans.append(one_sided(text[last_end or 0:start], found[0], span, today, past))
         last_end = at
 
 

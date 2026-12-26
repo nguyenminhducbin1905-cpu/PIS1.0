@@ -3,6 +3,7 @@ package dh13c4.minhduc.backend.ai;
 import static dh13c4.minhduc.backend.common.VietnameseText.stripMarks;
 import static java.util.Map.entry;
 
+import dh13c4.minhduc.backend.event.EventService;
 import java.text.Normalizer;
 import java.time.DateTimeException;
 import java.time.LocalDate;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -75,6 +77,12 @@ final class QuestionReader {
     private static final String WHICH = THIS + "|" + BACK + "|" + AHEAD;
     private static final String AMOUNT = "(\\d{1,3}|" + NUMBERS + ")";
     private static final String PART = "(?:(?:đầu|giữa|cuối|trong|hết|cả) )?";
+    private static final String DAY_NAME = "thứ (?:" + WEEKDAYS + "|[2-7])|chủ nhật";
+    /** So dung truoc don vi thi khong phai ngay: 'mỗi ngày 30 phút'; con 'ngày 28 việc nào đến hạn' van la ngay 28. */
+    private static final String NO_UNIT = "(?! (?:ngày|giờ|h|lần|buổi|bữa|tiếng|người|đứa|việc|task|trang|cuốn|quyển"
+            + "|phút|km|nghìn|ngàn|triệu|tuổi)(?! (?:nào|gì))(?!\\w))";
+    /** So khong kem chu "ngày", "thứ": cung khong phai gio 5:30, 5.30 hay 5%. */
+    private static final String ALONE = "(?![:%]|[.]\\d)" + NO_UNIT;
 
     private static final List<String> NUMBER_WORDS = plainWords(NUMBERS);
     private static final List<String> WEEKDAY_WORDS = plainWords(WEEKDAYS);
@@ -95,19 +103,19 @@ final class QuestionReader {
             rule("(?:ngày|mùng|mồng|hôm) (\\d{1,2})[.-](\\d{1,2})(?:[.-](\\d{4}))?", QuestionReader::dayAndMonth),
             rule("(?:ngày |mùng |mồng |hôm )?(\\d{1,2}) tháng (\\d{1,2})(?: năm (\\d{4}))?",
                     QuestionReader::dayAndMonth),
-            rule("(?:ngày|mùng|mồng|hôm) (\\d{1,2})"
-                            + "(?! (?:ngày|giờ|lần|buổi|bữa|tiếng|người|việc|task|trang|phút|km))",
+            rule("(?:ngày|mùng|mồng|hôm) (\\d{1,2})" + NO_UNIT,
                     (today, past, found) -> dayOnly(today, past, Integer.parseInt(found.group(1)))),
-            rule("thứ (" + WEEKDAYS + "|[2-7])(?: ((?:tuần )?(?:" + WHICH + ")))?",
-                    (today, past, found) -> weekday(today, past, weekdayIndex(found.group(1)), found.group(2))),
-            rule("chủ nhật(?: ((?:tuần )?(?:" + WHICH + ")))?",
-                    (today, past, found) -> weekday(today, past, 6, found.group(1))),
+            rule("(?:ngày|mùng|mồng|hôm) (\\d{1,2}) tháng (" + WHICH + ")",
+                    (today, past, found) -> dayOf(
+                            month(today, step(found.group(2))), Integer.parseInt(found.group(1)))),
+            rule("(" + DAY_NAME + ")(?: ((?:tuần )?(?:" + WHICH + ")))?",
+                    (today, past, found) -> weekday(today, past, dayIndex(found.group(1)), found.group(2))),
             rule("cuối tuần(?: (" + WHICH + "))?", (today, past, found) -> weekend(today, step(found.group(1)))),
             rule(PART + "tuần (" + WHICH + ")", (today, past, found) -> week(today, step(found.group(1)))),
             rule("(?:trong|hết|cả) tuần", (today, past, found) -> week(today, 0)),
-            // 'từ đầu tuần tới thứ Sáu': sau 'tới' con mot moc nua thi 'tới' la den.
-            rule("từ đầu (tuần|năm)(?= (?:cho )?(?:đến|tới) "
-                            + "(?:hết|cuối|giữa|ngày|thứ|chủ nhật|hôm|mai|tháng|\\d))",
+            // 'từ đầu tuần mình xong gì', 'từ đầu tuần tới thứ Sáu'; con 'từ đầu tuần tới mình có gì' la tuan sau.
+            rule("từ đầu (tuần|năm)(?:(?! (?:" + WHICH + ")(?!\\w))"
+                            + "|(?= tới (?:hết|cuối|giữa|ngày|thứ|chủ nhật|hôm|mai|tháng|\\d)))",
                     (today, past, found) -> stripMarks(found.group(1)).equals("tuan")
                             ? week(today, 0)
                             : wholeYear(today, "nay")),
@@ -128,15 +136,39 @@ final class QuestionReader {
             new Rule(unicode("(?<!mai )\\bmốt\\b"), (today, past, found) -> DateSpan.of(today.plusDays(2))));
 
     /** Chu noi hai moc thanh mot khoang ('từ thứ Hai đến thứ Tư'), hoac ke lien nhau ('hôm nay và ngày mai'). */
-    private static final Pattern RANGE = unicode(" (?:-|(?:cho )?(?:đến|den|tới|toi)(?: hết| het)?) ");
-    private static final Pattern JOIN = unicode(
-            "[ ,]*(?:và|va|với|voi|hay|hoặc|hoac|lẫn|lan)?(?: ?(?:cả|ca))?[ ,]*");
-    /** 'trước thứ Sáu phải nộp gì': tu hom nay toi do. */
-    private static final Pattern UNTIL = unicode("(?:^| )(?:đến|den|trước|truoc)(?: hết| het)? $");
+    private static final String RANGE_WORDS = " (?:-|(?:cho )?(?:đến|den|tới|toi)(?: hết| het)?) ";
+    private static final String JOIN_WORDS =
+            "[ ,]*(?:và|va|với|voi|hay|hoặc|hoac|lẫn|lan)?(?: ?(?:cả|ca))?[ ,]*";
+    private static final Pattern RANGE = unicode(RANGE_WORDS);
+    private static final Pattern JOIN = unicode(JOIN_WORDS);
+    /** 'trước thứ Sáu phải nộp gì': tu hom nay toi do. Khong nhan 'toi', vi thuong la 'tối thứ Sáu'. */
+    private static final Pattern UNTIL = unicode("(?:^| )(?<!sắp )(?:đến|den|tới|trước|truoc)(?: hết| het)? $");
+    private static final Pattern FROM = unicode("(?:^| )(?:từ|tu) $");
+    private static final Pattern AFTER = unicode("(?:^| )sau $");
+    private static final Pattern PART_OF_DAY = unicode("(?:sang|trua|chieu|toi|dem) ");
     /** 'từ đầu tháng tới giờ': 'tới' la den bay gio, khong phai 'tháng tới'. Tru 'từ tuần tới, giờ làm đổi...'. */
     private static final Pattern SINCE = unicode(wholeWords(
             "(?:từ (?!(?:tuần|tháng|năm) tới )|(?=đầu ))((?:[^\\s,.;?!]+ ){0,4}?[^\\s,.;?!]+)(?: cho)?"
                     + " (?:đến|tới) (?:giờ|nay|bây giờ|hiện tại|hôm nay)"));
+
+    /** Mot moc trong chuoi: (chu "ngày ")(ten ngay)(tuan hay thang). 'thứ 2, 4, 6' la ba thu. */
+    private static final String IN_WEEK =
+            "()(" + DAY_NAME + "|[2-7]" + ALONE + ")( tuần (?:" + WHICH + "))?";
+    private static final String IN_MONTH = "((?:ngày|mùng|mồng|hôm) )?(\\d{1,2})"
+            + "(/\\d{1,2}(?:/\\d{4})?| tháng (?:\\d{1,2}(?: năm \\d{4})?|" + WHICH + ")|" + ALONE + ")";
+    private static final Pattern ONE_IN_WEEK = anyCase(IN_WEEK);
+    private static final Pattern ONE_IN_MONTH = anyCase(IN_MONTH);
+    private static final Pattern WEEK_CHAIN = anyCase("(?=thứ|chủ)" + chain(IN_WEEK));
+    private static final Pattern MONTH_CHAIN = anyCase(chain(IN_MONTH));
+    private static final Pattern WEEK_FIRST = anyCase("(?:(\\d{1,3}|" + NUMBERS + "|đầu|giữa|cuối) )?"
+            + "(tuần (?:" + WHICH + ")) (" + DAY_NAME + ")");
+    /** '28-30/12'. */
+    private static final Pattern DASH = unicode("(?<=\\d)-(?=\\d{1,2}(?:/\\d| tháng | thang ))");
+
+    /** 'mỗi ngày 30 phút': khong phai ngay 30. */
+    private static final Set<String> EACH = Set.of("moi", "mot", "hang");
+    /** 'phòng 5', 'đề 6': so thu tu, khong phai ngay; dung cung ORDINALS. */
+    private static final Set<String> NUMBERED = Set.of("so", "phong", "lop", "tang", "trang", "muc", "de");
 
     /** 'lần thứ hai', 'bạn thứ ba': thu tu, khong phai ngay trong tuan. */
     private static final Set<String> ORDINALS = Set.of(
@@ -182,7 +214,7 @@ final class QuestionReader {
      * @param past cau hoi ve viec da xong (STATS), nen "thứ Hai" la thu Hai vua qua
      */
     static List<DateSpan> times(String original, LocalDate today, boolean past) {
-        String question = Normalizer.normalize(original, Normalizer.Form.NFC).replaceAll("(?U)\\s+", " ");
+        String question = spellOut(Normalizer.normalize(original, Normalizer.Form.NFC).replaceAll("(?U)\\s+", " "));
         String text = question.toLowerCase(Locale.ROOT);
         List<DateSpan> spans = new ArrayList<>();
         Matcher since = SINCE.matcher(text);
@@ -216,10 +248,8 @@ final class QuestionReader {
                 spans.add(range(spans.removeLast().from(), span.to()));
             } else if (joined) {
                 spans.add(around(spans.removeLast(), span));
-            } else if (UNTIL.matcher(between).find() && span.to().isAfter(today)) {
-                spans.add(new DateSpan(today, span.to()));
             } else {
-                spans.add(span);
+                spans.add(oneSided(between, found.group(), span, today, past));
             }
             lastEnd = at;
         }
@@ -252,6 +282,107 @@ final class QuestionReader {
         Hit shorter = first(text.substring(0, end - " tới".length()), hit.found().start());
         boolean same = shorter != null && said.length() == shorter.found().group().length() + " tới".length();
         return same ? shorter : hit;
+    }
+
+    /** Viet du nhung gi nguoi hoi noi chung cho ca chuoi, de tung moc doc rieng duoc. */
+    private static String spellOut(String question) {
+        String text = rewrite(DASH.matcher(question).replaceAll(" - "), WEEK_FIRST, QuestionReader::weekBehind);
+        String weeks = rewrite(text, WEEK_CHAIN, said -> share(text, said, ONE_IN_WEEK, false));
+        return rewrite(weeks, MONTH_CHAIN, said -> share(weeks, said, ONE_IN_MONTH, true));
+    }
+
+    private static String rewrite(String text, Pattern pattern, Function<MatchResult, String> inFull) {
+        return pattern.matcher(text).replaceAll(said -> Matcher.quoteReplacement(inFull.apply(said)));
+    }
+
+    /** 'tuần sau thứ Sáu' la 'thứ Sáu tuần sau'. Tru 'cuối tuần tới thứ Ba' ('tới' la den), '2 tuần trước thứ Sáu'. */
+    private static String weekBehind(MatchResult said) {
+        boolean kept = said.group(1) != null
+                && (!Set.of("dau", "giua", "cuoi").contains(stripMarks(said.group(1)))
+                        || stripMarks(said.group(2)).endsWith(" toi"));
+        return kept ? said.group() : said.group(3) + " " + said.group(2);
+    }
+
+    /**
+     * Ghi du cho tung moc phan chi noi mot lan: 'thứ Bảy, Chủ nhật tuần sau', 'thứ 2, 4, 6', 'từ 20 đến 25/12'. Tuan,
+     * thang chi dung chung khi hai moc dung thu tu: 'từ thứ Năm đến thứ Ba tuần sau' la tu thu Nam tuan nay.
+     *
+     * @param dated chuoi ngay co so, khong phai chuoi thu trong tuan
+     */
+    private static String share(String question, MatchResult said, Pattern one, boolean dated) {
+        List<MatchResult> found = one.matcher(said.group()).results().toList();
+        int[] places = found.stream()
+                .mapToInt(day -> dated ? Integer.parseInt(day.group(2)) : dayIndex(day.group(2)))
+                .toArray();
+        String[] marks = found.stream().map(day -> orEmpty(day.group(3))).toArray(String[]::new);
+        for (int i = found.size() - 2; i >= 0; i--) {
+            if (marks[i].isEmpty() && places[i] < places[i + 1]) {
+                marks[i] = marks[i + 1];
+            }
+        }
+        for (int i = 1; i < found.size(); i++) {
+            if (marks[i].isEmpty() && places[i] > places[i - 1]) {
+                marks[i] = marks[i - 1];
+            }
+        }
+        boolean rising = IntStream.range(0, found.size())
+                .filter(i -> bare(found.get(i)))
+                .allMatch(i -> i > 0 && places[i] > places[i - 1]);
+        List<String> words = plainTokens(question.substring(0, said.start()));
+        String before = words.isEmpty() ? "" : words.getLast();
+        String months = String.join("", marks);
+        boolean dates = dated && (!orEmpty(found.getFirst().group(1)).isEmpty() && !months.isEmpty()
+                || months.chars().anyMatch(Character::isDigit)
+                        && !ORDINALS.contains(before) && !NUMBERED.contains(before));
+        if (EACH.contains(before) || !rising && !dates) {
+            // 'mỗi ngày 2, 3 bài', 'thứ 7 3 rưỡi', 'bài 5, 6/12 nộp', '2, 3 tháng trước'.
+            return said.group();
+        }
+        StringBuilder full = new StringBuilder();
+        int end = 0;
+        for (int i = 0; i < found.size(); i++) {
+            MatchResult day = found.get(i);
+            full.append(said.group(), end, day.start())
+                    .append(bare(day) ? dated ? "ngày " : "thứ " : orEmpty(day.group(1)))
+                    .append(day.group(2))
+                    .append(marks[i]);
+            end = day.end();
+        }
+        return full.append(said.group().substring(end)).toString();
+    }
+
+    /** So khong co chu "ngày", "thứ" dung truoc. */
+    private static boolean bare(MatchResult day) {
+        return orEmpty(day.group(1)).isEmpty() && isNumber(day.group(2));
+    }
+
+    private static String orEmpty(String words) {
+        return words == null ? "" : words;
+    }
+
+    /**
+     * Khoang chi noi mot dau: 'trước thứ Sáu', 'sau thứ Sáu', 'từ thứ Hai'. Noi moc dau thi xem toi nay neu moc do da
+     * qua, con lai xem tiep nhu agenda khi thieu ngay cuoi (SRS E6).
+     */
+    private static DateSpan oneSided(String before, String said, DateSpan span, LocalDate today, boolean past) {
+        if (UNTIL.matcher(before).find() && span.to().isAfter(today)) {
+            return new DateSpan(today, span.to());
+        }
+        boolean after = AFTER.matcher(before).find();
+        String plain = stripMarks(said);
+        if (!after && !FROM.matcher(before).find() && !plain.startsWith("tu ")) {
+            return span;
+        }
+        LocalDate first = after ? span.to().plusDays(1) : span.from();
+        if (!first.isAfter(today) && (past || span.to().isBefore(today))) {
+            return new DateSpan(first, today);
+        }
+        // 'từ sáng mai' thuong chi la ngay mai.
+        if (!first.isBefore(today) && (after || !PART_OF_DAY.matcher(plain).lookingAt())) {
+            LocalDate last = first.plusDays(EventService.DEFAULT_AGENDA_EXTRA_DAYS);
+            return new DateSpan(first, last.isAfter(span.to()) ? last : span.to());
+        }
+        return span;
     }
 
     /** Tu "thứ Sáu đến thứ Hai": moc sau dung truoc moc dau thi lay lan toi cua no. */
@@ -290,7 +421,7 @@ final class QuestionReader {
         if (said.endsWith(" nay") && before.equals("may")) {
             return true;
         }
-        return said.startsWith("ngay ") && isNumber(said.substring(5)) && Set.of("moi", "mot", "hang").contains(before);
+        return said.startsWith("ngay ") && isNumber(said.substring(5)) && EACH.contains(before);
     }
 
     // ---- Tung cach noi ----
@@ -370,6 +501,12 @@ final class QuestionReader {
                 .filter(date -> date == null || anyYear || !date.isAfter(today)));
     }
 
+    /** "ngày 5 tháng sau"; null khi thang do khong co ngay do. */
+    private static DateSpan dayOf(DateSpan month, int day) {
+        LocalDate found = date(month.from().getYear(), month.from().getMonthValue(), day);
+        return found == null ? null : DateSpan.of(found);
+    }
+
     /** "ngày 28": lan toi gan nhat, hoac lan vua qua khi hoi ve viec da xong. */
     private static DateSpan dayOnly(LocalDate today, boolean past, int day) {
         return nearest(today, IntStream.rangeClosed(-2, 2)
@@ -404,9 +541,10 @@ final class QuestionReader {
         return DateSpan.of(day);
     }
 
-    /** "2" den "7", hoac "hai" den "bảy": thu Hai la 0. */
-    private static int weekdayIndex(String words) {
-        return isNumber(words) ? Integer.parseInt(words) - 2 : WEEKDAY_WORDS.indexOf(stripMarks(words));
+    /** 'thứ Hai', 'thứ 2' la 0, 'Chủ nhật' la 6. */
+    private static int dayIndex(String name) {
+        String last = plainTokens(name).getLast();
+        return last.equals("nhat") ? 6 : isNumber(last) ? Integer.parseInt(last) - 2 : WEEKDAY_WORDS.indexOf(last);
     }
 
     private static IntStream years(LocalDate today, String year) {
@@ -493,6 +631,16 @@ final class QuestionReader {
             }
         }
         return "(?<![\\w/])(?:" + pattern + ")(?![\\w/])";
+    }
+
+    /** Hai moc cung kieu tro len, noi nhau bang "đến", "và", dau phay hoac dau cach. */
+    private static String chain(String one) {
+        return one + "(?:(?:" + RANGE_WORDS + "|(?=[ ,])" + JOIN_WORDS + ")" + one + ")+";
+    }
+
+    /** Nhu {@link #rule}, nhung khop ca chu hoa: dung truoc khi doi cau hoi ra chu thuong. */
+    private static Pattern anyCase(String words) {
+        return unicode("(?iu)" + wholeWords(words));
     }
 
     /** \w, \b, \s theo Unicode, de chu tieng Viet co dau cung la chu. */

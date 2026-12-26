@@ -26,7 +26,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class EventService {
 
     /** Mac dinh agenda: hom nay den 30 ngay sau (31 ngay). */
-    private static final int DEFAULT_AGENDA_EXTRA_DAYS = 30;
+    public static final int DEFAULT_AGENDA_EXTRA_DAYS = 30;
 
     private final CalendarEventRepository events;
     private final ProjectRepository projects;
