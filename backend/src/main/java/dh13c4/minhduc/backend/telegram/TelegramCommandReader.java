@@ -250,11 +250,12 @@ final class TelegramCommandReader implements Runnable {
      * bot da dung cho chua.
      */
     private void showMenuOnce() {
-        if (menuShown) {
+        String owner = ownerChatId.get();
+        if (menuShown || owner == null) {
             return;
         }
         menuShown = true;
-        showMenu(ownerChatId.get());
+        showMenu(owner);
         if (group.exists()) {
             showMenu(group.id());
             group.check();

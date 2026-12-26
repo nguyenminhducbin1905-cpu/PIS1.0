@@ -82,12 +82,14 @@ class TelegramCommandReaderTest {
     }
 
     @Test
-    void withoutAnOwnerNobodyIsAnswered() {
+    void withoutAnOwnerNobodyIsAnswered(CapturedOutput output) {
         telegram.receive(10, OWNER, "/homnay");
 
-        reader(() -> null, ask -> "du lieu").poll();
+        assertThat(reader(() -> null, ask -> "du lieu").poll()).as("khong tinh la loi").isZero();
 
         assertThat(telegram.sent()).isEmpty();
+        assertThat(telegram.calls("setMyCommands")).isEmpty();
+        assertThat(output).doesNotContain("Loi noi bo");
     }
 
     @Test

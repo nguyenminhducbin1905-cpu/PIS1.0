@@ -139,19 +139,24 @@ class ChangeRequestTest {
 
     /**
      * Khong mot cau nao cua thuc nghiem khoa luan bi doc thanh cau nho ghi so, nen so lieu da do o Chuong 5 van dung.
-     * Chi in ten file va vi tri. Bo qua khi thu muc experiment/ khong co (vi du build trong image).
+     * Chi doc cac file cau hoi: results/ va lab/ co ca cau tra loi cua AI va doan du lieu, khong ai nhan nhung chu do cho
+     * bot. Khong in cau, chi in vi tri. Bo qua khi thu muc experiment/ khong co (vi du build trong image).
      */
     @Test
     void noExperimentQuestionIsMistakenForAChange() throws IOException {
         Path root = Path.of("../experiment");
         assumeTrue(Files.exists(root));
+        List<Path> files = new ArrayList<>(List.of(root.resolve("reader.json")));
+        for (String folder : List.of("questions", "asks")) {
+            try (Stream<Path> inside = Files.list(root.resolve(folder))) {
+                inside.filter(path -> path.toString().endsWith(".json")).sorted().forEach(files::add);
+            }
+        }
         List<String> asked = new ArrayList<>();
-        try (Stream<Path> files = Files.walk(root)) {
-            for (Path file : files.filter(path -> path.toString().endsWith(".json")).sorted().toList()) {
-                for (String key : List.of("text", "plain", "question", "ask", "q")) {
-                    List<Object> found = JsonPath.read(Files.readString(file), "$.." + key);
-                    found.stream().filter(String.class::isInstance).map(String.class::cast).forEach(asked::add);
-                }
+        for (Path file : files) {
+            for (String key : List.of("text", "plain", "question", "ask", "q")) {
+                List<Object> found = JsonPath.read(Files.readString(file), "$.." + key);
+                found.stream().filter(String.class::isInstance).map(String.class::cast).forEach(asked::add);
             }
         }
 
@@ -159,6 +164,20 @@ class ChangeRequestTest {
         for (int i = 0; i < asked.size(); i++) {
             assertThat(ChangeRequest.of(asked.get(i), TODAY).isPresent()).as("cau thu %d", i).isFalse();
         }
+    }
+
+    /** "Sửa", "đổi", "chuyển" khong chac la doi lich: ngay gio mo ho thi chi ghi lai cau hoi, con hoi hay khong tuy so. */
+    @Test
+    void anUnclearTimeInADoubtfulSentenceIsNotAskedBackStraightAway() {
+        ChangeRequest moved = ChangeRequest.of("chuyển họp nhóm thứ Ba sang 3h", TODAY).orElseThrow();
+        assertThat(describe(moved)).isEqualTo("MOVE ANY họp nhóm [29/12] / -");
+        assertThat(moved.unclear()).contains("3h sáng hay 15h?");
+        assertThat(moved.sure()).isFalse();
+
+        assertThat(ChangeRequest.of("Sửa lỗi xuất file Excel. Ngày bị đổi thành tháng trước ngày sau.", TODAY))
+                .hasValueSatisfying(request -> assertThat(request.unclear()).isNotNull());
+        assertThat(ChangeRequest.of("sửa xe 3h hay 5h", TODAY)).isEmpty();
+        assertThat(ChangeRequest.of("dời họp nhóm sang 17h", TODAY).orElseThrow().unclear()).isNull();
     }
 
     /** Bot tra loi tren mot luong: mot tin dai va ky cuc khong duoc lam bot dung im. */

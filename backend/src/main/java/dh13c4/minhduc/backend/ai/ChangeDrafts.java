@@ -213,6 +213,9 @@ public class ChangeDrafts {
                             + request.name() + "\". Cậu xem lại tên giúp tôi."))
                     : Optional.empty();
         }
+        if (request.unclear() != null) {
+            throw new Unclear(request.unclear());
+        }
         if (found.size() == 1) {
             return Optional.of(draft(request, found.getFirst()));
         }

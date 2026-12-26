@@ -28,6 +28,8 @@ import java.util.stream.Stream;
  * @param note loi dan, nguyen van; null khi khong co
  * @param repeated cau noi "mỗi thứ Ba", "hàng tuần": chua ghi duoc lich lap lai nen phai noi ro
  * @param sure chac chan la nho ghi so. Khong chac ("đổi mật khẩu sang mai") ma khong thay muc nao thi de AI doc
+ * @param unclear cau hoi lai khi ngay gio moi mo ho ma lai khong chac la nho ghi so ("chuyển họp nhóm sang tuần sau"):
+ *     chi hoi khi co muc ten nhu vay; null khi moi thu da ro
  */
 record ChangeRequest(
         Kind kind,
@@ -38,7 +40,8 @@ record ChangeRequest(
         Nudge reminder,
         String note,
         boolean repeated,
-        boolean sure) {
+        boolean sure,
+        String unclear) {
 
     enum Kind { ADD, MOVE, NOTE }
 
@@ -129,8 +132,8 @@ record ChangeRequest(
     private static final String AMOUNT =
             "(?<amount>\\d{1,3}|nửa|" + NUMBERS + ")\\s?(?<unit>" + MINUTES + "|giờ|h|tiếng|ngày)";
     /** "1 giờ 30 phút", "1h30"; con "nhắc trước 1 tiếng 15h mai" thi 15 la gio cua lich. */
-    private static final String EXTRA_MINUTES = "(?:(?<=h|giờ|tiếng)\\s?(?<extra>[0-5]?\\d)(?![\\d/:h]|\\s?giờ)(?:\\s?(?:"
-            + MINUTES + "))?)?";
+    private static final String EXTRA_MINUTES = "(?:(?<=h|giờ|tiếng)\\s?(?<extra>[0-5]?\\d)(?![\\d/:h]|\\s?giờ)"
+            + "(?:\\s?(?:" + MINUTES + "))?)?";
     private static final Pattern REMIND_BEFORE = Pattern.compile("[\\s,.;]*" + wholeWords("(?:và )?nhắc" + ME + " trước"
             + THE_START + " " + AMOUNT + EXTRA_MINUTES + "(?<half> rưỡi)?"), flags());
     /** "nhắc 30 phút trước" la "nhắc trước 30 phút". */
@@ -208,7 +211,7 @@ record ChangeRequest(
             throw new Unclear("Tên này dài quá " + MAX_NAME + " ký tự, cậu ghi ngắn lại giúp tôi.");
         }
         return new ChangeRequest(Kind.ADD, target, capitalized(found.rest()), NO_TIME, found.when(),
-                parts.reminder(), parts.note(), REPEATED.matcher(rest).find(), true);
+                parts.reminder(), parts.note(), REPEATED.matcher(rest).find(), true, null);
     }
 
     private static Optional<ChangeRequest> move(Matcher move, Parts parts, LocalDate today) {
@@ -217,37 +220,58 @@ record ChangeRequest(
         boolean sure = target != Target.ANY || move.group("verb").equalsIgnoreCase("dời");
         String rest = move.group("rest");
         Unclear problem = null;
+        String name = null;
         Matcher to = MOVE_TO.matcher(rest);
         while (to.find()) {
+            String before = MOVE_FROM.matcher(rest.substring(0, to.start())).replaceAll("");
             try {
                 Found moved = WhenReader.read(rest.substring(to.end()), today);
                 if (!moved.when().isEmpty() && moved.rest().isEmpty()) {
-                    String before = MOVE_FROM.matcher(rest.substring(0, to.start())).replaceAll("");
                     Found old = WhenReader.read(before, today);
                     return Optional.of(moved(target, old.rest(), old.when(), moved.when(), parts, sure));
                 }
             } catch (Unclear unclear) {
-                problem = problem == null ? unclear : problem;
+                if (problem == null) {
+                    problem = unclear;
+                    name = before;
+                }
             }
         }
-        if (problem != null) {
-            throw problem;
-        }
-        Found all = WhenReader.read(rest, today);
-        if (!all.when().isEmpty()) {
-            return Optional.of(moved(target, all.rest(), NO_TIME, all.when(), parts, sure));
+        if (problem == null) {
+            try {
+                Found all = WhenReader.read(rest, today);
+                if (!all.when().isEmpty()) {
+                    return Optional.of(moved(target, all.rest(), NO_TIME, all.when(), parts, sure));
+                }
+                problem = new Unclear("Cậu muốn dời sang lúc nào? Ví dụ: dời họp nhóm sang 17h thứ Tư.");
+            } catch (Unclear unclear) {
+                problem = unclear;
+            }
         }
         if (sure) {
-            throw new Unclear("Cậu muốn dời sang lúc nào? Ví dụ: dời họp nhóm sang 17h thứ Tư.");
+            throw problem;
         }
-        return Optional.empty();
+        return name == null ? Optional.empty() : doubtful(name, problem, today);
+    }
+
+    /** "Sửa lỗi xuất file, ngày bị đổi thành tháng trước" cung mo dau nhu nho doi lich: khong duoc hoi lai lac de. */
+    private static Optional<ChangeRequest> doubtful(String said, Unclear unclear, LocalDate today) {
+        try {
+            Found old = WhenReader.read(said, today);
+            return old.rest().isBlank()
+                    ? Optional.empty()
+                    : Optional.of(new ChangeRequest(Kind.MOVE, Target.ANY, old.rest(), old.when(), NO_TIME, null, null,
+                            false, false, unclear.getMessage()));
+        } catch (Unclear nameUnclearToo) {
+            return Optional.empty();
+        }
     }
 
     private static ChangeRequest moved(
             Target target, String name, When filter, When when, Parts parts, boolean sure) {
         requireName(name);
         return new ChangeRequest(
-                Kind.MOVE, target, name, filter, when, parts.reminder(), parts.note(), false, sure);
+                Kind.MOVE, target, name, filter, when, parts.reminder(), parts.note(), false, sure, null);
     }
 
     private static ChangeRequest note(Matcher found, LocalDate today) {
@@ -257,7 +281,7 @@ record ChangeRequest(
         Target target = found.group("event") != null ? Target.EVENT
                 : found.group("task") != null ? Target.TASK : Target.ANY;
         return new ChangeRequest(Kind.NOTE, target, old.rest(), old.when(), NO_TIME, note.reminder(),
-                checked(note.text()), false, true);
+                checked(note.text()), false, true, null);
     }
 
     private static void requireName(String name) {

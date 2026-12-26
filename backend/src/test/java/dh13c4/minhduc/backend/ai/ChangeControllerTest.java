@@ -2,6 +2,7 @@ package dh13c4.minhduc.backend.ai;
 
 import static dh13c4.minhduc.backend.support.TestAuth.authorizationHeader;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 import dh13c4.minhduc.backend.event.EventRequest;
@@ -232,6 +233,18 @@ class ChangeControllerTest {
 
         assertThat(labels(say("dời zz họp nhóm 16/7 sang 18h"))).as("noi ro ngay thi khong phai chon")
                 .containsExactly("Lưu", "Hủy");
+    }
+
+    /** Cau chua chac la doi lich: co muc ten nhu vay thi hoi lai cho ro, khong co thi de AI doc (o day AI dang nghi). */
+    @Test
+    void aDoubtfulSentenceIsAskedBackOnlyWhenThereIsSuchAnItem() throws Exception {
+        event("zz Họp nhóm", "2032-07-16", "15:00", "16:30");
+
+        assertThat(text(say("chuyển zz họp nhóm sang 3h"))).startsWith("3h sáng hay 15h?");
+        for (String said : List.of("Sửa zz lỗi xuất file. Ngày bị đổi thành tháng trước ngày sau.", "sửa zz xe 3h hay 5h",
+                "chuyển zz nhà sang tuần sau")) {
+            api.post("/api/ai/chat", "{\"question\":\"" + said + "\"}").andExpect(status().isServiceUnavailable());
+        }
     }
 
     @Test

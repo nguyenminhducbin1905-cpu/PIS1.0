@@ -460,7 +460,7 @@ Ba lệnh chỉ đọc của FR-TG-02. Không cần AI, nên vẫn trả lời k
 * **Chưa bấm Lưu thì chưa ghi gì.** PIS đăng bản nháp kèm nút **Lưu** và **Hủy**. Mỗi bản ghi nhiều nhất một lần, dù bấm mấy lần. Mọi bước ghi nằm trong một transaction.
 * **Luật cố định, không hỏi AI**, và xét trước khi hỏi 4B (H1), nên chạy cả khi AI nghỉ. Không đổi lời nhắc nào của AI; một test xác nhận không câu nào trong bộ thực nghiệm của khóa luận bị nhận nhầm, nên số liệu của H8 vẫn đúng.
 * **Không đoán.** Thiếu ngày hay giờ, "3h" không rõ sáng hay chiều, "tuần sau" không rõ ngày nào, hoặc hai giờ trong một câu, thì hỏi lại. Không nói giờ kết thúc thì sự kiện chỉ có giờ bắt đầu.
-* **Tìm mục** trong lịch chưa qua và việc chưa xong: mọi chữ chủ nói phải có trong tên, không phân biệt dấu. Khớp nhiều mục thì chủ chọn, tối đa 5 mục; nhiều hơn thì chủ nói thêm ngày.
+* **Tìm mục** trong lịch chưa qua và việc chưa xong: mọi chữ chủ nói phải có trong tên, không phân biệt dấu. Khớp nhiều mục thì chủ chọn, tối đa 5 mục; nhiều hơn thì chủ nói thêm ngày. Câu mở đầu bằng "sửa", "đổi", "chuyển" mà không nói "lịch", "giờ", "việc" hay "hạn" thì chưa chắc là nhờ dời: PIS chỉ nhận khi có mục trùng tên, không có thì để AI trả lời.
 * Bản nháp giữ 15 phút trong bộ nhớ, khởi động lại thì mất. Mục đã đổi từ lúc soạn, hoặc giờ nhắc vừa qua, thì không ghi gì và nói rõ.
 * Mọi thay đổi qua đúng service của web: dời hạn vẫn vào lịch sử (R10), giờ nhắc vẫn dời theo (R12).
 * **Nói rõ điều chủ dễ tưởng là đã có.** Sự kiện không có nhắc tự động như task, nên bản nháp ghi "Chưa có giờ nhắc" khi chủ không đặt. Câu có "mỗi", "hàng tuần" thì bản nháp ghi rõ chỉ một lần. Lời dặn cho mục chưa có giờ nhắc thì nói là lời dặn chưa được gửi.
