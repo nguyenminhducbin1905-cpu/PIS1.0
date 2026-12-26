@@ -51,7 +51,7 @@ import org.springframework.transaction.annotation.Transactional;
 class ClaudeContext {
 
     /** "Viec da xong gan day" la trong may ngay qua. */
-    private static final int FINISHED_DAYS = 60;
+    static final int FINISHED_DAYS = 60;
     /** Viec va lich trong may ngay toi la "gan": duoc giu truoc khi qua dai, va lich luon gui it nhat toi day. */
     private static final int SOON_DAYS = 14;
     /** Lich gui toi han xa nhat cua cac viec, nhung khong qua may ngay toi. */

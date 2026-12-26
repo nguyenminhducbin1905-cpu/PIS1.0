@@ -62,7 +62,7 @@ Quy tắc xóa khóa ngoại (đủ 15 khóa, xem bảng trong `DocumentTestData
   * `ai/`: trang Trợ lý: đọc câu hỏi, tìm kiếm, trả lời (xem mục [API Trợ lý](#api-trợ-lý-pis-20)), và nút [Hỏi Claude](#hỏi-claude-pis-20); `memory/`: thêm, sửa, xóa Memory.
   * `event/`: Calendar Event (`CalendarEvent`, `EventService`, `EventController`, `EventRequest`, `EventResponse`, các `Agenda*Response`), `EventTimes` (nơi **duy nhất** quy đổi giờ địa phương và trải sự kiện ra từng ngày, lớp thuần).
   * `tag/`: CRUD Tag (`Tag`, `TagRepository`, `TagService`, `TagController`, `TagRequest`, `TagResponse`).
-  * `telegram/`: bot Telegram: ba lệnh `/homnay`, `/tre`, `/tuan`, câu xã giao, tin buổi sáng, và chuyển câu hỏi cho AI (xem mục [Lệnh Telegram](#lệnh-telegram)).
+  * `telegram/`: bot Telegram: ba lệnh `/homnay`, `/tre`, `/tuan`, câu xã giao, tin buổi sáng, chuyển câu hỏi cho AI (xem mục [Lệnh Telegram](#lệnh-telegram)), và [nhóm có bot Claude](#nhóm-có-bot-claude).
   * `goal/`, `project/`: CRUD Goal và Project, có hành động trạng thái (`complete`, `archive`, `restore`, `reopen`) và tiến độ.
   * `task/`: CRUD Task (`Task`, `TaskService`, `TaskController`, các `Task*Request`/`TaskResponse`), `TaskStateRules` (luật status/progress của task lá và cách suy task cha, lớp thuần), `ProgressCalculator` (công thức tiến độ Goal/Project/task cha, lớp thuần), `ProgressService`.
   * `work/`: `WorkStatus` và `WorkStatusRules` (luật chuyển trạng thái Goal, Project, lớp thuần); `common/TimeConfig.java`: bean `Clock` dùng chung.
@@ -280,6 +280,7 @@ Phản hồi của nhắc có giờ địa phương (`date`, `time`) và mốc t
 | `app.telegram.chat-id` | trống, lấy từ `APP_TELEGRAM_CHAT_ID` | Bắt buộc khi `telegram`; đồng bộ vào `app_user.telegram_chat_id` mỗi lần khởi động (như tên đăng nhập), để trống thì cột về rỗng |
 | `app.telegram.api-base-url` | `https://api.telegram.org` | Địa chỉ Bot API (test dùng máy chủ giả trên localhost) |
 | `app.telegram.commands.enabled` | `true`, lấy từ `APP_TELEGRAM_COMMANDS_ENABLED` | Nhận lệnh từ bot (mục [Lệnh Telegram](#lệnh-telegram)); chỉ có tác dụng khi `app.notify.sender` là `telegram` |
+| `app.telegram.group-id`, `app.telegram.claude-bot-token` | trống, lấy từ `APP_TELEGRAM_GROUP_ID` và `APP_TELEGRAM_CLAUDE_BOT_TOKEN` | [Nhóm có bot Claude](#nhóm-có-bot-claude). Phải có cùng nhau; sai định dạng thì backend không khởi động |
 | `app.telegram.daily-brief-at` | `07:00`, lấy từ `APP_DAILY_BRIEF_AT` | Giờ gửi tin buổi sáng, dạng `HH:mm`, trước 12:00. Để trống thì tắt; sai dạng thì backend không khởi động |
 
 **Telegram** (`reminder/TelegramNotificationSender.java`, `TelegramApi.java`, `TelegramReply.java`): gọi `sendMessage` của Bot API bằng `HttpClient` của JDK, gửi dạng form, tin là chữ thường (không `parse_mode`). Chờ kết nối 5 giây, chờ phản hồi 10 giây. Phân loại: 2xx kèm `ok=true` là gửi được; 429 là lỗi tạm thời, chờ ít nhất `retry_after`; 5xx, lỗi mạng, hết thời gian chờ là lỗi tạm thời; còn lại (400 sai `chat_id`, 401 sai token, 403 bot bị chặn, 404) là lỗi cố định, `FAILED` ngay.
@@ -297,7 +298,7 @@ Cài lần đầu (dev hoặc bản thật):
 
 Thử gửi thật trên dev: dùng **bot riêng cho dev** (mục [Lệnh Telegram](#lệnh-telegram)), đặt ba biến trên trong `.env`, tạo một nhắc 2 phút sau qua Swagger, chờ tin tới điện thoại, rồi trả `.env` về `APP_NOTIFY_SENDER=log` để dev không nhắn vào điện thoại nữa.
 
-> **Bản thật bắt buộc gửi qua Telegram.** Trước khi dump hay đụng vào bản đang chạy, `remote-release.sh` gọi `deploy/check-app-env.sh` kiểm `~/pis/app.env`: đủ biến bắt buộc, `APP_NOTIFY_SENDER=telegram` (từ chối `log`), token và `chat_id` đúng định dạng, không biến nào lặp hai lần, không xuống dòng kiểu Windows, và **Xóa toàn bộ không còn bật** (`APP_DATA_WIPE_ENABLED` chỉ được vắng, để trống hoặc `false`; SRS D7, D12). Script chỉ in **tên** biến lỗi, không in giá trị. Nó cũng dừng nếu đồng hồ máy chủ chưa đồng bộ NTP (`timedatectl` phải có `System clock synchronized: yes`), vì giờ nhắc tính từ đồng hồ đó.
+> **Bản thật bắt buộc gửi qua Telegram.** Trước khi dump hay đụng vào bản đang chạy, `remote-release.sh` gọi `deploy/check-app-env.sh` kiểm `~/pis/app.env`: đủ biến bắt buộc, `APP_NOTIFY_SENDER=telegram` (từ chối `log`), token và `chat_id` đúng định dạng, hai biến của [nhóm có bot Claude](#nhóm-có-bot-claude) nếu có thì phải đủ và đúng, không biến nào lặp hai lần, không xuống dòng kiểu Windows, và **Xóa toàn bộ không còn bật** (`APP_DATA_WIPE_ENABLED` chỉ được vắng, để trống hoặc `false`; SRS D7, D12). Script chỉ in **tên** biến lỗi, không in giá trị. Nó cũng dừng nếu đồng hồ máy chủ chưa đồng bộ NTP (`timedatectl` phải có `System clock synchronized: yes`), vì giờ nhắc tính từ đồng hồ đó.
 
 `GET /api/clock` (cần token) trả `{timezone, today, now}` theo múi giờ tài khoản, `now` tính đến phút: nguồn "hôm nay" và "bây giờ" duy nhất của giao diện (tắt nút chọn nhanh nhắc việc đã qua giờ; sau này dùng cho lịch).
 
@@ -336,7 +337,7 @@ Nút **Danh sách / Tháng** đổi sang **lịch tháng lớn** (`month-view.ts
 **Giao diện của trang Lịch** (21/12/2026; pha 3 của đợt làm lại giao diện): cả hai lịch đều **tiếng Việt, giờ 24h, tuần bắt đầu thứ Hai** (thay cho bản tiếng Anh, AM/PM, tuần từ Chủ nhật của lịch tháng lớn làm sáng cùng ngày), nên chỉ còn một lưới `monthGrid(month)` dùng chung để vẽ và tải dữ liệu; nhãn thứ và số ngày ở `month-labels.ts` (có test), ngày 1 ghi kèm tháng ("1/9"). Màu sự kiện (xanh lá) và hạn task (cam) là biến `--event`, `--task-due` trong `index.css`, dùng chung cho lịch nhỏ, lịch tháng và chú thích (`calendar-legend.tsx`); cả hai đạt tỷ lệ 3:1 của thành phần đồ họa trên nền trắng. Đầu trang có nút chuyển **Danh sách / Tháng** dạng viên thuốc; "Thêm sự kiện" dùng khung gập chung `CreatePanel` (chế độ điều khiển, vì mỗi lúc chỉ mở một khung thêm hoặc sửa). Chế độ Danh sách chia hai cột trên màn hình rộng: lịch nhỏ và chú thích bên trái, mỗi ngày một thẻ bên phải (hôm nay có viền xanh); điện thoại xếp một cột, giờ của sự kiện nằm trên tên. Lịch tháng có sự kiện có giờ và hạn task là vạch màu bên trái kèm giờ và tên, sự kiện cả ngày là viên màu, cột cuối tuần nền nhạt, hôm nay khoanh tròn. Bấm ô, "+N nữa", chấm trên điện thoại giữ như cũ.
 
 ### Lệnh Telegram
-Nhắn cho bot một trong ba lệnh, bấm nút **Menu** cạnh ô gõ tin, hoặc hỏi bằng câu bình thường. Bot chỉ đọc; ba lệnh không cần AI. Luật ở mục **TG1 đến TG7** (lệnh và câu hỏi) và **QG1 đến QG5** (quản gia) của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`.
+Nhắn cho bot một trong ba lệnh, bấm nút **Menu** cạnh ô gõ tin, hoặc hỏi bằng câu bình thường. Bot chỉ đọc; ba lệnh không cần AI. Luật ở mục **TG1 đến TG8** (lệnh và câu hỏi) và **QG1 đến QG5** (quản gia) của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`.
 
 | Lệnh | Trả về | Nguồn |
 |---|---|---|
@@ -348,7 +349,7 @@ Tin từ `chat_id` lạ không có trả lời; log ghi `Bo qua tin Telegram tu 
 
 **Câu xã giao.** Bot nói giọng quản gia, xưng "tôi" và gọi "cậu chủ". Nhắn "chào", "cảm ơn", "ngủ ngon", "khỏe không", "mệt quá", "xong rồi"... thì Java trả lời bằng câu soạn sẵn kèm số liệu thật, không có AI. Cả tin phải là câu xã giao: "chào, mai có gì không" là câu hỏi, bot chuyển cho AI. Thêm câu để nhận ở `SmallTalk`, sửa câu trả lời ở `ButlerMessages`, rồi thêm ví dụ vào hai test cùng tên.
 
-**Hỏi AI.** Câu bình thường, như "mai có gì không" hay "gửi xe công ty tầng nào", thì `ai/TelegramQuestions` hỏi đúng `ChatService` của trang Trợ lý rồi viết thành một tin: cùng luật, cùng giới hạn, cùng nhật ký. Mục "Dựa vào" chép nguyên văn Memory, còn task và sự kiện chỉ ghi tên, vì tin nằm trên máy chủ của Telegram. "Nhớ giúp tôi là…" thì bot nhờ làm trên trang Trợ lý. AI nghỉ thì bot nói rõ, ba lệnh vẫn chạy. Lệnh gõ sai và ảnh thì bot nói chưa hiểu. Muốn hỏi Claude thì mở trang Trợ lý.
+**Hỏi AI.** Câu bình thường, như "mai có gì không" hay "gửi xe công ty tầng nào", thì `ai/TelegramQuestions` hỏi đúng `ChatService` của trang Trợ lý rồi viết thành một tin: cùng luật, cùng giới hạn, cùng nhật ký. Mục "Dựa vào" chép nguyên văn Memory, còn task và sự kiện chỉ ghi tên, vì tin nằm trên máy chủ của Telegram. "Nhớ giúp tôi là…" thì bot nhờ làm trên trang Trợ lý. AI nghỉ thì bot nói rõ, ba lệnh vẫn chạy. Lệnh gõ sai và ảnh thì bot nói chưa hiểu. Muốn hỏi Claude thì mở trang Trợ lý, hoặc hỏi trong [nhóm có bot Claude](#nhóm-có-bot-claude).
 
 **Tin buổi sáng.** Mỗi ngày lúc 07:00 bot tự gửi sự kiện, việc đến hạn, việc đang làm và số việc trễ. Máy bật muộn thì gửi bù tới trước 12:00; gửi lỗi thì 15 phút sau thử lại. Đổi giờ: thêm `APP_DAILY_BRIEF_AT=06:30` vào `app.env` rồi khởi động lại app. Tắt: `APP_DAILY_BRIEF_AT=` (để trống). `DailyBriefScheduler` chạy cùng bộ lập lịch nhắc việc và gọi `DailyBrief` mỗi phút; mỗi lần thử ghi một dòng `notification_log` loại `DAILY_BRIEF`.
 
@@ -464,9 +465,43 @@ Muốn tắt thì bỏ dòng `APP_CLAUDE_ENABLED=true` rồi chạy lại dòng 
 3. Worker (`app/claude.py`) gọi Claude đúng một lần, không thêm lời nhắc, tối đa 3 phút. Mọi kiểu hỏng về Java thành một lý do trong `ClaudeFailure`.
 4. Trang Trợ lý hiện câu trả lời bằng `components/ui/markdown.tsx`.
 
+Muốn hỏi ngay trong Telegram thì làm thêm mục [Nhóm có bot Claude](#nhóm-có-bot-claude).
+
 Mô hình, giá và các trần nằm ở `app.claude.*` trong `application.properties`. Đổi mô hình thì đổi cả giá. Giao diện ở `frontend/src/features/assistant/claude-*`, phần Claude của trang là `/assistant?view=claude`; câu báo cho từng lý do hỏng ở `claude-view.ts`.
 
 **Test:** `ClaudePreviewTest` (cái gì được gửi, cái gì không), `ClaudeSendTest` (gửi đúng một lần, mọi kiểu hỏng), `ClaudeSwitchedOffTest`, và `worker/tests/test_claude.py` với một Claude giả trên localhost.
+
+### Nhóm có bot Claude
+Một nhóm Telegram gồm bạn, bot PIS và một bot thứ hai tên Claude. Bạn hỏi PIS trong nhóm; dưới câu trả lời có nút **Hỏi Claude**. Bấm thì PIS cho xem đúng bản sẽ gửi và giá, bạn bấm **Gửi cho Claude**, rồi bot Claude trả lời ngay dưới câu hỏi. Luật ở mục **TG8** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`.
+
+**Bot Claude chỉ là cái miệng.** PIS giữ token của cả hai bot và không đọc tin bằng bot Claude, nên Claude không thấy nhóm này, chỉ nhận đúng bản bạn duyệt. Khung chat riêng với bot PIS không đổi: nhắc việc và tin buổi sáng vẫn vào đó.
+
+**Cài một lần.** Bật nút [Hỏi Claude](#hỏi-claude-pis-20) trước. Chưa có `worker.env` thì vẫn xem trước được và không mất tiền.
+1. Nhắn `/newbot` cho BotFather, đặt tên như `Claude`, lấy token. Đây là bot Claude.
+2. Vẫn với BotFather, nhắn `/setprivacy`, chọn **bot PIS**, chọn **Disable**. Bỏ bước này thì trong nhóm bot PIS chỉ thấy lệnh, không thấy câu hỏi. Bot Claude để nguyên.
+3. Tạo nhóm mới rồi thêm hai bot. Ai trong nhóm cũng đọc được mọi câu hỏi và câu trả lời, nên đừng thêm người khác. Đừng bật quản trị viên ẩn danh cho mình, vì khi đó PIS không nhận ra bạn.
+4. Trong cài đặt nhóm, cho thành viên mới xem lịch sử tin (**Chat history for new members: Visible**). Telegram sẽ nâng nhóm thành supergroup: câu trả lời của Claude nằm đúng dưới câu hỏi, và số của nhóm không đổi nữa.
+5. Nhắn một câu trong nhóm rồi tìm số của nhóm trong log của app: `Bo qua tin Telegram tu chat_id la: [-100...]`. Trên máy chủ: `sudo docker compose logs app | grep "chat_id la" | tail -1`.
+6. Thêm hai dòng vào `.env` (dev) hoặc `app.env` (máy chủ):
+   ```
+   APP_TELEGRAM_GROUP_ID=-100...
+   APP_TELEGRAM_CLAUDE_BOT_TOKEN=...
+   ```
+   rồi khởi động lại backend (máy chủ: `sudo docker compose up -d`). Log phải có `Nhan lenh Telegram: bat, ca trong nhom` và `Nhom Telegram: bot Claude da o trong nhom`; còn thiếu gì thì log nói rõ.
+
+**Dev và máy chủ mỗi nơi một nhóm**, vì hai bot PIS ở chung một nhóm thì cả hai cùng trả lời. Bot Claude dùng chung được, do không nơi nào đọc tin bằng nó.
+
+**Giới hạn.** Mỗi lần bấm là một câu hỏi riêng, Claude không nhớ lần trước. Muốn mở mô tả, địa điểm, lý do dời hạn, Memory, hay bỏ từng dòng thì dùng trang Trợ lý. App Telegram quá cũ thì không hiện được bảng và phần gập lại.
+
+| Dấu hiệu | Nguyên nhân thường gặp |
+|---|---|
+| PIS im lặng với câu hỏi, nhưng trả lời `/homnay` | Thêm bot PIS vào nhóm trước khi tắt Group Privacy: bỏ bot ra khỏi nhóm rồi thêm lại |
+| PIS im lặng với mọi tin trong nhóm | Số của nhóm trong cấu hình không đúng: xem số trong log (bước 5) |
+| "Bot Claude chưa nhắn được vào nhóm" | Chưa thêm bot Claude, hoặc token là của bot khác |
+| Không thấy nút Hỏi Claude | `APP_CLAUDE_ENABLED` chưa bật, hoặc đó là câu xã giao, lệnh, "nhớ giúp tôi" |
+| Tin "Đã gửi cho Claude" đứng yên quá 5 phút | App khởi động lại giữa chừng: xem kết quả ở trang Trợ lý, phần Claude |
+
+**Cách chạy:** `TelegramCommandReader` nhận thêm lần bấm nút (`callback_query`); `TelegramGroup` là nơi duy nhất nói vào nhóm và giữ token của bot Claude; `ai/TelegramClaude` đặt nút, dựng bản xem trước và gửi qua `ClaudeService`; chữ của các tin ở `ai/TelegramClaudeText`. **Test:** `TelegramClaudeTest` chạy trọn từ câu hỏi tới câu trả lời của bot Claude, với Telegram giả và worker giả; `TelegramGroupTest` kiểm cấu hình và các lúc Telegram từ chối.
 
 ### Chạy frontend
 Dùng Node **24.11.0**, cùng bản với `Dockerfile` (tối thiểu 22.22.0 do React Router 8). Nâng Node ở máy dev thì sửa dòng `FROM node:...` trong `Dockerfile` cùng lúc. Các lệnh chạy trong thư mục `frontend/`.
@@ -529,7 +564,7 @@ Test dùng **database riêng `pis_test`** trong cùng container, không bao gi�
 * **Bản một cổng:** `web/SpaFallbackTest` kiểm đường của giao diện trả `index.html` không cần token, file thiếu trả 404 (không phải `index.html`), `/api/...` không token trả 401 và có token trả 404, phương thức khác `GET` ngoài `/api` trả 401, `GET /actuator/health` không token trả 200 chỉ có `status` (có token thấy `db`, `diskSpace`, không có `reminderScheduler` vì test tắt bộ lập lịch), các đường actuator khác trả 401, và header bộ nhớ đệm. `reminder/ReminderSchedulerHealthIndicatorTest` là test thuần của luật 5 phút. Giao diện trong test là file mẫu `src/test/resources/static/` (không vào jar thật). `web/ApiPathConventionTest` giữ quy ước mọi controller nằm dưới `/api`.
 * **Worker AI:** từ thư mục gốc, `docker build --target test worker` (mục [Worker AI](#worker-ai-pis-20)).
 * **Luật của bản thật:** `deploy/ProdComposeTest` đọc `deploy/docker-compose.prod.yml` và giữ các luật không được sai: chỉ `app` mở cổng và chỉ ở `127.0.0.1`, worker không chung mạng với `db` và không đọc `app.env`, chỉ worker đọc `worker.env`, `app` không chờ worker.
-* **Backup:** từ thư mục gốc, `docker run --rm -v "${PWD}:/w" -w /w ubuntu:24.04 bash deploy/backup/test/run-tests.sh` (34 kiểm tra) và `.../run-heartbeat-tests.sh` (9); kiểm `app.env` và `worker.env` của bản thật: cùng lệnh `docker run` đó với `bash deploy/test/run-app-env-tests.sh` (33). `docker`, `rclone`, `age`, `curl`, `date` là lệnh giả lập trong `deploy/backup/test/stubs/`, không chạm tới B2 hay healthchecks thật; `stubs/rclone` từ chối `copyto` thiếu `--no-check-dest`, giống B2 thật với khóa không có quyền đọc.
+* **Backup:** từ thư mục gốc, `docker run --rm -v "${PWD}:/w" -w /w ubuntu:24.04 bash deploy/backup/test/run-tests.sh` (34 kiểm tra) và `.../run-heartbeat-tests.sh` (9); kiểm `app.env` và `worker.env` của bản thật: cùng lệnh `docker run` đó với `bash deploy/test/run-app-env-tests.sh` (43). `docker`, `rclone`, `age`, `curl`, `date` là lệnh giả lập trong `deploy/backup/test/stubs/`, không chạm tới B2 hay healthchecks thật; `stubs/rclone` từ chối `copyto` thiếu `--no-check-dest`, giống B2 thật với khóa không có quyền đọc.
 * **Phiên bản Java:** `mvnw` chạy bằng JDK khác 21 thì dừng ngay (`maven-enforcer-plugin`). Kiểm tra JDK Maven đang dùng: `.\mvnw.cmd -v`. Đổi `JAVA_HOME` xong phải mở lại terminal (và IntelliJ), vì cửa sổ cũ giữ giá trị cũ.
 * Chạy lệnh trong thư mục `backend/` (nơi có `pom.xml`) để ứng dụng tìm thấy `../.env`.
 * Lệnh test:
@@ -909,6 +944,6 @@ Các việc đã nhận ra nhưng chủ ý chưa làm, ghi lại để không b�
 * **So phút ước tính và thực tế của task** (SRS S11): chỉ làm khi đã nhập hai ô phút đều đặn; dữ liệu vẫn có trong file xuất.
 * **"Tuần này" trên trang Hôm nay** (số buổi xong trên tổng của một task cha trong tuần): quyết ở buổi xem lại 27/12/2026 (SRS mục T10).
 * **Lịch:** lịch tuần có trục giờ, phát hiện trùng giờ; chuyển sang cột `DATE` cho sự kiện cả ngày khi gặp điều kiện ở luật E7.
-* **Tài liệu tự cập nhật tay:** dán `SRS_A3-A5_cap_nhat.md` (kể cả mục E1 đến E8, T1 đến T11, TG1 đến TG7, QG1 đến QG5, D1 đến D14, S1 đến S11, H1 đến H12) vào `PIS.docx` và file xlsx; cập nhật `PIS_Entities_Attributes.xlsx`; xuất lại ảnh ERD từ DBML.
+* **Tài liệu tự cập nhật tay:** dán `SRS_A3-A5_cap_nhat.md` (kể cả mục E1 đến E8, T1 đến T11, TG1 đến TG8, QG1 đến QG5, D1 đến D14, S1 đến S11, H1 đến H12) vào `PIS.docx` và file xlsx; cập nhật `PIS_Entities_Attributes.xlsx`; xuất lại ảnh ERD từ DBML.
 * **Object Lock cho bucket B2.** Khóa `pis-vm` không xóa hẳn được, nhưng có `writeFiles` nên ẩn được file, và file ẩn bị lifecycle xóa sau 90 ngày. Object Lock (giữ mỗi bản tối thiểu N ngày) chặn cả việc này. Cần xem chi phí lưu trữ tăng thêm và cách nó đi cùng luật lifecycle.
 * **PIS chạy 24/7.** PIS nằm trên máy bàn nên tắt máy là tắt PIS: không vào được app; nhắc việc đến hạn lúc máy tắt chỉ gửi bù nếu trễ không quá 12 giờ (R12); backup 03:15 chạy bù khi bật lại. Muốn liên tục thì cần một máy luôn bật (mini PC, VPS).

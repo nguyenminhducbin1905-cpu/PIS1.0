@@ -5,6 +5,7 @@ import dh13c4.minhduc.backend.reminder.TelegramNotificationSender;
 import dh13c4.minhduc.backend.user.OwnerAccount;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
+import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -24,16 +25,25 @@ class TelegramCommandListener {
 
     private final NotificationSender sender;
     private final OwnerAccount owner;
+    private final TelegramGroup group;
     private final TelegramAnswers answers;
     private final QuestionAnswers questions;
+    private final ClaudeButtons claude;
     private Thread reader;
 
     TelegramCommandListener(
-            NotificationSender sender, OwnerAccount owner, TelegramAnswers answers, QuestionAnswers questions) {
+            NotificationSender sender,
+            OwnerAccount owner,
+            TelegramGroup group,
+            TelegramAnswers answers,
+            QuestionAnswers questions,
+            ClaudeButtons claude) {
         this.sender = sender;
         this.owner = owner;
+        this.group = group;
         this.answers = answers;
         this.questions = questions;
+        this.claude = claude;
     }
 
     /** Doi app san sang: luc do AdminSeeder da dong bo chat_id cua chu tu .env. */
@@ -47,8 +57,26 @@ class TelegramCommandListener {
                 .name("telegram-commands")
                 .daemon()
                 .start(new TelegramCommandReader(
-                        telegram.api(), sender, owner::telegramChatId, ask -> answers.answer(ask, questions)));
-        log.info("Nhan lenh Telegram: bat");
+                        telegram.api(), sender, group, owner::telegramChatId, new OwnerDesk()));
+        log.info("Nhan lenh Telegram: bat{}", group.exists() ? ", ca trong nhom" : "");
+    }
+
+    private class OwnerDesk implements TelegramCommandReader.Desk {
+
+        @Override
+        public BotAnswer answer(TelegramAsk ask) {
+            return answers.answer(ask, questions);
+        }
+
+        @Override
+        public List<List<Button>> under(String question, BotAnswer answer) {
+            return claude.under(question, answer);
+        }
+
+        @Override
+        public String pressed(Press press) {
+            return answers.pressed(press, claude);
+        }
     }
 
     @PreDestroy

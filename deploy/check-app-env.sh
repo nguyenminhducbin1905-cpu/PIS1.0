@@ -55,13 +55,37 @@ sender="$(value_of APP_NOTIFY_SENDER)"
 if [ -n "$sender" ] && [ "$sender" != "telegram" ]; then
     problems+=("APP_NOTIFY_SENDER phai la telegram o ban that (\"log\" chi cho dev va test)")
 fi
+TOKEN_FORMAT='^[0-9]+:[A-Za-z0-9_-]+$'
 token="$(value_of APP_TELEGRAM_BOT_TOKEN)"
-if [ -n "$token" ] && ! [[ "$token" =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]]; then
+if [ -n "$token" ] && ! [[ "$token" =~ $TOKEN_FORMAT ]]; then
     problems+=("APP_TELEGRAM_BOT_TOKEN sai dinh dang (dang dung: so:chuoi, khong dau nhay, khong khoang trang)")
 fi
 chat_id="$(value_of APP_TELEGRAM_CHAT_ID)"
 if [ -n "$chat_id" ] && ! [[ "$chat_id" =~ ^-?[0-9]+$ ]]; then
     problems+=("APP_TELEGRAM_CHAT_ID phai la so (khong dau nhay, khong khoang trang)")
+fi
+
+# Nhom co bot Claude (SRS TG8). Cung luat voi TelegramGroup.java: sai thi app khong khoi dong, nen bao truoc o day.
+check_single APP_TELEGRAM_GROUP_ID || true
+check_single APP_TELEGRAM_CLAUDE_BOT_TOKEN || true
+group="$(value_of APP_TELEGRAM_GROUP_ID)"
+claude_bot="$(value_of APP_TELEGRAM_CLAUDE_BOT_TOKEN)"
+if [ -n "$group$claude_bot" ]; then
+    if [ -z "$group" ] || [ -z "$claude_bot" ]; then
+        problems+=("APP_TELEGRAM_GROUP_ID va APP_TELEGRAM_CLAUDE_BOT_TOKEN phai co cung nhau (README, muc Nhom co bot Claude)")
+    fi
+    if [ -n "$group" ] && ! [[ "$group" =~ ^-[0-9]+$ ]]; then
+        problems+=("APP_TELEGRAM_GROUP_ID phai la so cua nhom, bat dau bang dau tru (khong dau nhay, khong khoang trang)")
+    fi
+    if [ -n "$claude_bot" ] && ! [[ "$claude_bot" =~ $TOKEN_FORMAT ]]; then
+        problems+=("APP_TELEGRAM_CLAUDE_BOT_TOKEN sai dinh dang (dang dung: so:chuoi, khong dau nhay, khong khoang trang)")
+    fi
+    if [ -n "$claude_bot" ] && [ "$claude_bot" = "$token" ]; then
+        problems+=("APP_TELEGRAM_CLAUDE_BOT_TOKEN phai la mot bot khac bot PIS")
+    fi
+    if [[ "$chat_id" == -* ]]; then
+        problems+=("dung nhom thi APP_TELEGRAM_CHAT_ID phai la so tai khoan cua chu, khong phai so cua nhom")
+    fi
 fi
 
 # Nut Hoi Claude (SRS H9): khoa chi nam trong worker.env, file do chi chua khoa, va da bat nut thi phai co khoa.
@@ -97,4 +121,5 @@ if [ "${#problems[@]}" -gt 0 ]; then
     done
     exit 1
 fi
-echo "app.env: du bien bat buoc, gui nhac qua Telegram. Nut Hoi Claude: $([ "$claude" = "true" ] && echo dang bat || echo dang tat)."
+echo "app.env: du bien bat buoc, gui nhac qua Telegram. Nut Hoi Claude: $([ "$claude" = "true" ] && echo dang bat || echo dang tat)." \
+     "Nhom Telegram: $([ -n "$group" ] && echo co || echo khong)."

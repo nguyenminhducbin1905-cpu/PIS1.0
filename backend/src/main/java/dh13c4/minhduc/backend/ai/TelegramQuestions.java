@@ -1,9 +1,11 @@
 package dh13c4.minhduc.backend.ai;
 
+import dh13c4.minhduc.backend.telegram.BotAnswer;
 import dh13c4.minhduc.backend.telegram.QuestionAnswers;
 import dh13c4.minhduc.backend.today.WorkText;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
@@ -25,16 +27,20 @@ class TelegramQuestions implements QuestionAnswers {
     }
 
     @Override
-    public String answer(String question) {
+    public BotAnswer answer(String question) {
         if (question.length() > ChatRequest.MAX_LENGTH) {
-            return "Câu này dài quá " + ChatRequest.MAX_LENGTH + " ký tự, cậu hỏi ngắn lại giúp tôi.";
+            return new BotAnswer("Câu này dài quá " + ChatRequest.MAX_LENGTH + " ký tự, cậu hỏi ngắn lại giúp tôi.",
+                    true, null);
         }
         try {
-            return chat.ask(question).answers().stream()
-                    .map(TelegramQuestions::message)
-                    .collect(Collectors.joining("\n\n"));
+            List<AnswerResponse> answers = chat.ask(question).answers();
+            // Khi nao co nut Hoi Claude, va cho Project nao: cung luat voi trang Tro ly (AskClaude, chat-panel.tsx).
+            return new BotAnswer(
+                    answers.stream().map(TelegramQuestions::message).collect(Collectors.joining("\n\n")),
+                    answers.stream().anyMatch(answer -> answer.fn() != null),
+                    answers.stream().map(AnswerResponse::projectId).filter(Objects::nonNull).findFirst().orElse(null));
         } catch (AiUnavailableException unavailable) {
-            return excuse(unavailable.outcome());
+            return new BotAnswer(excuse(unavailable.outcome()), true, null);
         }
     }
 

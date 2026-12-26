@@ -49,6 +49,10 @@ public class ClaudeService {
         this.clock = clock;
     }
 
+    boolean enabled() {
+        return settings.enabled();
+    }
+
     public ClaudeHistoryResponse history() {
         return new ClaudeHistoryResponse(settings.enabled(), sendsLeft(),
                 store.recent().stream().map(ClaudeRequestResponse::from).toList());
@@ -151,7 +155,8 @@ public class ClaudeService {
                 .collect(Collectors.joining("\n"));
     }
 
-    private int sendsLeft() {
+    /** So luot con lai hom nay, theo mui gio cua chu. */
+    int sendsLeft() {
         ZoneId zone = accountTimeZone.current();
         LocalDate today = LocalDate.now(clock.withZone(zone));
         return (int) Math.max(0, settings.sendsPerDay() - store.sentSince(EventTimes.startOfDay(today, zone)));

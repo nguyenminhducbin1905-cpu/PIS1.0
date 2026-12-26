@@ -3,6 +3,7 @@ package dh13c4.minhduc.backend.reminder;
 import dh13c4.minhduc.backend.instance.InstanceName;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -42,7 +43,7 @@ public class TelegramNotificationSender implements NotificationSender {
             TelegramApi api, Supplier<String> chatId, InstanceName instance, Duration requestTimeout) {
         this.api = api;
         this.chatId = chatId;
-        this.heading = instance.label() == null ? "" : "[" + instance.label() + "] ";
+        this.heading = instance.heading();
         this.requestTimeout = requestTimeout;
     }
 
@@ -52,9 +53,26 @@ public class TelegramNotificationSender implements NotificationSender {
         if (chat == null || chat.isBlank()) {
             return SendResult.permanentError("Chưa có chat_id Telegram (APP_TELEGRAM_CHAT_ID)");
         }
+        return send(chat.trim(), text, Map.of(), Map.of());
+    }
+
+    /**
+     * Gui vao mot khung chat cua chu, vi du nhom co bot Claude (SRS TG8). Noi goi phai lay chat tu cau hinh, khong lay
+     * tu tin nhan duoc.
+     *
+     * @param everyPart tham so them cho moi phan cua tin, vi du tin dang tra loi
+     * @param lastPart tham so chi cho phan cuoi, vi du cac nut
+     */
+    public SendResult send(String chat, String text, Map<String, String> everyPart, Map<String, String> lastPart) {
         SendResult result = null;
-        for (String part : parts(text, MAX_LENGTH - heading.length())) {
-            Map<String, String> message = Map.of("chat_id", chat.trim(), "text", heading + part);
+        List<String> parts = parts(text, MAX_LENGTH - heading.length());
+        for (int i = 0; i < parts.size(); i++) {
+            Map<String, String> message = new HashMap<>(everyPart);
+            if (i == parts.size() - 1) {
+                message.putAll(lastPart);
+            }
+            message.put("chat_id", chat);
+            message.put("text", heading + parts.get(i));
             result = api.call("sendMessage", message, requestTimeout).result();
             if (!result.isDelivered()) {
                 break;

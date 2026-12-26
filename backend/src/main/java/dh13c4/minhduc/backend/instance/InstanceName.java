@@ -42,4 +42,9 @@ public class InstanceName {
     public String label() {
         return isServer() ? null : value;
     }
+
+    /** Phan mo dau moi tin Telegram, vi du "[dev] "; rong o ban that. */
+    public String heading() {
+        return isServer() ? "" : "[" + value + "] ";
+    }
 }

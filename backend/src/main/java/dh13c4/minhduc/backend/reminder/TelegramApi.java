@@ -44,9 +44,14 @@ public final class TelegramApi {
         this(baseUrl, botToken, CONNECT_TIMEOUT);
     }
 
+    /** Dung dang token cua BotFather hay khong. */
+    public static boolean isToken(String value) {
+        return value != null && TOKEN_FORMAT.matcher(value).matches();
+    }
+
     TelegramApi(String baseUrl, String botToken, Duration connectTimeout) {
         // Kiem dinh dang truoc khi dung URI: URI.create bao loi kem ca chuoi (co token) neu token co ky tu la.
-        if (botToken == null || !TOKEN_FORMAT.matcher(botToken).matches()) {
+        if (!isToken(botToken)) {
             throw new IllegalStateException(
                     "APP_TELEGRAM_BOT_TOKEN sai dinh dang (mong doi <so>:<chu so>, lay tu BotFather)");
         }

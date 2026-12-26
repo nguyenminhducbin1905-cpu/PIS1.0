@@ -180,12 +180,19 @@ class TelegramAnswersTest {
         List<String> askedAs = new ArrayList<>();
         QuestionAnswers ai = question -> {
             askedAs.add(SecurityContextHolder.getContext().getAuthentication().getName() + ": " + question);
-            return "AI trả lời";
+            return new BotAnswer("AI trả lời", true, 7L);
         };
 
-        assertThat(answers.answer(TelegramAsk.of(" chào, mai có gì không "), ai)).isEqualTo("AI trả lời");
-        assertThat(answers.answer(TelegramAsk.of("/homnay"), ai)).startsWith("Hôm nay: ");
-        assertThat(answers.answer(TelegramAsk.of("cảm ơn"), ai)).contains("cậu");
+        assertThat(answers.answer(TelegramAsk.of(" chào, mai có gì không "), ai))
+                .isEqualTo(new BotAnswer("AI trả lời", true, 7L));
+        assertThat(answers.answer(TelegramAsk.of("/homnay"), ai)).satisfies(answer -> {
+            assertThat(answer.text()).startsWith("Hôm nay: ");
+            assertThat(answer.fromAi()).isFalse();
+        });
+        assertThat(answers.answer(TelegramAsk.of("cảm ơn"), ai)).satisfies(answer -> {
+            assertThat(answer.text()).contains("cậu");
+            assertThat(answer.fromAi()).isFalse();
+        });
 
         assertThat(askedAs).containsExactly(adminUsername + ": chào, mai có gì không");
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
@@ -225,7 +232,7 @@ class TelegramAnswersTest {
     private String answer(String text) {
         return answers.answer(TelegramAsk.of(text), question -> {
             throw new AssertionError("Khong duoc hoi AI cau nay: " + question);
-        });
+        }).text();
     }
 
     /** Viec qua han cua ca trang Hom nay: muc Qua han va viec qua han nam trong dong su kien (T6). */

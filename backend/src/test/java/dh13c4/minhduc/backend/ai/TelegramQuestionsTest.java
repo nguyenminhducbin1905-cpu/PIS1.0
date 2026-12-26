@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import dh13c4.minhduc.backend.telegram.BotAnswer;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -20,7 +21,7 @@ class TelegramQuestionsTest {
     void anAnswerSaysWhatWasUnderstoodFirst() {
         reply(AnswerResponse.of(AiFunction.TODAY, "việc hôm nay, Thứ Tư, 14/07/2032", "Quá hạn: 1\n• Nộp CV"));
 
-        assertThat(questions.answer("hôm nay có gì")).isEqualTo("""
+        assertThat(questions.answer("hôm nay có gì").text()).isEqualTo("""
                 Tôi hiểu: việc hôm nay, Thứ Tư, 14/07/2032
                 Quá hạn: 1
                 • Nộp CV""");
@@ -31,7 +32,7 @@ class TelegramQuestionsTest {
         reply(AnswerResponse.of(AiFunction.AGENDA, "lịch và việc có hạn Thứ Năm", "Không có sự kiện hay việc có hạn."),
                 AnswerResponse.of(AiFunction.SEARCH, "tìm \"cô dặn\"", "Cô dặn mang laptop."));
 
-        assertThat(questions.answer("mai có gì và cô dặn gì")).isEqualTo("""
+        assertThat(questions.answer("mai có gì và cô dặn gì").text()).isEqualTo("""
                 Tôi hiểu: lịch và việc có hạn Thứ Năm
                 Không có sự kiện hay việc có hạn.
 
@@ -46,7 +47,7 @@ class TelegramQuestionsTest {
                 new SourceResponse(PassageKind.TASK, "Gửi bản nháp cho cô Hạnh. Kèm bảng điểm và số điện thoại"),
                 new SourceResponse(PassageKind.EVENT, "Gặp cô Hạnh. Phòng 305. Mang theo quyển")));
 
-        assertThat(questions.answer("cô Hạnh nhận bài kiểu gì")).isEqualTo("""
+        assertThat(questions.answer("cô Hạnh nhận bài kiểu gì").text()).isEqualTo("""
                 Tôi hiểu: tìm "cô Hạnh nhận bài"
                 Cô Hạnh nhận bài qua email.
 
@@ -60,7 +61,7 @@ class TelegramQuestionsTest {
     void notKnowingHasNoSources() {
         reply(found(WorkAnswers.UNKNOWN));
 
-        assertThat(questions.answer("cô Hạnh bao nhiêu tuổi")).isEqualTo("""
+        assertThat(questions.answer("cô Hạnh bao nhiêu tuổi").text()).isEqualTo("""
                 Tôi hiểu: tìm "cô Hạnh nhận bài"
                 Không biết: PIS chưa có dữ liệu này""");
     }
@@ -69,7 +70,7 @@ class TelegramQuestionsTest {
     void theBotDoesNotWriteMemoryAndSaysWhereToDoIt() {
         reply(AnswerResponse.memoryDraft("Tiệm in đóng cửa lúc 18h"));
 
-        assertThat(questions.answer("nhớ giúp tôi là tiệm in đóng cửa lúc 18h"))
+        assertThat(questions.answer("nhớ giúp tôi là tiệm in đóng cửa lúc 18h").text())
                 .isEqualTo("Qua tin nhắn tôi chưa ghi vào Memory được. Cậu mở trang Trợ lý, nhắn lại câu này rồi bấm Lưu"
                         + " giúp tôi.");
     }
@@ -83,11 +84,36 @@ class TelegramQuestionsTest {
 
     @Test
     void aQuestionTooLongForTheModelIsNotAsked() {
-        assertThat(questions.answer("a".repeat(501))).isEqualTo("Câu này dài quá 500 ký tự, cậu hỏi ngắn lại giúp tôi.");
+        assertThat(questions.answer("a".repeat(501)).text())
+                .isEqualTo("Câu này dài quá 500 ký tự, cậu hỏi ngắn lại giúp tôi.");
         verifyNoInteractions(chat);
 
         reply(AnswerResponse.withoutAi("vừa đủ"));
-        assertThat(questions.answer("a".repeat(500))).isEqualTo("vừa đủ");
+        assertThat(questions.answer("a".repeat(500)).text()).isEqualTo("vừa đủ");
+    }
+
+    /** Nut Hoi Claude trong nhom (TG8) can biet hai dieu nay; cung luat voi trang Tro ly. */
+    @Test
+    void anAnswerSaysWhetherTheAiWasAskedAndForWhichProject() {
+        reply(AnswerResponse.of(AiFunction.TODAY, "a", "a"), ofProject(7L), ofProject(8L));
+        assertThat(questions.answer("mai có gì")).extracting(BotAnswer::fromAi, BotAnswer::projectId)
+                .containsExactly(true, 7L);
+
+        reply(AnswerResponse.of(AiFunction.NONE, "a", "a"));
+        assertThat(questions.answer("mai có gì")).extracting(BotAnswer::fromAi, BotAnswer::projectId)
+                .containsExactly(true, null);
+
+        reply(AnswerResponse.memoryDraft("a"));
+        assertThat(questions.answer("nhớ giúp tôi là a").fromAi()).as("chi ghi nho, khong hoi AI").isFalse();
+
+        assertThat(questions.answer("a".repeat(501)).fromAi()).as("dai voi AI trong nha, nhung Claude van nhan").isTrue();
+
+        doThrow(new AiUnavailableException(AiOutcome.OFFLINE, "tat")).when(chat).ask(any());
+        assertThat(questions.answer("mai có gì").fromAi()).as("AI nghi thi cang can Claude").isTrue();
+    }
+
+    private static AnswerResponse ofProject(Long projectId) {
+        return new AnswerResponse("a", AiFunction.TASKS, null, null, projectId, "zz", "a", null, null);
     }
 
     private void reply(AnswerResponse... answers) {
@@ -101,7 +127,7 @@ class TelegramQuestionsTest {
 
     private String failing(AiOutcome outcome) {
         doThrow(new AiUnavailableException(outcome, "ly do cho log")).when(chat).ask(any());
-        String message = questions.answer("mai có gì");
+        String message = questions.answer("mai có gì").text();
         assertThat(message).doesNotContain("ly do cho log");
         return message;
     }

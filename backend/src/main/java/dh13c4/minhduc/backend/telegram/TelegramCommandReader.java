@@ -6,20 +6,21 @@ import dh13c4.minhduc.backend.reminder.TelegramApi;
 import dh13c4.minhduc.backend.reminder.TelegramApi.Reply;
 import dh13c4.minhduc.backend.telegram.TelegramJson.Incoming;
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Doc tin gui cho bot bang long polling va tra loi chu (SRS TG2 den TG7, QG2). Mot luong, mot vong lap: hoi
+ * Doc tin gui cho bot bang long polling va tra loi chu (SRS TG2 den TG8, QG2). Mot luong, mot vong lap: hoi
  * getUpdates, Telegram giu cau hoi toi khi co tin hoac het {@link #POLL_TIMEOUT}, tra loi xong moi hoi tiep.
  *
- * <p>Cau tra loi di qua {@link NotificationSender}, tuc la luon toi chat_id cua chu: ke ca khi doc nham nguoi gui thi
- * nguoi la cung khong nhan duoc gi.
+ * <p>Cau tra loi chi co hai noi de toi: khung chat rieng cua chu ({@link NotificationSender}) va nhom cua chu
+ * ({@link TelegramGroup}), ca hai lay tu cau hinh. Ke ca khi doc nham nguoi gui thi nguoi la cung khong nhan duoc gi.
  */
 @Slf4j
 final class TelegramCommandReader implements Runnable {
@@ -30,10 +31,31 @@ final class TelegramCommandReader implements Runnable {
     static final Duration FIRST_RETRY = Duration.ofSeconds(5);
     static final Duration MAX_RETRY = Duration.ofMinutes(5);
 
+    /** Noi tra loi. Tach khoi vong doc de vong doc khong can biet den du lieu hay AI. */
+    interface Desk {
+
+        BotAnswer answer(TelegramAsk ask);
+
+        /** Cac hang nut duoi cau tra loi trong nhom. */
+        default List<List<Button>> under(String question, BotAnswer answer) {
+            return List.of();
+        }
+
+        /** Chu bam mot nut trong nhom; xem {@link ClaudeButtons#pressed}. */
+        default String pressed(Press press) {
+            return null;
+        }
+    }
+
+    /** Mot dieu chu hoi, o khung chat rieng hay trong nhom. */
+    private record Asked(TelegramAsk ask, boolean inGroup) {
+    }
+
     private final TelegramApi api;
     private final NotificationSender sender;
+    private final TelegramGroup group;
     private final Supplier<String> ownerChatId;
-    private final Function<TelegramAsk, String> answers;
+    private final Desk desk;
 
     /** Tin tiep theo can doc; goi getUpdates voi so nay cung la xac nhan da doc cac tin truoc do. 0: tu tin cu nhat. */
     private long nextOffset;
@@ -44,12 +66,14 @@ final class TelegramCommandReader implements Runnable {
     TelegramCommandReader(
             TelegramApi api,
             NotificationSender sender,
+            TelegramGroup group,
             Supplier<String> ownerChatId,
-            Function<TelegramAsk, String> answers) {
+            Desk desk) {
         this.api = api;
         this.sender = sender;
+        this.group = group;
         this.ownerChatId = ownerChatId;
-        this.answers = answers;
+        this.desk = desk;
     }
 
     @Override
@@ -72,7 +96,7 @@ final class TelegramCommandReader implements Runnable {
                     Map.of(
                             "offset", Long.toString(nextOffset),
                             "timeout", Long.toString(POLL_TIMEOUT.toSeconds()),
-                            "allowed_updates", "[\"message\"]"),
+                            "allowed_updates", "[\"message\",\"callback_query\"]"),
                     POLL_TIMEOUT.plus(ANSWER_TIMEOUT));
             if (Thread.currentThread().isInterrupted()) {
                 return Duration.ZERO;
@@ -104,29 +128,56 @@ final class TelegramCommandReader implements Runnable {
         nextOffset = batch.getLast().updateId() + 1;
 
         Set<String> strangers = new LinkedHashSet<>();
-        Set<TelegramAsk> asked = new LinkedHashSet<>();
+        // Theo thu tu chu nhan. Cung mot dieu hoi hai lan thi lam mot lan, tra loi vao tin sau cung.
+        Map<Object, Runnable> work = new LinkedHashMap<>();
         for (Incoming incoming : batch) {
             if (incoming.chatId() == null) {
                 continue;
             }
-            if (incoming.chatId().equals(owner)) {
-                asked.add(TelegramAsk.of(incoming.text()));
-            } else {
-                strangers.add(incoming.chatId());
+            boolean inGroup = group.exists() && incoming.chatId().equals(group.id());
+            String from = inGroup ? incoming.fromId() : incoming.chatId();
+            if (owner == null || !owner.equals(from)) {
+                strangers.add(from);
+            } else if (incoming.press() != null) {
+                work.put(incoming.press(), () -> press(incoming.press()));
+            } else if (!inGroup || incoming.text() != null) {
+                // Trong nhom, tin khong co chu thuong la cua chinh Telegram, vi du "da them bot vao nhom".
+                TelegramAsk ask = TelegramAsk.of(incoming.text());
+                work.put(new Asked(ask, inGroup), () -> reply(ask, inGroup ? group.id() : owner, incoming.messageId()));
             }
         }
         if (!strangers.isEmpty()) {
             log.warn("Bo qua tin Telegram tu chat_id la: {}", strangers);
         }
-        asked.forEach(ask -> reply(ask, owner));
+        work.values().forEach(Runnable::run);
     }
 
-    private void reply(TelegramAsk ask, String owner) {
+    private void press(Press press) {
+        String notice;
+        try {
+            notice = desk.pressed(press);
+        } catch (RuntimeException error) {
+            log.error("Khong lam duoc viec cua nut Telegram {}", press.data(), error);
+            notice = ButlerMessages.FAILED;
+        }
+        Map<String, String> received = new HashMap<>(Map.of("callback_query_id", press.id()));
+        if (notice != null) {
+            received.putAll(Map.of("text", notice, "show_alert", "true"));
+        }
+        // Khong bao thi nut quay mai. Bao khong duoc (lan bam da qua cu) thi thoi.
+        api.call("answerCallbackQuery", received, ANSWER_TIMEOUT);
+        log.info("Da xu ly nut Telegram {}", press.data());
+    }
+
+    private void reply(TelegramAsk ask, String chat, long messageId) {
         if (ask.question() != null) {
             // Hoi AI mat vai giay: hien "dang go" trong khung chat. Telegram tu tat sau 5 giay hoac khi co tin.
-            api.call("sendChatAction", Map.of("chat_id", owner, "action", "typing"), ANSWER_TIMEOUT);
+            api.call("sendChatAction", Map.of("chat_id", chat, "action", "typing"), ANSWER_TIMEOUT);
         }
-        SendResult sent = sender.send(textFor(ask));
+        BotAnswer answer = answerFor(ask);
+        SendResult sent = group.exists() && chat.equals(group.id())
+                ? group.say(messageId, answer.text(), desk.under(ask.question(), answer))
+                : sender.send(answer.text());
         if (sent.isDelivered()) {
             log.info("Da tra loi tin Telegram {}", ask.name());
         } else {
@@ -134,27 +185,36 @@ final class TelegramCommandReader implements Runnable {
         }
     }
 
-    private String textFor(TelegramAsk ask) {
+    private BotAnswer answerFor(TelegramAsk ask) {
         try {
-            return answers.apply(ask);
+            return desk.answer(ask);
         } catch (RuntimeException error) {
             log.error("Khong doc duoc du lieu cho tin Telegram {}", ask.name(), error);
-            return ButlerMessages.FAILED;
+            return BotAnswer.withoutAi(ButlerMessages.FAILED);
         }
     }
 
     /**
      * Dat menu lenh trong khung chat cua chu, mot lan moi khi app khoi dong, sau lan doc duoc dau tien (luc do da co
-     * mang). Telegram tu luu menu, nen loi thi chi ghi log: menu cu van con.
+     * mang). Telegram tu luu menu, nen loi thi chi ghi log: menu cu van con. Co nhom thi dat ca trong nhom, va xem hai
+     * bot da dung cho chua.
      */
     private void showMenuOnce() {
         if (menuShown) {
             return;
         }
         menuShown = true;
+        showMenu(ownerChatId.get());
+        if (group.exists()) {
+            showMenu(group.id());
+            group.check();
+        }
+    }
+
+    private void showMenu(String chat) {
         Reply reply = api.call(
                 "setMyCommands",
-                Map.of("commands", TelegramJson.menu(), "scope", TelegramJson.chatScope(ownerChatId.get())),
+                Map.of("commands", TelegramJson.menu(), "scope", TelegramJson.chatScope(chat)),
                 ANSWER_TIMEOUT);
         if (!reply.ok()) {
             log.warn("Khong dat duoc menu lenh Telegram: {}", reply.result().detail());

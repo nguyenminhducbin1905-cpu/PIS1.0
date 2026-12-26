@@ -7,5 +7,5 @@ package dh13c4.minhduc.backend.telegram;
 public interface QuestionAnswers {
 
     /** Mot tin san sang de gui; AI nghi hoac qua gio thi la mot cau noi ro nhu vay, khong nem loi. */
-    String answer(String question);
+    BotAnswer answer(String question);
 }

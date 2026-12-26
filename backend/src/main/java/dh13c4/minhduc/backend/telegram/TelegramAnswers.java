@@ -45,9 +45,15 @@ public class TelegramAnswers {
     }
 
     /** @param questions truyen vao chu khong tiem: no dung lai chinh lop nay (QG5), tiem vao thi thanh vong */
-    String answer(TelegramAsk ask, QuestionAnswers questions) {
-        return asOwner(() -> reply(ask).or(() -> Optional.ofNullable(ask.question()).map(questions::answer)))
-                .orElseGet(ButlerMessages::notUnderstood);
+    BotAnswer answer(TelegramAsk ask, QuestionAnswers questions) {
+        return asOwner(() -> reply(ask).map(BotAnswer::withoutAi)
+                .or(() -> Optional.ofNullable(ask.question()).map(questions::answer)))
+                .orElseGet(() -> BotAnswer.withoutAi(ButlerMessages.notUnderstood()));
+    }
+
+    /** Chu bam mot nut trong nhom (TG8): cung lam voi tu cach chu, vi ban xem truoc doc du lieu cua chu. */
+    String pressed(Press press, ClaudeButtons buttons) {
+        return asOwner(() -> buttons.pressed(press));
     }
 
     /**

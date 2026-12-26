@@ -40,7 +40,7 @@ expect() {
         echo "DO   $name: thieu \"$needle\""; echo "$out"; fail=$((fail + 1)); return
     fi
     # Khong bao gio in gia tri bi mat.
-    for secret in matkhaugia matkhaugia2 khoagia 123456:ABC_def-GHI 987654321 khoa-claude-gia; do
+    for secret in matkhaugia matkhaugia2 khoagia 123456:ABC_def-GHI 987654321 khoa-claude-gia 777888 100555666777; do
         if grep -qF -- "$secret" <<<"$out"; then
             echo "DO   $name: lo gia tri bi mat"; fail=$((fail + 1)); return
         fi
@@ -67,6 +67,20 @@ expect "xoa toan bo dat false" 0 "" "$(valid)"$'\n'"APP_DATA_WIPE_ENABLED=false"
 expect "xoa toan bo de trong" 0 "" "$(valid)"$'\n'"APP_DATA_WIPE_ENABLED="$'\n'
 expect "xoa toan bo lap dong" 1 "APP_DATA_WIPE_ENABLED xuat hien 2 lan" "$(valid)"$'\n'"APP_DATA_WIPE_ENABLED=false"$'\n'"APP_DATA_WIPE_ENABLED=true"$'\n'
 expect "ten moi truong lap dong" 1 "APP_INSTANCE_NAME xuat hien 2 lan" "$(valid)"$'\n'"APP_INSTANCE_NAME=server"$'\n'"APP_INSTANCE_NAME=dev"$'\n'
+
+# Nhom co bot Claude (SRS TG8).
+GROUP="APP_TELEGRAM_GROUP_ID=-100555666777"
+BOT="APP_TELEGRAM_CLAUDE_BOT_TOKEN=777888:JKL_mno-PQR"
+expect "khong co nhom" 0 "Nhom Telegram: khong" "$(valid)"$'\n'"APP_TELEGRAM_GROUP_ID="$'\n'
+expect "nhom du hai bien" 0 "Nhom Telegram: co" "$(valid)"$'\n'"$GROUP"$'\n'"$BOT"$'\n'
+expect "nhom thieu token bot Claude" 1 "phai co cung nhau" "$(valid)"$'\n'"$GROUP"$'\n'
+expect "nhom thieu so cua nhom" 1 "phai co cung nhau" "$(valid)"$'\n'"$BOT"$'\n'
+expect "so cua nhom thieu dau tru" 1 "bat dau bang dau tru" "$(valid)"$'\n'"APP_TELEGRAM_GROUP_ID=100555666777"$'\n'"$BOT"$'\n'
+expect "token bot Claude sai dinh dang" 1 "APP_TELEGRAM_CLAUDE_BOT_TOKEN sai dinh dang" "$(valid)"$'\n'"$GROUP"$'\n''APP_TELEGRAM_CLAUDE_BOT_TOKEN="777888:JKL"'$'\n'
+expect "bot Claude trung bot PIS" 1 "phai la mot bot khac" "$(valid)"$'\n'"$GROUP"$'\n'"APP_TELEGRAM_CLAUDE_BOT_TOKEN=123456:ABC_def-GHI"$'\n'
+expect "co nhom ma chat id la so nhom" 1 "phai la so tai khoan cua chu" "$(valid | sed 's/^APP_TELEGRAM_CHAT_ID=.*/APP_TELEGRAM_CHAT_ID=-100555666777/')"$'\n'"$GROUP"$'\n'"$BOT"$'\n'
+expect "so cua nhom lap dong" 1 "APP_TELEGRAM_GROUP_ID xuat hien 2 lan" "$(valid)"$'\n'"$GROUP"$'\n'"$GROUP"$'\n'"$BOT"$'\n'
+expect "token bot Claude lap dong" 1 "APP_TELEGRAM_CLAUDE_BOT_TOKEN xuat hien 2 lan" "$(valid)"$'\n'"$GROUP"$'\n'"$BOT"$'\n'"$BOT"$'\n'
 
 # Nut Hoi Claude (SRS H9).
 KEY="ANTHROPIC_API_KEY=khoa-claude-gia_0123456789"

@@ -207,6 +207,7 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
 25. PIS 2.0: có kết quả ba cấu hình của khóa luận (H8) và năm lần đo câu đầu tiên sau lúc nghỉ (H7) (26/12/2026).
 26. PIS 2.0: bot Telegram chuyển câu hỏi của chủ cho AI trong nhà (TG7), trước đây bot trả lời "chưa hiểu". Bot vẫn chỉ đọc (26/12/2026).
 27. PIS 2.0: làm xong nút Hỏi Claude (H9). **Chặt hơn bản chốt ngày 23/12:** không loại dữ liệu nào được gửi sẵn, chủ mở từng loại cho từng lần và bỏ được từng dòng ở màn xem trước. Không gọi Claude thật để thử nghiệm (26/12/2026).
+28. PIS 2.0: hỏi Claude được ngay trong một nhóm Telegram có bot Claude (TG8): PIS đăng bản xem trước, chủ đồng ý, bot Claude trả lời dưới câu hỏi. **Đổi so với bản viết trước đó trong ngày:** bản xem trước không còn chỉ nằm trên web. Mô tả, lý do dời hạn, địa điểm và Memory thì vẫn chỉ mở được trên web (26/12/2026).
 
 ---
 
@@ -390,7 +391,7 @@ Task đã xong được tính **dù hạn chưa tới** (kết quả đã biết
 
 ## A5 bổ sung: Lệnh Telegram (bước 4 của PIS 2.0) **[Mới 23/12/2026]**
 
-Ba lệnh chỉ đọc của FR-TG-02. Không cần AI, nên vẫn trả lời khi AI nghỉ. Không có migration. Từ 26/12/2026 bot nhận thêm câu hỏi và chuyển cho AI trong nhà (TG7).
+Ba lệnh chỉ đọc của FR-TG-02. Không cần AI, nên vẫn trả lời khi AI nghỉ. Không có migration. Từ 26/12/2026 bot nhận thêm câu hỏi và chuyển cho AI trong nhà (TG7), và hỏi Claude được trong một nhóm riêng (TG8).
 
 **TG1. Ba lệnh.** Dữ liệu lấy từ đúng service của web; phần Telegram chỉ ghép chữ, không tự phân loại.
 
@@ -402,17 +403,17 @@ Ba lệnh chỉ đọc của FR-TG-02. Không cần AI, nên vẫn trả lời k
 
 `/tuan` theo trang Lịch chứ không theo mục "7 ngày tới" của trang Hôm nay, vì mục đó không có sự kiện: buổi thi thứ Sáu sẽ không hiện, và việc gắn với một sự kiện hôm nay cũng không hiện (T6). Đây cũng là hàm `AGENDA` (H2) với khoảng "7 ngày tới" (H3), nên hỏi AI và gõ lệnh cho cùng một kết quả.
 
-**TG2. Ai được ra lệnh** (BR-15). Chỉ tin có `chat.id` bằng `app_user.telegram_chat_id`. Tin từ nơi khác: không trả lời, ghi log `chat_id`, không ghi nội dung tin. Câu trả lời đi qua kênh gửi của R12 nên luôn tới `chat_id` của chủ. Trong lúc trả lời, luồng nhận lệnh chạy với tư cách chủ đang đăng nhập, để dùng chung service với web.
+**TG2. Ai được ra lệnh** (BR-15). Chỉ tin có `chat.id` bằng `app_user.telegram_chat_id`. Tin từ nơi khác: không trả lời, ghi log `chat_id`, không ghi nội dung tin. Câu trả lời đi qua kênh gửi của R12 nên luôn tới `chat_id` của chủ. Trong lúc trả lời, luồng nhận lệnh chạy với tư cách chủ đang đăng nhập, để dùng chung service với web. Trong nhóm thì xét người gửi, không xét nơi gửi (TG8).
 
 **TG3. Cú pháp.** Cả tin phải đúng là một lệnh, không phân biệt hoa thường; chấp nhận dạng `/homnay@TenBot`. Lệnh không nhận tham số: `/homnay mai` là sai cú pháp, để chủ không tưởng bot đã hiểu chữ "mai". Tin khác của chủ: câu xã giao theo mục Quản gia (QG2, QG3), câu hỏi theo TG7. Tin mở đầu bằng "/" mà không phải lệnh thì là gõ sai, không đưa cho AI.
 
 **TG4. Nhận tin.**
-* Long polling `getUpdates` trên một luồng riêng: Telegram giữ câu hỏi tối đa 30 giây, chỉ nhận loại `message`. Máy chủ chỉ gọi ra, không mở cổng nào.
+* Long polling `getUpdates` trên một luồng riêng: Telegram giữ câu hỏi tối đa 30 giây, chỉ nhận loại `message` và `callback_query` (lần bấm nút, TG8). Máy chủ chỉ gọi ra, không mở cổng nào.
 * Chạy khi `app.notify.sender=telegram` và `app.telegram.commands.enabled=true` (mặc định). Đặt `false` thì chỉ tắt phần nhận lệnh, nhắc việc vẫn gửi.
 * Một bot chỉ được có **một** nơi đọc. Hai nơi cùng đọc thì Telegram báo 409 và lệnh có thể rơi vào máy dev, nên dev dùng một bot riêng. Tin từ dev có nhãn môi trường (D7).
 * Tin gửi lúc máy tắt: Telegram giữ tối đa 24 giờ. Máy bật lại thì bot trả lời bằng số liệu lúc đó. Trong một lần đọc, lệnh giống nhau chỉ trả lời một lần.
 * Trả lời xong mới xác nhận đã đọc. App sập giữa chừng thì lệnh được trả lời lại: thà trùng còn hơn mất, như R12.
-* App tự đặt menu ba lệnh (`setMyCommands`), chỉ cho cuộc trò chuyện với chủ; người lạ mở bot không thấy.
+* App tự đặt menu ba lệnh (`setMyCommands`), chỉ cho cuộc trò chuyện với chủ và nhóm của TG8; người lạ mở bot không thấy.
 
 **TG5. Dạng tin.** Chữ thường như R12. Ba lệnh và tin buổi sáng chỉ có tên, giờ, trạng thái, ưu tiên cao, task cha và task chặn. **Không** có mô tả và địa điểm, vì tin nằm trên máy chủ của Telegram. Dài quá 4.096 ký tự (giới hạn của Telegram) thì cắt theo dòng thành nhiều tin, không bỏ dòng nào; tin nào cũng có nhãn môi trường (D7).
 
@@ -428,7 +429,18 @@ Ba lệnh chỉ đọc của FR-TG-02. Không cần AI, nên vẫn trả lời k
 * Bot vẫn **chỉ đọc**. Tin "nhớ giúp tôi là…" thì bot nhờ chủ làm trên trang Trợ lý, vì Memory chỉ được lưu sau khi chủ xem bản nháp (H12, BR-25).
 * AI nghỉ, quá giờ hoặc báo lỗi (H7) thì bot nói rõ bằng đúng câu của trang Trợ lý, và ba lệnh vẫn chạy.
 * Câu hỏi và câu trả lời ở đây đi qua Telegram. Chuyện riêng thì hỏi trên web.
-* Muốn hỏi Claude thì mở trang Trợ lý (H9), để bản xem trước không đi qua Telegram.
+* Muốn hỏi Claude thì mở trang Trợ lý (H9), hoặc hỏi trong nhóm có bot Claude (TG8). Khung chat riêng không có nút Hỏi Claude.
+
+**TG8. Nhóm có bot Claude** (mới 26/12/2026; phần mở rộng như H9). Một nhóm gồm chủ, bot PIS và một bot thứ hai tên Claude, để hỏi Claude ngay trong cuộc trò chuyện với PIS.
+* **Bot Claude chỉ là cái miệng.** PIS giữ token của cả hai bot, và không nơi nào đọc tin bằng bot Claude. Vì vậy Claude không thấy gì trong nhóm; thứ duy nhất Claude nhận được là bản chủ đã duyệt (H9). Không để bot Claude tự đọc nhóm: Claude sẽ thấy mọi tin, và tin nào cũng có thể mất tiền.
+* **Ai được trả lời** (BR-15). Nhóm nhận ra bằng số khai trong cấu hình; nhóm khác thì PIS không trả lời, dù chủ có ở đó. Trong nhóm, PIS chỉ trả lời tin và chỉ nhận nút bấm có `from.id` bằng `telegram_chat_id` (ở khung chat riêng, số của cuộc trò chuyện cũng là số tài khoản của chủ). Người khác trong nhóm vẫn **đọc được** mọi tin, nên nhóm chỉ nên có đúng ba thành viên.
+* **Đường đi.** Chủ hỏi như TG7, PIS trả lời ngay dưới câu hỏi. Dưới câu trả lời của AI, kể cả khi AI đang nghỉ, có nút **Hỏi Claude**. Bấm thì PIS đăng bản xem trước: câu hỏi, đang kèm những gì, nguyên văn bản sẽ gửi (gập lại được), số token, chi phí cao nhất, số lượt còn lại. Dưới đó là ba ô mở hoặc đóng từng loại (việc chưa xong, việc đã xong, lịch sắp tới), nút **Gửi cho Claude** và nút **Hủy**. Gửi rồi thì bot Claude trả lời dưới câu hỏi, còn PIS sửa tin của mình thành chi phí thật, số lượt còn lại và nguyên văn đã gửi.
+* **Cùng luật với H9:** cùng một đường gửi và cùng một nơi dựng dữ liệu; mỗi lúc chỉ một bản xem trước, quá 15 phút thì phải xem lại; 10 lần mỗi ngày; mỗi lần đồng ý gọi Claude nhiều nhất một lần; mọi lần đã gửi đều xem lại được ở trang Trợ lý. Ô tích sẵn cũng như trên web.
+* **Chỉ mở được việc và lịch**, với các trường ở dòng "Khi chủ mở việc" và "Khi chủ mở lịch" trong bảng của H9. Mô tả, lý do dời hạn, địa điểm, Memory, và việc bỏ từng dòng, thì làm ở trang Trợ lý: bản xem trước trong nhóm nằm trên máy chủ của Telegram.
+* **Kiểm trước khi mất tiền.** PIS cho bot Claude hiện "đang gõ" trong nhóm. Không hiện được (bot chưa ở trong nhóm) thì không gửi gì và nói rõ.
+* **Câu trả lời không được mất.** Telegram không nhận bản có định dạng thì đăng chữ thường; mạng chập chờn thì thử tối đa ba lần; vẫn không được thì PIS báo câu trả lời nằm ở trang Trợ lý. PIS khởi động lại trong lúc chờ thì tin trong nhóm đứng yên, kết quả xem ở trang Trợ lý. Trong lúc Claude viết, PIS vẫn trả lời các tin khác.
+* Ảnh và HTML trong câu trả lời hiện thành chữ, như trên web.
+* **Cấu hình.** `APP_TELEGRAM_GROUP_ID` và `APP_TELEGRAM_CLAUDE_BOT_TOKEN` phải có cùng nhau; bỏ cả hai thì không có nhóm và mọi thứ như trước. Sai định dạng, hoặc hai bot trùng nhau, thì app không khởi động. Nhắc việc (R12) và tin buổi sáng (QG4) vẫn vào khung chat riêng.
 
 ---
 
@@ -471,7 +483,7 @@ Số việc tính cả việc gắn với một sự kiện hôm nay, vì trang 
 
 Nguyên tắc: Java tính, AI diễn giải, không bịa. Mô hình 4B đọc câu hỏi và điền một **phiếu**; Java kiểm phiếu, chạy và in kết quả.
 
-Đã làm ở bước 6 (24/12/2026): H1 đến H4, H7, H8 (đồng hồ), H10, H11. Ở bước 7: H5, H6, H12 và ba cấu hình của H8. Ở bước 10 (26/12/2026): hỏi qua Telegram (TG7). Ở bước 9 (26/12/2026): H9.
+Đã làm ở bước 6 (24/12/2026): H1 đến H4, H7, H8 (đồng hồ), H10, H11. Ở bước 7: H5, H6, H12 và ba cấu hình của H8. Ở bước 10 (26/12/2026): hỏi qua Telegram (TG7) và hỏi Claude trong nhóm Telegram (TG8). Ở bước 9 (26/12/2026): H9.
 
 **H1. Phiếu** (sửa 25/12/2026). 4B trả một phiếu JSON theo khuôn cố định: viết lại điều được hỏi thành một câu ngắn (trường `need`), rồi mới tới một hoặc hai lời gọi (hai lời gọi dành cho câu cần cả dữ liệu công việc lẫn Memory). Mỗi lời gọi có: hàm (H2), Project và từ khóa (tùy chọn). Phiếu **không** có thời gian, Java tự đọc từ câu hỏi (H3). Câu xã giao thì Java trả lời luôn, không hỏi 4B (QG5). Trước khi hỏi 4B, Java viết đủ chữ viết tắt (`k` thành "không", `t2` thành "thứ Hai"). Tên Project chọn từ danh sách Java đưa vào khuôn, không gõ tự do. Java kiểm lại phiếu; sai khuôn thì xử lý như `NONE`. Ví dụ: `{"need":"Tuần này nhà trọ có gì? Bác Sơn thu tiền ngày nào?","calls":[{"fn":"AGENDA","project":"Nhà trọ"},{"fn":"SEARCH","keyword":"bác Sơn thu tiền ngày nào"}]}`.
 * **Vì sao bắt viết lại trước** (25/12/2026): người ta hay kể một tình huống rồi mới hỏi ("mai thi rồi mà hồi hộp quá, có cách nào cho bình tĩnh không"), và 4B hay chọn hàm theo tình huống. Có dòng viết lại, thêm luật và ví dụ về loại câu này, thì số phiếu dùng được của `qwen3.5:4b` từ 463 lên 511 trên 538 lượt luyện. Java không cần dòng đó nên worker bỏ đi.
@@ -556,7 +568,7 @@ Dữ liệu, câu hỏi và cách chấm nằm trong thư mục `experiment/`, k
 
 **H9. Nút Hỏi Claude và dữ liệu được gửi** (chốt 23/12/2026, làm xong và sửa 26/12/2026; phần mở rộng, không có trong đề cương). Claude chỉ được gọi khi chủ bấm nút, và chỉ nhận đúng bản chủ vừa xem trước rồi đồng ý (BR-24). Cả nút này mặc định tắt (`APP_CLAUDE_ENABLED`).
 
-**Đường đi.** Nút nằm dưới câu trả lời của AI trong nhà, kể cả khi AI đang nghỉ, và ở phần Claude của trang Trợ lý. Chủ viết điều cần nhờ (tối đa 2.000 ký tự), chọn Claude được xem gì, xem bản sẽ gửi, rồi bấm **Gửi cho Claude** hoặc **Hủy**. Câu trả lời được giữ lại, kèm mô hình, số token, chi phí và nguyên văn bản đã gửi. Claude chỉ gợi ý: đổi hạn hay thêm việc thì chủ tự làm.
+**Đường đi.** Nút nằm dưới câu trả lời của AI trong nhà, kể cả khi AI đang nghỉ, và ở phần Claude của trang Trợ lý. Trong nhóm Telegram có bot Claude cũng hỏi được, với ít lựa chọn hơn (TG8). Chủ viết điều cần nhờ (tối đa 2.000 ký tự), chọn Claude được xem gì, xem bản sẽ gửi, rồi bấm **Gửi cho Claude** hoặc **Hủy**. Câu trả lời được giữ lại, kèm mô hình, số token, chi phí và nguyên văn bản đã gửi. Claude chỉ gợi ý: đổi hạn hay thêm việc thì chủ tự làm.
 
 **Mặc định đóng hết.** Chủ mở từng loại, cho đúng một lần gửi:
 * Việc chưa xong; việc đã xong trong 60 ngày qua (để hỏi vì sao hay trễ). Của một Project, hoặc của mọi Project; xem mọi Project thì bỏ việc đang mở của Project đã đóng.
