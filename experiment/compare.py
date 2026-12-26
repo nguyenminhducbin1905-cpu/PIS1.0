@@ -40,6 +40,8 @@ COLD = ["K12", "K26", "G20", "L18", "K9"]  # cau luyen, de do cau dau tien sau l
 ANSWERS, CODES = RESULTS / "compare-answers.jsonl", RESULTS / "compare-codes.txt"
 WORK = ("TODAY", "STATS", "AGENDA", "TASKS")  # ham ma Java in thang so lieu
 LABELS = {"D": "Đúng", "T": "Thiếu", "K": "Không biết", "S": "Sai"}
+FAULTS = {"part": "đúng một phần", "unknown": "chỉ nói không biết", "wrong": "đưa ra điều sai hoặc không có trong dữ liệu"}
+REFUSAL = re.compile("không biết|không thể|chưa có|không có (?:dữ liệu|thông tin|trong)|chưa được|đang hỏi", re.I)
 QUESTIONS = {q["id"]: q for q in test}
 
 
@@ -226,6 +228,21 @@ def again(items, marks):
     return chosen
 
 
+def refuses(text):
+    """Cau nao trong doan cung chi noi la khong biet hay khong co du lieu."""
+    return all(REFUSAL.search(one) for one in re.split(r"(?<=[.!?])\s+|\n+", text.strip()))
+
+
+def fault(q, parts, label):
+    """Vi sao mot cau tra loi khong dat. May xep, vi nguoi cham ghi Sai ca cho cau chi noi khong biet (README.md)."""
+    if label == ("K" if trap(q) else "D"):
+        return "good"
+    text = "\n".join(part["text"] for part in parts).lower()
+    if label == "T" or any(word.lower() in text for fact in q.get("facts", []) for word in fact["any"]):
+        return "part"
+    return "unknown" if all("about" not in part and refuses(part["text"]) for part in parts) else "wrong"
+
+
 def settle(args):
     _, rows, _, items, name = graded()
     page("settle", "Đọc lại để chốt", rows, items, name, again(items, codes(items, name)))
@@ -260,19 +277,23 @@ def report(args):
     if not set(reread) <= set(marks.get("chot", {})):
         sys.exit("Còn bài phải đọc lại mà chưa chốt. Chạy: python experiment/compare.py settle")
 
-    def labels(settled):
-        """Nhan cua tung bai: nhan chot o cac bai trong settled, con lai la nhan chung cua hai nguoi."""
-        return {key: marks["chot" if number in settled else "1"][number] for number, key in enumerate(items, 1)}
+    def labels(settled, fixed=()):
+        """Nhan cua tung bai: nhan da sua, roi nhan chot o cac bai trong settled, con lai la nhan chung cua hai nguoi."""
+        return {key: fixed[number] if number in fixed else marks["chot" if number in settled else "1"][number] for number, key in enumerate(items, 1)}
 
-    def finals(label):
+    def finals(given, worst="S"):
         each = {}
         for row, key in zip(rows, keys):
-            each.setdefault((row["config"], row["version"], row["id"]), []).append(label.get(key, "K"))
+            each.setdefault((row["config"], row["version"], row["id"]), []).append(given[key])
         # Ba lan ba nhan khac nhau thi tinh la Sai
-        return {key: next((one for one, times in Counter(found).items() if times * 2 > RUNS), "S") for key, found in each.items()}
+        return {key: next((one for one, times in Counter(found).items() if times * 2 > RUNS), worst) for key, found in each.items()}
 
-    label, strict = labels(reread), finals(labels(apart))
-    final = finals(label)
+    refused = dict.fromkeys(set(keys) - set(items), "K")  # may ghi luon, khong qua nguoi cham
+    label = {**refused, **labels(reread, marks.get("sua", {}))}
+    # Cau bay ma khong he noi khong biet thi theo chu cua luat la Sai, du nguoi chot ghi Khong biet
+    literal = {key: "S" if trap(QUESTIONS[key[0]]) and one == "K" and not REFUSAL.search(key[1]) else one for key, one in label.items()}
+    final, strict, exact = finals(label), finals({**refused, **labels(apart)}), finals(literal)
+    faults = finals({key: fault(QUESTIONS[key[0]], json.loads(key[1]), one) for key, one in label.items()}, "wrong")
 
     def good(config, version, q, final=final):
         return final[config, version, q["id"]] == ("K" if trap(q) else "D")
@@ -294,6 +315,7 @@ def report(args):
         for name, chosen in {"Claude soạn": [q for q in test if q["writer"] == "Claude"], "người khác viết": [q for q in test if q["writer"] != "Claude"]}.items():
             lines.append(row_of("Trong đó câu %s" % name, count(chosen, version)))
         lines += [row_of("Số câu nhận nhãn %s" % LABELS[one], lambda config: str(sum(final[config, version, q["id"]] == one for q in test))) for one in LABELS]
+        lines += [row_of("Câu không đạt: %s" % name, lambda config: str(sum(faults[config, version, q["id"]] == one for q in test))) for one, name in FAULTS.items()]
         lines += ["", "| So sánh | Chỉ bên trước đạt | Chỉ bên sau đạt | p (McNemar chính xác, hai phía) |", "|---|---|---|---|"]
         for before, after in (("C2", "C3"), ("C1", "C2"), ("C1", "C3")):
             lost, won = (sum(good(x, version, q) and not good(y, version, q) for q in test) for x, y in ((before, after), (after, before)))
@@ -302,12 +324,15 @@ def report(args):
     agreed, same = kappa(marks["1"], marks["2"]), [number for number in reread if number not in apart]
     lines += ["", "Hai người chấm khớp nhau ở %d trên %d bài, kappa của Cohen %.2f, tính trước khi đọc lại. Câu từ chối đúng nguyên văn do máy ghi nhãn, không tính ở đây." % (
         len(items) - len(apart), len(items), agreed)]
-    lines += ["", "Cùng đọc lại %d bài (luật 6): %d bài khác nhãn, và %d bài cùng nhãn, trong đó %d bài đổi nhãn. Nếu chỉ chốt các bài khác nhãn như luật viết trước khi đo thì:" % (
-        len(reread), len(apart), len(same), sum(marks["chot"][number] != marks["1"][number] for number in same)), "", row_of("", str), "|---|---|---|---|"]
+    changed = sum(marks["chot"][number] != marks["1"][number] for number in same)
+    lines += ["", "Đọc lại %d bài (luật 6): %d bài khác nhãn, và %d bài cùng nhãn, trong đó %d bài đổi nhãn. Sau đó sửa %d nhãn trái với luật chấm." % (
+        len(reread), len(apart), len(same), changed, len(marks.get("sua", {})))]
+    lines += ["", "Còn %d bài của câu bẫy không hề nói không biết mà mang nhãn Không biết. Bảng dưới cho biết việc chốt nhãn theo cách khác thì đổi gì." % (
+        sum(literal[key] != label[key] for key in items)), "", row_of("Số câu đạt", str), "|---|---|---|---|"]
     for version, title in VERSIONS.items():
-        lines += [row_of("Số câu đạt, bản %s" % title, lambda config: str(sum(good(config, version, q, strict) for q in test))),
-                  row_of("Số câu nhận nhãn Sai, bản %s" % title, lambda config: str(sum(strict[config, version, q["id"]] == "S" for q in test)))]
-    pairs = [(passed(QUESTIONS[row["id"]], row["answers"]), label.get(key, "K") == ("K" if trap(QUESTIONS[row["id"]]) else "D"))
+        lines += [row_of("Bản %s, %s" % (title, name), lambda config: str(sum(good(config, version, q, found) for q in test)))
+                  for name, found in {"kết quả chính": final, "theo đúng chữ của luật ở câu bẫy": exact, "chỉ chốt các bài khác nhãn": strict}.items()]
+    pairs = [(passed(QUESTIONS[row["id"]], row["answers"]), label[key] == ("K" if trap(QUESTIONS[row["id"]]) else "D"))
              for row, key in zip(rows, keys) if row["config"] != "C1"]
     lines += ["", "Máy chấm (như ở cổng) cùng kết luận với người ở %d trên %d lượt của C2 và C3. Chỉ máy cho đạt: %d lượt; chỉ người cho đạt: %d lượt." % (
         sum(a == b for a, b in pairs), len(pairs), sum(a and not b for a, b in pairs), sum(b and not a for a, b in pairs))]
@@ -317,7 +342,8 @@ def report(args):
         lines.append("| %s. %s | %.1f | %.1f | %.1f |" % (config, name, median(seconds), quantiles(seconds, n=20)[-1], max(seconds)))
     cold = [row["seconds"] for row in recorded()[1] if not row["run"]]
     lines.append("| C3, câu đầu tiên sau lúc nghỉ, đo %d lần | %.1f | | %.1f |" % (len(cold), median(cold), max(cold)))
-    save("compare-report", {"commit": first["commit"], "env": first["env"], "kappa": agreed, "final": [[*key, one] for key, one in final.items()]}, lines)
+    save("compare-report", {"commit": first["commit"], "env": first["env"], "kappa": agreed,
+                            "final": [[*key, one] for key, one in final.items()], "faults": [[*key, one] for key, one in faults.items()]}, lines)
 
 
 COMMANDS = {"ask": ask, "search": search, "sheet": sheet, "settle": settle, "report": report}

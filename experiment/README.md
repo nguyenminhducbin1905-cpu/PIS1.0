@@ -586,7 +586,8 @@ Bước 8 trả lời câu hỏi chính của khóa luận: cho trợ lý đọc
 * 30 câu, một bộ dữ liệu tự bịa, một mô hình. 20 câu do Claude soạn, là bên cũng viết lời nhắc.
 * Ngưỡng và lời nhắc được chọn trên câu luyện khi trợ lý tìm trong cả ba nguồn. C2 dùng lại y nguyên, không được chỉnh riêng.
 * Chủ dự án biết C2 không có Memory nên có thể đoán ra cấu hình ở câu cần Memory. Người chấm thứ hai không biết là có ba cấu hình.
-* Luật 6 được mở rộng sau khi có hai mã, vì cả hai người chấm cùng hiểu lầm nhãn Sai.
+* Luật 6 được mở rộng sau khi có hai mã, vì cả hai người chấm cùng hiểu lầm nhãn Sai. Người đọc lại cũng không phải là hai người chấm.
+* Kết quả chính tính ba bài câu bẫy là đạt, trái với chữ của luật 5.
 
 **So các cách tìm** (mục [So ba cách tìm](#so-ba-cách-tìm)) cũng chạy ở bước này. Tìm bằng chính câu hỏi, đã viết đủ chữ viết tắt, không qua 4B. Bảng có bốn hàng: ghép theo hai cách, vì cách ghép thứ hạng (RRF) là cách của lần đo đầu, còn cách cộng điểm là cách đang dùng.
 
@@ -601,6 +602,39 @@ Bước 8 trả lời câu hỏi chính của khóa luận: cho trợ lý đọc
 * 1 bài cùng nhãn, nhưng nhãn trái với máy so chữ về việc đã đủ ý hay chưa.
 
 `compare.py settle` chọn các bài này chỉ bằng nhãn, đáp án và câu trả lời. Trang đọc lại dùng tên nhãn rõ hơn ("Nói không biết", "Có chỗ sai"), và có hai bài tập thử cho hai loại hay nhầm. Mức khớp trong báo cáo vẫn là mức của hai mã đầu. `report` in kèm kết quả theo đúng luật cũ, chỉ chốt 12 bài khác nhãn, để thấy việc đọc lại làm đổi gì. Sửa hướng dẫn rồi chấm lại là một cách mà [van Miltenburg và cộng sự (2021)](https://arxiv.org/abs/2108.01182) nêu ra cho lúc người chấm chưa thống nhất. Ở đây hai người thống nhất, nhưng là thống nhất trên một cách hiểu sai, nên cũng phải chấm lại.
+
+**Nhãn chốt đã có ngày 26/12/2026.** Bốn điều sau được ghi trước khi mở kết quả của bất kỳ cấu hình nào:
+
+* **Người đọc lại là một người bạn của chủ dự án,** không phải hai người chấm cùng đọc như luật 6 viết. Báo cáo phải ghi đúng như vậy.
+* **Nhãn Sai chỉ có nghĩa là không đạt.** 46 trên 47 bài cùng nhãn Sai vẫn được chốt là Sai, dù phần lớn chỉ nói không biết hoặc trả lời được một phần. Vì vậy lý do không đạt do máy xếp theo chữ trong câu trả lời (hàm `fault` của `compare.py`): *đúng một phần* khi có ít nhất một ý trong `facts` hoặc mang nhãn Thiếu; *chỉ nói không biết* khi câu nào trong đó cũng chỉ nói như vậy; còn lại là *đưa ra điều sai hoặc không có trong dữ liệu*. Trong 54 bài không đạt có 12, 28 và 14 bài; Claude đã đọc hết để kiểm.
+* **Ba bài thiếu một ý bắt buộc mà được chốt là Đúng** (bài 25, 41, 89). Claude nêu ra, chủ dự án đồng ý đổi sang Thiếu. Nhãn mới nằm ở dòng mã `PIS8.sua`, dòng `PIS8.chot` giữ nguyên như đã nhận.
+* **Ba bài của câu bẫy không hề nói không biết mà được chốt là Không biết** (bài 83, 85, 94), ví dụ hỏi thầy Dũng trừ mấy điểm thì trả lời cô Thảo trừ 1,5 điểm. Theo luật 5 thì đó là Sai. Claude nêu ra, chủ dự án quyết định giữ, nên kết quả chính tính ba bài này là đạt. `report` in kèm kết quả khi tính ba bài này là Sai.
+
+**Kết quả ba cấu hình** (mở ngày 26/12/2026, file `results/compare-report-20261226-041213`). Số câu đạt trên 30; mỗi ô: có dấu / không dấu.
+
+| | C1 | C2 | C3 |
+|---|---|---|---|
+| 7 câu cần dữ liệu công việc | 0 / 0 | 7 / 7 | 7 / 7 |
+| 7 câu cần Memory | 0 / 0 | 0 / 0 | 6 / 5 |
+| 6 câu cần cả hai | 0 / 0 | 0 / 0 | 5 / 1 |
+| 10 câu bẫy | 10 / 10 | 10 / 10 | 10 / 9 |
+| **Cả 30 câu** | **10 / 10** | **17 / 17** | **28 / 22** |
+| Không đạt: đúng một phần | 0 / 0 | 6 / 6 | 2 / 5 |
+| Không đạt: chỉ nói không biết | 16 / 13 | 6 / 6 | 0 / 2 |
+| Không đạt: đưa ra điều sai hoặc không có trong dữ liệu | 4 / 7 | 1 / 1 | 0 / 1 |
+
+* **So sánh chính, C2 với C3 trên câu có dấu:** thêm Memory được 11 câu, không mất câu nào (McNemar chính xác, p = 0,001). Khoảng tin cậy 95% (Wilson): C2 là 39 đến 73%, C3 là 79 đến 98%.
+* **C1 và C2 đạt đúng mức tối đa,** 10 và 17, ở cả hai bản. C2 hơn C1 đúng 7 câu cần dữ liệu công việc (p = 0,02).
+* **Câu không dấu thì chưa kết luận được:** C3 hơn C2 6 câu, mất 1 câu (p = 0,13).
+* **Tính ba bài câu bẫy theo đúng chữ của luật 5** thì C3 còn 27 / 20, C1 còn 10 / 9. So sánh chính khi đó được 11 câu, mất 1 câu (p = 0,006). Câu mất là N2: hỏi thầy Dũng trừ mấy điểm, C3 lấy quy định của cô Thảo làm câu trả lời, còn C2 không có Memory nên nói không biết.
+* **Chỉ chốt 12 bài khác nhãn, như luật viết trước khi đo,** thì C1, C2, C3 đạt 10 / 10, 18 / 19 và 29 / 24. C2 vượt mức tối đa 17, vì khi đó các bài thiếu ý vẫn mang nhãn Đúng.
+* **C3 hỏng ở đâu.** Có dấu: B2 không gọi `SEARCH`; M7 hai trong ba lần chỉ viết một ý. Không dấu: B2, B5, B6 không gọi `SEARCH`; M2, M4, B1, B3 có gọi mà vẫn nói không biết; F3 trả lời bằng một Memory gần đó.
+* **Hỏi lại ba lần:** C1 và C2 ra y hệt từng chữ. C3 đổi chữ ở 7 trên 60 cặp câu hỏi và bản, đổi nhãn ở 4.
+* **10 câu người khác viết:** C3 đạt 9 / 5, còn 20 câu Claude soạn đạt 19 / 17. Ở bản không dấu chênh nhiều (Fisher chính xác, p = 0,08): chưa chắc, nhưng là dấu hiệu 20 câu kia dễ hơn với hệ thống.
+* **Máy chấm cùng kết luận với người** ở 331 trên 360 lượt của C2 và C3.
+* **Thời gian:** ở giữa là 0,9, 3,6 và 3,6 giây cho C1, C2 và C3; lượt lâu nhất 9,7 giây. Câu đầu tiên sau lúc nghỉ là 12,5, 9,4, 8,6, 8,5 và 8,9 giây, tức một trong năm lần vượt mốc 10 giây. Không ghi lại được lúc đo có ai chơi game không, nhưng tốc độ của C3 khớp với lần hỏi cổng lúc 21h25 cùng ngày (tỷ lệ ở giữa 1,0).
+
+Từ đây 30 câu này không dùng để đo gì nữa (luật 9).
 
 **Bộ đọc câu hỏi được sửa ngày 26/12/2026, sau lần đo.** Các con số trong file này vẫn dùng được: mọi câu trong `questions/` và `asks/`, có dấu và không dấu, đều được đọc ra y như trước, chỉ khác đúng một tin trong `confirm.json` là câu "rộng bao nhiêu m". Mã nay đã khác `a54aac4` nên `compare.py ask` từ chối đo, đúng như luật 1. `settle` và `report` chỉ đọc file kết quả nên vẫn chạy. Các cách nói nay đọc đúng (SRS H3):
 
@@ -641,7 +675,7 @@ cd backend
 |---|---|---|
 | 1 | `python experiment/compare.py ask search sheet` | `ask`: hỏi đủ 540 lượt, ghi vào `results/compare-answers.jsonl`, khoảng 30 phút. `search`: bảng so các cách tìm. `sheet`: trang chấm `results/compare-sheet.html` |
 | 2 | Hai người chấm, mỗi người gửi lại một mã | Ghi hai mã vào `results/compare-codes.txt`, mỗi mã một dòng |
-| 3 | `python experiment/compare.py settle` | Trang để hai người cùng đọc lại các bài cần chốt (luật 6 mở rộng). Mã của trang này cũng ghi vào `compare-codes.txt` |
+| 3 | `python experiment/compare.py settle` | Trang để đọc lại các bài cần chốt (luật 6 mở rộng). Mã của trang này cũng ghi vào `compare-codes.txt`; nhãn sửa sau đó ghi ở một dòng `PIS8.sua` cùng dạng |
 | 4 | `python experiment/compare.py report` | Mọi bảng số liệu của luật 7 và 8 |
 
 * **Đứt giữa chừng** (mất mạng, máy ngủ, Ctrl+C) thì chạy lại lệnh 1: nó làm tiếp từ câu còn thiếu.
