@@ -56,6 +56,16 @@ public class TelegramAnswers {
         return asOwner(() -> buttons.pressed(press));
     }
 
+    /** Chu bam nut cua mot ban nhap thay doi (TG9). */
+    Optional<BotAnswer> changed(Press press, QuestionAnswers questions) {
+        return asOwner(() -> questions.changed(press));
+    }
+
+    /** Chu goi Claude bang loi trong nhom (TG10). */
+    String called(String question, long messageId, ClaudeButtons buttons) {
+        return asOwner(() -> buttons.called(question, messageId));
+    }
+
     /**
      * Cau tra loi khong can AI cho trang Tro ly (QG5): ca tin la mot lenh hoac mot cau xa giao thi tra loi y nhu bot,
      * con lai thi rong. Luong goi phai dang dang nhap.
@@ -72,6 +82,9 @@ public class TelegramAnswers {
     private Optional<String> reply(TelegramAsk ask) {
         if (ask.command() != null) {
             return Optional.of(report(ask.command()));
+        }
+        if (ask.claude() != null) {
+            return Optional.of(ButlerMessages.HOW_TO_CALL_CLAUDE);
         }
         return Optional.ofNullable(ask.talk()).map(this::smallTalk);
     }

@@ -76,14 +76,23 @@ class TelegramClaude implements ClaudeButtons {
     @Override
     public String pressed(Press press) {
         String[] parts = press.data().split(":", -1);
+        return orWhyNot(() -> switch (parts[0]) {
+            case "ask" -> ask(press, project(parts[1]));
+            case "open" -> reopen(press, Long.parseLong(parts[1]), Opened.of(parts[2]), project(parts[3]));
+            case "send" -> send(press, Long.parseLong(parts[1]));
+            case "cancel" -> cancel(press, Long.parseLong(parts[1]));
+            default -> null;
+        });
+    }
+
+    @Override
+    public String called(String question, long messageId) {
+        return orWhyNot(() -> ask(question, null, messageId));
+    }
+
+    private static String orWhyNot(Supplier<String> action) {
         try {
-            return switch (parts[0]) {
-                case "ask" -> ask(press, project(parts[1]));
-                case "open" -> reopen(press, Long.parseLong(parts[1]), Opened.of(parts[2]), project(parts[3]));
-                case "send" -> send(press, Long.parseLong(parts[1]));
-                case "cancel" -> cancel(press, Long.parseLong(parts[1]));
-                default -> null;
-            };
+            return action.get();
         } catch (WorkTransitionException refused) {
             return switch (refused.code()) {
                 case CLAUDE_DISABLED -> "Nút Hỏi Claude đang tắt trên máy chủ này.";
@@ -104,9 +113,16 @@ class TelegramClaude implements ClaudeButtons {
         if (press.question() == null || !fits(press.question())) {
             return "Tôi không lấy lại được câu hỏi đó. Cậu nhắn lại câu đó giúp tôi, tối đa 2.000 ký tự.";
         }
+        return ask(press.question(), projectId, press.replyTo());
+    }
+
+    private String ask(String question, Long projectId, long messageId) {
+        if (!fits(question)) {
+            return "Câu hỏi cho Claude dài quá 2.000 ký tự, cậu nhắn ngắn lại giúp tôi.";
+        }
         Opened opened = Opened.atFirst(projectId);
-        ClaudePreviewResponse preview = preview(press.question(), projectId, opened);
-        return told(group.show(press.replyTo(), describe(preview, opened, projectId),
+        ClaudePreviewResponse preview = preview(question, projectId, opened);
+        return told(group.show(messageId, describe(preview, opened, projectId),
                 choices(preview, opened, projectId)));
     }
 

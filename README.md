@@ -71,7 +71,7 @@ Quy tắc xóa khóa ngoại (đủ 15 khóa, xem bảng trong `DocumentTestData
   * `docs/OpenApiConfig.java`: thông tin tài liệu API và nút Authorize (bearer JWT) của Swagger UI.
   * `backend/src/main/resources/application-dev.properties`: chỉ nạp ở profile `dev`, bật tài liệu API; `application-exp.properties`: chỉ nạp ở profile `exp`, bản chạy thực nghiệm với dữ liệu tự bịa; `application-c2.properties`: nạp thêm khi đo cấu hình C2 của khóa luận (`exp,c2`), cổng 8081 (xem `experiment/README.md`).
   * `backend/src/main/resources/application.properties`: cấu hình datasource, Flyway, xác thực.
-  * `backend/src/main/resources/db/migration/`: **nguồn chuẩn** của cấu trúc CSDL. `V1__init.sql` (10 bảng, khóa ngoại, chỉ mục, `CHECK`), `V2__task_state_guards.sql` (`task.cancelled_at` và `CHECK` nối trạng thái với mốc thời gian), `V3__goal_project_completed_at.sql` (`completed_at` của Goal và Project), `V4__reschedule_history_changed.sql` (không ghi dòng dời hạn không đổi gì), `V5__calendar_event_all_day_check.sql` (sự kiện cả ngày dài ít nhất một ngày), `V6__reminder_delivery.sql` (trạng thái gửi của nhắc việc: `SKIPPED`, số lần thử, lúc thử tiếp, lúc xong, lý do bỏ qua), `V7__reminder_before_due.sql` (nhắc tự động trước hạn: `minutes_before_due`, mỗi task tối đa một; tạo sẵn cho task đang mở có hạn còn hơn 60 phút), `V8__notification_type.sql` (loại tin trong nhật ký gửi: nhắc việc hoặc tin buổi sáng), `V9__ai_log.sql` (nhật ký hỏi AI, bảng đầu tiên của schema `ai`), `V10__memory_and_embedding.sql` (Memory và vector), `V11__claude_request.sql` (các lần Hỏi Claude).
+  * `backend/src/main/resources/db/migration/`: **nguồn chuẩn** của cấu trúc CSDL. `V1__init.sql` (10 bảng, khóa ngoại, chỉ mục, `CHECK`), `V2__task_state_guards.sql` (`task.cancelled_at` và `CHECK` nối trạng thái với mốc thời gian), `V3__goal_project_completed_at.sql` (`completed_at` của Goal và Project), `V4__reschedule_history_changed.sql` (không ghi dòng dời hạn không đổi gì), `V5__calendar_event_all_day_check.sql` (sự kiện cả ngày dài ít nhất một ngày), `V6__reminder_delivery.sql` (trạng thái gửi của nhắc việc: `SKIPPED`, số lần thử, lúc thử tiếp, lúc xong, lý do bỏ qua), `V7__reminder_before_due.sql` (nhắc tự động trước hạn: `minutes_before_due`, mỗi task tối đa một; tạo sẵn cho task đang mở có hạn còn hơn 60 phút), `V8__notification_type.sql` (loại tin trong nhật ký gửi: nhắc việc hoặc tin buổi sáng), `V9__ai_log.sql` (nhật ký hỏi AI, bảng đầu tiên của schema `ai`), `V10__memory_and_embedding.sql` (Memory và vector), `V11__claude_request.sql` (các lần Hỏi Claude), `V12__reminder_note.sql` (lời dặn trong tin nhắc).
 * `frontend/`: giao diện React (Vite, TypeScript, Tailwind, shadcn).
   * `vite.config.ts`: cấu hình Vite, gồm proxy `/api` sang backend khi chạy dev.
   * `src/lib/api/schema.d.ts`: kiểu dữ liệu API **do máy sinh** (`npm run gen:api`), không sửa tay.
@@ -87,7 +87,7 @@ Quy tắc xóa khóa ngoại (đủ 15 khóa, xem bảng trong `DocumentTestData
 * `.env.example`: mẫu biến môi trường; sao chép thành `.env` (file `.env` không được commit).
 * `worker.env.example`: mẫu file khóa Claude; sao chép thành `worker.env` khi muốn dùng nút [Hỏi Claude](#hỏi-claude-pis-20) (file `worker.env` không được commit).
 * `DocumentTestDatabase/`: tài liệu thiết kế.
-  * `PIS_Logical_ERD.dbml`: mã nguồn sơ đồ DBML dùng trên dbdiagram.io (schema `core` và `ai`, khớp các migration V1 đến V11).
+  * `PIS_Logical_ERD.dbml`: mã nguồn sơ đồ DBML dùng trên dbdiagram.io (schema `core` và `ai`, khớp các migration V1 đến V12).
   * `SRS_A3-A5_cap_nhat.md`: bản chữ cập nhật SRS (A2 đến A5): quy tắc xóa đủ 12 khóa ngoại, Inbox, luật trạng thái, tiến độ, dời hạn (R1 đến R12) để dán vào `PIS.docx` và file xlsx.
   * `Init.sql`: bản SQL xuất ban đầu từ dbdiagram.io (thiết kế cũ, 13 bảng, tên bảng viết hoa, chưa tách schema). Đã ghi chú lỗi thời ở đầu file; chỉ để tham khảo, **không chạy tay**.
 * `experiment/`: dữ liệu tự bịa, câu hỏi, cách chấm và script đo cho thực nghiệm PIS 2.0 (xem `experiment/README.md`). Không chứa dữ liệu thật, không nằm trong image.
@@ -337,7 +337,7 @@ Nút **Danh sách / Tháng** đổi sang **lịch tháng lớn** (`month-view.ts
 **Giao diện của trang Lịch** (21/12/2026; pha 3 của đợt làm lại giao diện): cả hai lịch đều **tiếng Việt, giờ 24h, tuần bắt đầu thứ Hai** (thay cho bản tiếng Anh, AM/PM, tuần từ Chủ nhật của lịch tháng lớn làm sáng cùng ngày), nên chỉ còn một lưới `monthGrid(month)` dùng chung để vẽ và tải dữ liệu; nhãn thứ và số ngày ở `month-labels.ts` (có test), ngày 1 ghi kèm tháng ("1/9"). Màu sự kiện (xanh lá) và hạn task (cam) là biến `--event`, `--task-due` trong `index.css`, dùng chung cho lịch nhỏ, lịch tháng và chú thích (`calendar-legend.tsx`); cả hai đạt tỷ lệ 3:1 của thành phần đồ họa trên nền trắng. Đầu trang có nút chuyển **Danh sách / Tháng** dạng viên thuốc; "Thêm sự kiện" dùng khung gập chung `CreatePanel` (chế độ điều khiển, vì mỗi lúc chỉ mở một khung thêm hoặc sửa). Chế độ Danh sách chia hai cột trên màn hình rộng: lịch nhỏ và chú thích bên trái, mỗi ngày một thẻ bên phải (hôm nay có viền xanh); điện thoại xếp một cột, giờ của sự kiện nằm trên tên. Lịch tháng có sự kiện có giờ và hạn task là vạch màu bên trái kèm giờ và tên, sự kiện cả ngày là viên màu, cột cuối tuần nền nhạt, hôm nay khoanh tròn. Bấm ô, "+N nữa", chấm trên điện thoại giữ như cũ.
 
 ### Lệnh Telegram
-Nhắn cho bot một trong ba lệnh, bấm nút **Menu** cạnh ô gõ tin, hoặc hỏi bằng câu bình thường. Bot chỉ đọc; ba lệnh không cần AI. Luật ở mục **TG1 đến TG8** (lệnh và câu hỏi) và **QG1 đến QG5** (quản gia) của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`.
+Nhắn cho bot một trong ba lệnh, bấm nút **Menu** cạnh ô gõ tin, hoặc hỏi bằng câu bình thường. Ba lệnh không cần AI. Luật ở mục **TG1 đến TG10** (lệnh và câu hỏi) và **QG1 đến QG5** (quản gia) của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`.
 
 | Lệnh | Trả về | Nguồn |
 |---|---|---|
@@ -348,6 +348,10 @@ Nhắn cho bot một trong ba lệnh, bấm nút **Menu** cạnh ô gõ tin, ho�
 Tin từ `chat_id` lạ không có trả lời; log ghi `Bo qua tin Telegram tu chat_id la`.
 
 **Câu xã giao.** Bot nói giọng quản gia, xưng "tôi" và gọi "cậu chủ". Nhắn "chào", "cảm ơn", "ngủ ngon", "khỏe không", "mệt quá", "xong rồi"... thì Java trả lời bằng câu soạn sẵn kèm số liệu thật, không có AI. Cả tin phải là câu xã giao: "chào, mai có gì không" là câu hỏi, bot chuyển cho AI. Thêm câu để nhận ở `SmallTalk`, sửa câu trả lời ở `ButlerMessages`, rồi thêm ví dụ vào hai test cùng tên.
+
+**Thêm, dời, dặn.** Nhắn "thêm lịch họp nhóm 15h đến 16h30 thứ Ba, nhắc trước 30 phút, dặn mang laptop", "dời họp nhóm sang 17h", hay "dặn họp nhóm: mang sạc". PIS soạn sẵn, bạn bấm **Lưu** thì mới ghi. `ai/ChangeRequest` đọc câu, `ai/WhenReader` đọc ngày giờ (phần ngày dùng lại `QuestionReader`), `ai/ChangeDrafts` tìm mục, giữ bản nháp 15 phút và ghi qua đúng service của web. Không gọi AI. Trang Trợ lý dùng chung, bấm nút qua `POST /api/ai/changes/{id}`. Lời dặn (`reminder_note`, V12) hiện trong tin nhắc, còn Mô tả thì không. Luật ở mục TG9 và R13.
+
+**Gọi Claude bằng lời.** Trong nhóm có bot Claude, nhắn "hỏi Claude: …" thì PIS mở bản xem trước (`telegram/ClaudeCall`, TG10). Vẫn phải bấm **Gửi cho Claude** thì mới gửi và mới mất tiền.
 
 **Hỏi AI.** Câu bình thường, như "mai có gì không" hay "gửi xe công ty tầng nào", thì `ai/TelegramQuestions` hỏi đúng `ChatService` của trang Trợ lý rồi viết thành một tin: cùng luật, cùng giới hạn, cùng nhật ký. Mục "Dựa vào" chép nguyên văn Memory, còn task và sự kiện chỉ ghi tên, vì tin nằm trên máy chủ của Telegram. "Nhớ giúp tôi là…" thì bot nhờ làm trên trang Trợ lý. AI nghỉ thì bot nói rõ, ba lệnh vẫn chạy. Lệnh gõ sai và ảnh thì bot nói chưa hiểu. Muốn hỏi Claude thì mở trang Trợ lý, hoặc hỏi trong [nhóm có bot Claude](#nhóm-có-bot-claude).
 
@@ -406,7 +410,7 @@ Hỏi bằng câu bình thường về việc, lịch, số liệu và những �
 | `POST` | `/api/ai/embeddings/rebuild` | Bỏ hết vector, làm lại ở nền. 202 |
 
 **Một câu hỏi đi qua** (gói `ai/`):
-1. `ChatService`, dùng chung cho trang Trợ lý và bot Telegram (`TelegramQuestions`): ba lệnh và câu xã giao thì trả lời luôn bằng `TelegramAnswers`; "nhớ giúp tôi là…" thì `RememberRequest` tách ra điều cần nhớ. Cả hai không cần AI.
+1. `ChatService`, dùng chung cho trang Trợ lý và bot Telegram (`TelegramQuestions`): ba lệnh và câu xã giao thì trả lời luôn bằng `TelegramAnswers`; câu nhờ thêm, dời, dặn thì `ChangeDrafts` soạn bản nháp; "nhớ giúp tôi là…" thì `RememberRequest` tách ra điều cần nhớ. Cả hai không cần AI.
 2. `QuestionReader` viết đủ chữ viết tắt, cắt câu hai ý và đọc ngày. Đây là bản Java của `experiment/reader.py`: `QuestionReaderTest` chạy đúng các bài trong `experiment/reader.json`, nên sửa luật đọc thì sửa cả hai nơi.
 3. `SlipFiller` nhờ worker (`AiWorker`) hỏi 4B chọn hàm và Project, kiểm lại phiếu rồi điền ngày. 4B viết lại điều được hỏi trước khi chọn, worker bỏ dòng đó.
 4. `WorkAnswers` lấy số liệu và ghép câu trả lời. Cách ghi từng dòng (`today/WorkText`) dùng chung với bot Telegram.
@@ -944,6 +948,6 @@ Các việc đã nhận ra nhưng chủ ý chưa làm, ghi lại để không b�
 * **So phút ước tính và thực tế của task** (SRS S11): chỉ làm khi đã nhập hai ô phút đều đặn; dữ liệu vẫn có trong file xuất.
 * **"Tuần này" trên trang Hôm nay** (số buổi xong trên tổng của một task cha trong tuần): quyết ở buổi xem lại 27/12/2026 (SRS mục T10).
 * **Lịch:** lịch tuần có trục giờ, phát hiện trùng giờ; chuyển sang cột `DATE` cho sự kiện cả ngày khi gặp điều kiện ở luật E7.
-* **Tài liệu tự cập nhật tay:** dán `SRS_A3-A5_cap_nhat.md` (kể cả mục E1 đến E8, T1 đến T11, TG1 đến TG8, QG1 đến QG5, D1 đến D14, S1 đến S11, H1 đến H12) vào `PIS.docx` và file xlsx; cập nhật `PIS_Entities_Attributes.xlsx`; xuất lại ảnh ERD từ DBML.
+* **Tài liệu tự cập nhật tay:** dán `SRS_A3-A5_cap_nhat.md` (kể cả mục E1 đến E8, T1 đến T11, TG1 đến TG10, QG1 đến QG5, D1 đến D14, S1 đến S11, H1 đến H12) vào `PIS.docx` và file xlsx; cập nhật `PIS_Entities_Attributes.xlsx`; xuất lại ảnh ERD từ DBML.
 * **Object Lock cho bucket B2.** Khóa `pis-vm` không xóa hẳn được, nhưng có `writeFiles` nên ẩn được file, và file ẩn bị lifecycle xóa sau 90 ngày. Object Lock (giữ mỗi bản tối thiểu N ngày) chặn cả việc này. Cần xem chi phí lưu trữ tăng thêm và cách nó đi cùng luật lifecycle.
 * **PIS chạy 24/7.** PIS nằm trên máy bàn nên tắt máy là tắt PIS: không vào được app; nhắc việc đến hạn lúc máy tắt chỉ gửi bù nếu trễ không quá 12 giờ (R12); backup 03:15 chạy bù khi bật lại. Muốn liên tục thì cần một máy luôn bật (mini PC, VPS).

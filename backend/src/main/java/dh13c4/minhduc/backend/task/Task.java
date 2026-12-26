@@ -51,6 +51,9 @@ public class Task {
 
     private String description;
 
+    /** Loi dan (SRS R13), hien trong tin nhac nen se len Telegram; khac voi mo ta. */
+    private String reminderNote;
+
     @Enumerated(EnumType.STRING)
     private TaskStatus status = TaskStatus.TODO;
 

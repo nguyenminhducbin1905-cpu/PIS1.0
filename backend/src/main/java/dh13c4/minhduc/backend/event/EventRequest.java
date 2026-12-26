@@ -15,6 +15,7 @@ public record EventRequest(
         @NotBlank @Size(max = 255) String title,
         String description,
         @Size(max = 255) String location,
+        @Size(max = 500) String reminderNote,
         Long projectId,
         Long taskId,
         @NotNull Boolean allDay,

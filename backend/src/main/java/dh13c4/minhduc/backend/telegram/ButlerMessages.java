@@ -21,6 +21,13 @@ final class ButlerMessages {
     static final String FAILED =
             "Thưa cậu, tôi chưa đọc được sổ vì PIS đang gặp lỗi. Cậu thử lại sau, hoặc xem log máy chủ.";
 
+    static final String HOW_TO_CALL_CLAUDE = "Claude chỉ lên tiếng khi cậu gọi. Trong nhóm Telegram, cậu nhắn \"hỏi"
+            + " Claude: \" rồi câu hỏi; trên web thì mở mục Claude ở trang Trợ lý. Tôi cho cậu xem trước, cậu bấm gửi"
+            + " thì Claude mới nhận được.";
+
+    private static final List<String> HERE = List.of(
+            "Tôi đây, AI PIS đây thưa cậu chủ. Cậu cần gì ạ?", "Có tôi, AI PIS đây. Cậu chủ cứ nói.");
+
     /** Vai cau cho cung mot y, doi theo phut (hoac theo ngay) de khong nghe nhu may tra loi tu dong. */
     private static final List<String> THANKS =
             List.of("Đó là việc của tôi, thưa cậu.", "Cậu khách sáo quá, cậu chủ.", "Rất hân hạnh, thưa cậu.");
@@ -55,6 +62,7 @@ final class ButlerMessages {
         return switch (talk) {
             case ACKNOWLEDGE -> pick(ACKNOWLEDGE, minute);
             case GREETING -> greeting(page.now()) + " " + situation(page);
+            case CALLED -> pick(HERE, minute);
             case PRAISE -> pick(PRAISE, minute);
             case WISHES -> "Cảm ơn cậu chủ, chúc cậu cũng vậy.";
             case THANKS -> pick(THANKS, minute);
@@ -63,11 +71,12 @@ final class ButlerMessages {
                     .orElse("Sổ không có việc nào trễ nên tôi khá thong thả.");
             case TIRED -> "Cậu nghỉ một lát đi, sổ việc để tôi trông.\n" + dueToday(page);
             case INTRODUCE -> "Tôi là PIS, quản gia của cậu. Tôi giữ lịch và sổ việc, việc nào sắp đến hạn tôi nhắc"
-                    + " trước 1 giờ. " + commands();
+                    + " trước 1 giờ. Cậu nhờ tôi thêm lịch, thêm việc, dời giờ hay ghi lời dặn cũng được. "
+                    + commands();
             case GOODBYE -> "Cậu đi cẩn thận. Việc nào sắp đến hạn tôi sẽ nhắn.";
             case GOOD_NIGHT -> "Chúc cậu ngủ ngon. " + firstThing(nextDay, nextDay.date().equals(page.today()));
-            case DONE -> "Cậu làm tốt lắm. Qua tin nhắn tôi chưa ghi sổ được, cậu đánh dấu xong ở trang Hôm nay"
-                    + " giúp tôi.";
+            case DONE -> "Cậu làm tốt lắm. Đánh dấu xong thì tôi chưa làm qua tin nhắn được, cậu bấm ở trang"
+                    + " Hôm nay giúp tôi.";
         };
     }
 

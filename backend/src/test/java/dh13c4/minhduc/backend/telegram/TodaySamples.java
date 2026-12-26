@@ -54,8 +54,8 @@ final class TodaySamples {
     }
 
     static EventResponse event(long id, String title, boolean allDay) {
-        return new EventResponse(id, title, "MO TA RIENG", "DIA DIEM RIENG", null, null, allDay, TODAY, TODAY, null,
-                null, Instant.EPOCH, Instant.EPOCH);
+        return new EventResponse(id, title, "MO TA RIENG", "DIA DIEM RIENG", null, null, null, allDay, TODAY, TODAY,
+                null, null, Instant.EPOCH, Instant.EPOCH);
     }
 
     static TodayTaskResponse due(TaskResponse task, LocalDate date, String time, String parentTitle) {
@@ -82,7 +82,7 @@ final class TodaySamples {
     static TaskResponse task(
             String title, TaskStatus status, int progress, Priority priority, String blockedBy) {
         return new TaskResponse(1L, null, null, blockedBy == null ? null : 9L, blockedBy, blockedBy != null, title,
-                "MO TA RIENG", status, priority, progress, null, null, null, null, null, null, List.of(), false,
+                "MO TA RIENG", null, status, priority, progress, null, null, null, null, null, null, List.of(), false,
                 Instant.EPOCH, Instant.EPOCH);
     }
 

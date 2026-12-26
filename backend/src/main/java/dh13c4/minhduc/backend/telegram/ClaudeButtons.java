@@ -14,4 +14,10 @@ public interface ClaudeButtons {
 
     /** Chu vua bam mot nut. Tra ve mot cau ngan (duoi 200 ky tu) hien ngay tren man hinh, hoac null. */
     String pressed(Press press);
+
+    /**
+     * Chu goi Claude bang loi (TG10): dang ban xem truoc duoi tin do, chua gui gi. Tra ve mot cau noi ro vi sao khong
+     * dang duoc, hoac null.
+     */
+    String called(String question, long messageId);
 }

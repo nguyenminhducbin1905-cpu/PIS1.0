@@ -17,24 +17,28 @@ final class ReminderMessages {
     private ReminderMessages() {
     }
 
-    /** @param dueLocal han cua task theo mui gio tai khoan, hoac null neu task khong co han */
-    static String forTask(String title, LocalDateTime dueLocal, Optional<Duration> late) {
+    /**
+     * @param dueLocal han cua task theo mui gio tai khoan, hoac null neu task khong co han
+     * @param note loi dan (R13), in nguyen van; null thi khong co dong nay
+     */
+    static String forTask(String title, LocalDateTime dueLocal, String note, Optional<Duration> late) {
         StringBuilder text = new StringBuilder("Thưa cậu, đừng quên: ").append(title);
         if (dueLocal != null) {
             text.append("\nHạn: ").append(dueLocal.format(DATE_TIME));
         }
-        return withLateNote(text, late);
+        return withLateNote(withNote(text, note), late);
     }
 
     /** @param startLocal gio bat dau theo mui gio tai khoan (ca ngay thi la 00:00 cua ngay bat dau) */
-    static String forEvent(String title, LocalDateTime startLocal, boolean allDay, Optional<Duration> late) {
+    static String forEvent(
+            String title, LocalDateTime startLocal, boolean allDay, String note, Optional<Duration> late) {
         StringBuilder text = new StringBuilder("Thưa cậu, có lịch: ").append(title).append('\n');
         if (allDay) {
             text.append("Cả ngày ").append(startLocal.toLocalDate().format(DATE));
         } else {
             text.append("Bắt đầu: ").append(startLocal.format(DATE_TIME));
         }
-        return withLateNote(text, late);
+        return withLateNote(withNote(text, note), late);
     }
 
     /** Noi dung dong nhat ky khi bo qua mot nhac. */
@@ -57,6 +61,10 @@ final class ReminderMessages {
             return "trễ " + hours + " giờ" + (minutes > 0 ? " " + minutes + " phút" : "");
         }
         return "trễ " + minutes + " phút";
+    }
+
+    private static StringBuilder withNote(StringBuilder text, String note) {
+        return note == null ? text : text.append("\nDặn: ").append(note);
     }
 
     private static String withLateNote(StringBuilder text, Optional<Duration> late) {

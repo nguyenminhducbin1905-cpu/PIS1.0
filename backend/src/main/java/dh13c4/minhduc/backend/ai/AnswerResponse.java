@@ -12,6 +12,7 @@ import java.util.List;
  *
  * @param sources cac doan 4B da dua vao, chi co voi ham SEARCH
  * @param memoryDraft dieu chu vua nho ghi lai (SRS H12): giao dien cho sua roi moi luu
+ * @param choices cac nut cua ban nhap thay doi (SRS TG9); chua bam Luu thi chua ghi gi
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record AnswerResponse(
@@ -23,7 +24,22 @@ public record AnswerResponse(
         String projectName,
         @NotNull String text,
         List<SourceResponse> sources,
-        String memoryDraft) {
+        String memoryDraft,
+        List<ChangeChoice> choices) {
+
+    /** Cau tra loi khong kem nut nao. */
+    AnswerResponse(
+            String understood,
+            AiFunction fn,
+            LocalDate from,
+            LocalDate to,
+            Long projectId,
+            String projectName,
+            String text,
+            List<SourceResponse> sources,
+            String memoryDraft) {
+        this(understood, fn, from, to, projectId, projectName, text, sources, memoryDraft, null);
+    }
 
     static AnswerResponse withoutAi(String text) {
         return of(null, null, text);
@@ -37,5 +53,9 @@ public record AnswerResponse(
     /** Phan khong gan voi khoang ngay hay Project nao. */
     static AnswerResponse of(AiFunction fn, String understood, String text) {
         return new AnswerResponse(understood, fn, null, null, null, null, text, null, null);
+    }
+
+    static AnswerResponse change(String text, List<ChangeChoice> choices) {
+        return new AnswerResponse(null, null, null, null, null, null, text, null, null, choices);
     }
 }

@@ -15,9 +15,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
- * Tra loi mot cau hoi tren trang Tro ly. Lenh, cau xa giao (SRS QG5) va loi nho ghi lai mot dieu (H12) thi Java tra loi
- * luon, khong hoi AI, nen van dung duoc khi AI nghi. Con lai: 4B dien phieu (H1), Java chay phieu va in ket qua (H2,
- * H4), roi ghi mot dong nhat ky (H11).
+ * Tra loi mot cau hoi tren trang Tro ly. Lenh, cau xa giao (SRS QG5), loi nho ghi lai mot dieu (H12) va loi nho them,
+ * doi, dan (TG9) thi Java tra loi luon, khong hoi AI, nen van dung duoc khi AI nghi. Con lai: 4B dien phieu (H1), Java
+ * chay phieu va in ket qua (H2, H4), roi ghi mot dong nhat ky (H11).
  *
  * <p>Khong mo transaction o day: goi mo hinh mat vai giay, khong duoc giu ket noi CSDL trong luc cho.
  */
@@ -26,6 +26,7 @@ import org.springframework.stereotype.Service;
 public class ChatService {
 
     private final TelegramAnswers quickAnswers;
+    private final ChangeDrafts changes;
     private final SlipFiller slips;
     private final WorkAnswers work;
     private final ProjectService projectService;
@@ -36,6 +37,7 @@ public class ChatService {
 
     public ChatService(
             TelegramAnswers quickAnswers,
+            ChangeDrafts changes,
             SlipFiller slips,
             WorkAnswers work,
             ProjectService projectService,
@@ -44,6 +46,7 @@ public class ChatService {
             Clock clock,
             @Value("${app.ai.answer-within}") Duration answerWithin) {
         this.quickAnswers = quickAnswers;
+        this.changes = changes;
         this.slips = slips;
         this.work = work;
         this.projectService = projectService;
@@ -56,6 +59,7 @@ public class ChatService {
     public ChatResponse ask(String question) {
         return quickAnswers.withoutAi(question).map(AnswerResponse::withoutAi)
                 .or(() -> RememberRequest.of(question).map(AnswerResponse::memoryDraft))
+                .or(() -> changes.answer(question))
                 .map(answer -> new ChatResponse(List.of(answer)))
                 .orElseGet(() -> askAi(question));
     }

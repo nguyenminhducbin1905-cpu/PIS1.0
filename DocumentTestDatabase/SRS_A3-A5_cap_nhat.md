@@ -23,6 +23,7 @@ Thay đổi so với bản A1-A6 cũ được đánh dấu **[Mới]**.
   * `ai.memory`: `content` (tối đa 1.000 ký tự), `source` (`MANUAL` nhập tay, `CHAT` nhờ trợ lý nhớ), `created_at`, `updated_at` (ý nghĩa ở H12).
   * `ai.embedding`: vector 1.024 chiều của một task, một sự kiện **hoặc** một Memory, kèm `content_hash` là mã băm của đoạn chữ lúc đổi (H5). Bảng phái sinh: xóa hết rồi tạo lại lúc nào cũng được.
 * **[Mới 26/12/2026]** Bảng `ai.claude_request` (V11): mỗi dòng là một lần Hỏi Claude (ý nghĩa ở H9). Gồm câu hỏi, đúng phần dữ liệu đã gửi (`context`), trạng thái (`DRAFT`, `SENDING`, `DONE`, `FAILED`), câu trả lời, mô hình, số token vào và ra, chi phí, lý do hỏng và các mốc thời gian. Không có khóa ngoại.
+* **[Mới 27/12/2026]** `task.reminder_note`, `calendar_event.reminder_note` (varchar 500, nullable): lời dặn, hiện trong tin nhắc (V12; ý nghĩa ở R13).
 
 ## A3. Quy tắc xóa khóa ngoại (đủ 15)
 
@@ -165,6 +166,10 @@ Chỉ hành động **Mở lại** mới đưa về TODO/0 một cách vô đi�
 * **Giám sát bộ lập lịch.** **[Mới 20/12/2026, làm ở lát 5.7]** `GET /actuator/health` không cần token và chỉ trả trạng thái (xem **Bảo mật API**). Health báo `DOWN` khi mốc quét thành công gần nhất cũ hơn **5 phút**; 5 phút đầu sau khi khởi động vẫn tính `UP`; bộ lập lịch tắt bằng cấu hình thì không xét. Health gồm cả CSDL và dung lượng đĩa (mặc định của Spring Boot; `SpaFallbackTest` kiểm hai thành phần `db`, `diskSpace` có mặt). Heartbeat (healthchecks.io) gọi health thay cho `GET /`, nên báo cả khi app còn chạy mà bộ lập lịch kẹt hoặc CSDL hỏng. Healthcheck của container **vẫn dùng `GET /`**: nó chỉ trả lời "bản mới đã lên chưa" để quyết định phát hành thành công; gộp với health thì một lần CSDL chập chờn hay bộ lập lịch chậm cũng làm lần phát hành bị coi là hỏng.
 * **Kiểm tra kênh.** 16/12/2026, từ laptop dev: bot gọi được `getMe`, `getUpdates`, `sendMessage`; tin đến iPhone dùng dữ liệu di động Viettel. 18/12/2026, từ máy chạy bản thật (máy ảo Ubuntu trên Hyper-V ở máy bàn): `getMe` và `sendMessage` đều `ok`, tin đến iPhone. Telegram từng bị chặn ở Việt Nam từ 25/5 đến 10/7/2025, mức chặn khác nhau theo nhà mạng, và chưa thấy thông báo rút lệnh, nên việc hiện `FAILED` trên giao diện là bắt buộc chứ không phải tùy chọn.
 
+**R13. Lời dặn** **[Mới 27/12/2026]**. Task và sự kiện có thêm ô Lời dặn, tối đa 500 ký tự, hiện nguyên văn trong **mọi** tin nhắc của mục đó, ở dòng "Dặn: …". Lời dặn thuộc về mục, không thuộc về từng giờ nhắc, nên dời hạn hay dời lịch không làm mất.
+* Tách khỏi Mô tả vì tin nhắc nằm trên máy chủ của Telegram: Mô tả không bao giờ rời PIS theo đường nhắc, còn lời dặn là câu chủ cố ý cho gửi. Ô trên web nói rõ điều này.
+* AI không viết lại lời dặn. Lời dặn không đưa vào vector tìm kiếm (H5) và không có trong bản gửi Claude (H9).
+
 ## Bảo mật API **[Mới]**
 
 Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (thiếu, sai, hết hạn token) là **401**; **403 không áp dụng trong 1.0** (CSRF tắt vì dùng bearer token, không có luật theo vai trò, không cấu hình CORS). Bản chạy một cổng chỉ mở thêm đường dẫn file tĩnh; mọi đường dưới `/api` (kể cả đường không tồn tại) vẫn trả 401 khi không có token, không bao giờ rơi về `index.html`. Swagger (`/v3/api-docs`, `/swagger-ui`) chỉ có ở profile `dev`.
@@ -208,6 +213,7 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
 26. PIS 2.0: bot Telegram chuyển câu hỏi của chủ cho AI trong nhà (TG7), trước đây bot trả lời "chưa hiểu". Bot vẫn chỉ đọc (26/12/2026).
 27. PIS 2.0: làm xong nút Hỏi Claude (H9). **Chặt hơn bản chốt ngày 23/12:** không loại dữ liệu nào được gửi sẵn, chủ mở từng loại cho từng lần và bỏ được từng dòng ở màn xem trước. Không gọi Claude thật để thử nghiệm (26/12/2026).
 28. PIS 2.0: hỏi Claude được ngay trong một nhóm Telegram có bot Claude (TG8): PIS đăng bản xem trước, chủ đồng ý, bot Claude trả lời dưới câu hỏi. **Đổi so với bản viết trước đó trong ngày:** bản xem trước không còn chỉ nằm trên web. Mô tả, lý do dời hạn, địa điểm và Memory thì vẫn chỉ mở được trên web (26/12/2026).
+29. PIS 2.0: thêm, dời và dặn qua tin nhắn (TG9), lời dặn trong tin nhắc (R13), gọi Claude bằng lời (TG10), và bot đáp khi được gọi (QG2, QG3). **Đổi so với TG7:** bot không còn chỉ đọc, nhưng chỉ ghi sau khi chủ bấm Lưu. Memory vẫn chỉ lưu trên web (27/12/2026).
 
 ---
 
@@ -391,7 +397,7 @@ Task đã xong được tính **dù hạn chưa tới** (kết quả đã biết
 
 ## A5 bổ sung: Lệnh Telegram (bước 4 của PIS 2.0) **[Mới 23/12/2026]**
 
-Ba lệnh chỉ đọc của FR-TG-02. Không cần AI, nên vẫn trả lời khi AI nghỉ. Không có migration. Từ 26/12/2026 bot nhận thêm câu hỏi và chuyển cho AI trong nhà (TG7), và hỏi Claude được trong một nhóm riêng (TG8).
+Ba lệnh chỉ đọc của FR-TG-02. Không cần AI, nên vẫn trả lời khi AI nghỉ. Không có migration. Từ 26/12/2026 bot nhận thêm câu hỏi và chuyển cho AI trong nhà (TG7), và hỏi Claude được trong một nhóm riêng (TG8). Từ 27/12/2026 chủ thêm, dời, dặn được qua tin nhắn (TG9).
 
 **TG1. Ba lệnh.** Dữ liệu lấy từ đúng service của web; phần Telegram chỉ ghép chữ, không tự phân loại.
 
@@ -426,7 +432,7 @@ Ba lệnh chỉ đọc của FR-TG-02. Không cần AI, nên vẫn trả lời k
 * Tin có chữ, không phải lệnh và không phải câu xã giao, thì đi đúng đường của trang Trợ lý (H1 đến H8): cùng luật, cùng giới hạn 500 ký tự và 20 giây, cùng nhật ký (H11). Trong lúc chờ, khung chat hiện "đang gõ".
 * Câu trả lời như trên web: "Tôi hiểu: …", nội dung, rồi "Dựa vào". Vì tin nằm trên máy chủ của Telegram, mục "Dựa vào" chép nguyên văn Memory, còn task và sự kiện chỉ ghi tên, không chép mô tả và địa điểm. Câu hỏi về lịch thì có địa điểm trong câu trả lời, vì chủ đang hỏi đúng chuyện đó.
 * Chép nguyên văn Memory là để chủ tự đối chiếu (BR-23). Trong thực nghiệm (H8), lỗi hay gặp nhất của câu không dấu là trả lời thiếu ý, và đọc đoạn gốc thì thấy ngay phần thiếu.
-* Bot vẫn **chỉ đọc**. Tin "nhớ giúp tôi là…" thì bot nhờ chủ làm trên trang Trợ lý, vì Memory chỉ được lưu sau khi chủ xem bản nháp (H12, BR-25).
+* Câu hỏi thì bot **chỉ đọc**; ghi sổ là việc của TG9. Tin "nhớ giúp tôi là…" thì bot nhờ chủ làm trên trang Trợ lý, vì Memory chỉ được lưu sau khi chủ xem bản nháp (H12, BR-25).
 * AI nghỉ, quá giờ hoặc báo lỗi (H7) thì bot nói rõ bằng đúng câu của trang Trợ lý, và ba lệnh vẫn chạy.
 * Câu hỏi và câu trả lời ở đây đi qua Telegram. Chuyện riêng thì hỏi trên web.
 * Muốn hỏi Claude thì mở trang Trợ lý (H9), hoặc hỏi trong nhóm có bot Claude (TG8). Khung chat riêng không có nút Hỏi Claude.
@@ -441,6 +447,26 @@ Ba lệnh chỉ đọc của FR-TG-02. Không cần AI, nên vẫn trả lời k
 * **Câu trả lời không được mất.** Telegram không nhận bản có định dạng thì đăng chữ thường; mạng chập chờn thì thử tối đa ba lần; vẫn không được thì PIS báo câu trả lời nằm ở trang Trợ lý. PIS khởi động lại trong lúc chờ thì tin trong nhóm đứng yên, kết quả xem ở trang Trợ lý. Trong lúc Claude viết, PIS vẫn trả lời các tin khác.
 * Ảnh và HTML trong câu trả lời hiện thành chữ, như trên web.
 * **Cấu hình.** `APP_TELEGRAM_GROUP_ID` và `APP_TELEGRAM_CLAUDE_BOT_TOKEN` phải có cùng nhau; bỏ cả hai thì không có nhóm và mọi thứ như trước. Sai định dạng, hoặc hai bot trùng nhau, thì app không khởi động. Nhắc việc (R12) và tin buổi sáng (QG4) vẫn vào khung chat riêng.
+
+**TG9. Thêm, dời và dặn qua tin nhắn** **[Mới 27/12/2026]**. Dùng được ở khung chat riêng, trong nhóm và ở trang Trợ lý.
+
+| Chủ nhắn | PIS soạn |
+|---|---|
+| "thêm lịch họp nhóm 15h đến 16h30 thứ Ba, nhắc trước 30 phút, dặn mang laptop" | Sự kiện mới, một giờ nhắc, lời dặn |
+| "thêm việc nộp báo cáo hạn 17h thứ Sáu" | Task mới ở Inbox. Nhắc tự động trước hạn 1 giờ có sẵn (R12) |
+| "dời họp nhóm sang 17h", "đổi hạn nộp báo cáo sang thứ Hai" | Giờ mới. Phần không nói tới thì giữ: chỉ nói giờ thì giữ ngày và độ dài |
+| "dặn họp nhóm: mang thêm sạc" | Thêm một dòng vào lời dặn, không đè lời dặn cũ |
+
+* **Chưa bấm Lưu thì chưa ghi gì.** PIS đăng bản nháp kèm nút **Lưu** và **Hủy**. Mỗi bản ghi nhiều nhất một lần, dù bấm mấy lần. Mọi bước ghi nằm trong một transaction.
+* **Luật cố định, không hỏi AI**, và xét trước khi hỏi 4B (H1), nên chạy cả khi AI nghỉ. Không đổi lời nhắc nào của AI; một test xác nhận không câu nào trong bộ thực nghiệm của khóa luận bị nhận nhầm, nên số liệu của H8 vẫn đúng.
+* **Không đoán.** Thiếu ngày hay giờ, "3h" không rõ sáng hay chiều, "tuần sau" không rõ ngày nào, hoặc hai giờ trong một câu, thì hỏi lại. Không nói giờ kết thúc thì sự kiện chỉ có giờ bắt đầu.
+* **Tìm mục** trong lịch chưa qua và việc chưa xong: mọi chữ chủ nói phải có trong tên, không phân biệt dấu. Khớp nhiều mục thì chủ chọn, tối đa 5 mục; nhiều hơn thì chủ nói thêm ngày.
+* Bản nháp giữ 15 phút trong bộ nhớ, khởi động lại thì mất. Mục đã đổi từ lúc soạn, hoặc giờ nhắc vừa qua, thì không ghi gì và nói rõ.
+* Mọi thay đổi qua đúng service của web: dời hạn vẫn vào lịch sử (R10), giờ nhắc vẫn dời theo (R12).
+* **Nói rõ điều chủ dễ tưởng là đã có.** Sự kiện không có nhắc tự động như task, nên bản nháp ghi "Chưa có giờ nhắc" khi chủ không đặt. Câu có "mỗi", "hàng tuần" thì bản nháp ghi rõ chỉ một lần. Lời dặn cho mục chưa có giờ nhắc thì nói là lời dặn chưa được gửi.
+* **Chưa có:** xóa, đánh dấu xong, lịch lặp lại, thêm thẳng vào một Project, và câu chỉ có giờ nhắc ("nhắc tôi 9h mai gọi cho mẹ"). Nhắn những việc này thì PIS nói rõ là chưa ghi gì và chỉ cách làm, không đưa cho AI trả lời lạc đề.
+
+**TG10. Gọi Claude bằng lời** **[Mới 27/12/2026]**. Trong nhóm (TG8), chủ nhắn "hỏi Claude: …" hoặc "Claude ơi, …" thì PIS đăng ngay bản xem trước của câu đó, chưa kèm việc hay lịch nào. Từ đó mọi luật như TG8: chủ bấm Gửi thì Claude mới nhận được. Chỉ gọi tên, hoặc gọi ngoài nhóm, thì PIS nói cách gọi. Nói **về** Claude ("Claude là ai") thì không tính là gọi.
 
 ---
 
@@ -461,6 +487,8 @@ Bot nói như một quản gia thân quen. Java ghép mọi câu từ câu soạ
 | "khỏe không", "mệt quá" | Một câu, kèm số việc đang trễ hoặc việc còn lại hôm nay |
 | "cảm ơn", "ok", lời khen, lời chúc, "tạm biệt" | Một câu ngắn. "Cảm ơn", "ok" và lời khen có vài câu thay nhau |
 | "xong rồi" | Khen, và nói rõ qua tin nhắn thì bot **chưa** ghi sổ được, nhờ chủ đánh dấu xong ở trang Hôm nay |
+| "có ai ở đây không", "PIS đâu rồi", "còn đó không" | "Tôi đây, AI PIS đây thưa cậu chủ. Cậu cần gì ạ?" Trong nhóm, chỉ PIS trả lời |
+| "Claude ơi" | Cách gọi Claude (TG10) |
 | "bạn là ai", `/start`, `/help` | Giới thiệu, nói là hỏi được bằng câu bình thường, và ba lệnh |
 | Câu khác có chữ | Hỏi AI (TG7) |
 | Lệnh gõ sai, ảnh, nhãn dán | Câu này chưa hiểu, kèm ba lệnh |

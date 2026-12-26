@@ -7,8 +7,10 @@ import { Input } from "@/components/ui/input"
 import { describeApiError } from "@/lib/api/errors"
 import {
   useAsk,
+  useChange,
   useConversation,
   type Answer,
+  type Choice,
   type Exchange,
   type Source,
 } from "./assistant-api"
@@ -93,8 +95,49 @@ function MemoryDraft({
   )
 }
 
+/** Cac nut cua ban nhap thay doi (SRS TG9): chi nut Luu moi ghi vao so. */
+function ChangeButtons({
+  choices,
+  press,
+}: {
+  choices: Choice[]
+  press: ReturnType<typeof useChange>["press"]
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-2">
+        {choices.map((choice) => (
+          <Button
+            key={`${choice.action} ${choice.draftId}`}
+            variant={choice.action === "SAVE" ? "default" : "outline"}
+            disabled={press.isPending}
+            onClick={() => press.mutate(choice)}
+          >
+            {choice.label}
+          </Button>
+        ))}
+      </div>
+      {press.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {describeApiError(press.error)}
+        </p>
+      )}
+    </div>
+  )
+}
+
 /** Mot phan cua cau tra loi (SRS H4): "Tôi hiểu" noi ro da xem gi, roi noi dung, roi nguon hoac trang tuong ung. */
-function AnswerPart({ answer, askedAt }: { answer: Answer; askedAt: number }) {
+function AnswerPart({
+  answer: asked,
+  askedAt,
+  index,
+}: {
+  answer: Answer
+  askedAt: number
+  index: number
+}) {
+  const { press, latest } = useChange(askedAt, index)
+  const answer = latest ?? asked
   const link = pageLink(answer)
   return (
     <section className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
@@ -112,6 +155,9 @@ function AnswerPart({ answer, askedAt }: { answer: Answer; askedAt: number }) {
       </div>
       {answer.memoryDraft && (
         <MemoryDraft content={answer.memoryDraft} askedAt={askedAt} />
+      )}
+      {answer.choices && (
+        <ChangeButtons choices={answer.choices} press={press} />
       )}
       {answer.sources && answer.sources.length > 0 && (
         <Sources sources={answer.sources} />
@@ -171,6 +217,7 @@ function Reply({ exchange }: { exchange: Exchange }) {
           key={index}
           answer={answer}
           askedAt={exchange.submittedAt}
+          index={index}
         />
       ))}
     </Card>
@@ -224,6 +271,11 @@ export function ChatPanel() {
           <p>
             Muốn tôi nhớ điều gì, cậu gõ: nhớ giúp tôi là tiệm in đóng cửa lúc
             18h.
+          </p>
+          <p>
+            Muốn thêm hay dời lịch, cậu gõ: thêm lịch họp nhóm 15h đến 16h30 thứ
+            Ba, nhắc trước 30 phút, dặn mang laptop. Tôi soạn sẵn, cậu bấm Lưu
+            thì tôi mới ghi.
           </p>
           <p className="text-muted-foreground">
             AI chạy trên máy bàn ở nhà: câu hỏi không gửi ra ngoài và không được

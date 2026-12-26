@@ -17,12 +17,20 @@ enum SmallTalk {
     GREETING(
             "chao", "xin chao", "chao buoi sang", "chao buoi trua", "chao buoi chieu", "chao buoi toi", "oi", "e",
             "hi", "hello", "hey", "alo", "good morning"),
+    /** Hoi xem bot con o do khong. "dau roi" phai kem ten bot, vi bo dau thi "đau rồi" cung nhu vay. */
+    CALLED(
+            "co ai khong", "co ai o day khong", "co ai o do khong", "co ai day khong", "co ai do khong",
+            "ai o day khong",
+            "co ai trong nhom khong", "co ai trong nay khong", "co ai nghe khong", "co do khong", "co day khong",
+            "co o do khong", "co o day khong", "con do khong", "con o do khong", "con day khong", "con thuc khong",
+            "co nghe khong", "nghe khong", "nghe ro khong", "o day khong", "pis dau", "pis dau roi", "pis o dau",
+            "quan gia dau", "quan gia dau roi", "quan gia o dau", "tra loi di"),
     PRAISE("gioi", "tot", "hay", "tuyet", "tuyet voi", "dinh", "xuat sac"),
     WISHES(
             "giang sinh vui ve", "giang sinh an lanh", "merry christmas", "noel vui ve", "chuc mung nam moi",
             "nam moi vui ve", "happy new year", "cuoi tuan vui ve", "ngay moi tot lanh"),
     THANKS("cam on", "thanks", "thank you", "tks"),
-    HOW_ARE_YOU("khoe khong", "khoe ko", "khoe k", "the nao", "dao nay the nao"),
+    HOW_ARE_YOU("khoe khong", "the nao", "dao nay the nao"),
     TIRED("met", "oai", "duoi", "buon", "buon ngu", "chan", "nan", "stress", "ap luc", "cang thang"),
     INTRODUCE(
             "la ai", "lam duoc gi", "lam duoc nhung gi", "biet lam gi", "giup duoc gi", "start", "help", "tro giup",
@@ -88,6 +96,7 @@ enum SmallTalk {
     private static List<String> words(String text) {
         return Arrays.stream(VietnameseText.stripMarks(text).split("[^a-z0-9]+"))
                 .filter(word -> !word.isEmpty())
+                .map(word -> word.equals("k") || word.equals("ko") || word.equals("hok") ? "khong" : word)
                 .toList();
     }
 }

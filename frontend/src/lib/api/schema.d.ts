@@ -785,6 +785,7 @@ export interface components {
             blockedByTaskId?: number;
             title: string;
             description?: string;
+            reminderNote?: string;
             /** @enum {string} */
             priority: "HIGH" | "MEDIUM" | "LOW";
             /** Format: int32 */
@@ -806,6 +807,7 @@ export interface components {
             blocked: boolean;
             title: string;
             description?: string;
+            reminderNote?: string;
             /** @enum {string} */
             status: "TODO" | "IN_PROGRESS" | "DONE" | "CANCELLED";
             /** @enum {string} */
@@ -918,6 +920,7 @@ export interface components {
             title: string;
             description?: string;
             location?: string;
+            reminderNote?: string;
             /** Format: int64 */
             projectId?: number;
             /** Format: int64 */
@@ -938,6 +941,7 @@ export interface components {
             title: string;
             description?: string;
             location?: string;
+            reminderNote?: string;
             /** Format: int64 */
             projectId?: number;
             /** Format: int64 */
@@ -979,6 +983,7 @@ export interface components {
             blockedByTaskId?: number;
             title: string;
             description?: string;
+            reminderNote?: string;
             /** @enum {string} */
             priority?: "HIGH" | "MEDIUM" | "LOW";
             /** Format: int32 */
@@ -1119,6 +1124,13 @@ export interface components {
             text: string;
             sources?: components["schemas"]["SourceResponse"][];
             memoryDraft?: string;
+            choices?: components["schemas"]["ChangeChoice"][];
+        };
+        ChangeChoice: {
+            label: string;
+            /** @enum {string} */
+            action: "PICK" | "SAVE" | "CANCEL";
+            draftId: string;
         };
         ChatResponse: {
             answers: components["schemas"]["AnswerResponse"][];

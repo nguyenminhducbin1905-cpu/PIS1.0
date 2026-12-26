@@ -1,6 +1,7 @@
 import {
   useMutation,
   useMutationState,
+  useQueryClient,
   type MutationState,
   type QueryClient,
 } from "@tanstack/react-query"
@@ -11,6 +12,7 @@ import type { components } from "@/lib/api/schema"
 type Schemas = components["schemas"]
 
 export type Answer = Schemas["AnswerResponse"]
+export type Choice = Schemas["ChangeChoice"]
 export type Source = Schemas["SourceResponse"]
 type ChatResponse = Schemas["ChatResponse"]
 
@@ -32,6 +34,31 @@ export function useAsk() {
       api.post<ChatResponse>("/api/ai/chat", { question }),
     gcTime: Infinity,
   })
+}
+
+/**
+ * Bam mot nut cua ban nhap thay doi (SRS TG9). Ket qua giu lai cung cuoc tro chuyen, de doi trang roi quay lai van thay
+ * la da luu hay chua. askedAt va index: ban nhap nao trong cuoc tro chuyen.
+ */
+export function useChange(askedAt: number, index: number) {
+  const queryClient = useQueryClient()
+  const mutationKey = [...ASSISTANT_KEY, "change", askedAt, index]
+  const results = useMutationState({
+    filters: { mutationKey, status: "success" },
+    select: (mutation) => mutation.state.data as Answer,
+  })
+  const press = useMutation({
+    mutationKey,
+    mutationFn: (choice: Choice) =>
+      api.post<Answer>(`/api/ai/changes/${choice.draftId}`, {
+        action: choice.action,
+      }),
+    // Ghi roi thi lich, viec va nhac o moi trang deu co the da doi.
+    onSuccess: (_, choice) =>
+      choice.action === "SAVE" ? queryClient.invalidateQueries() : undefined,
+    gcTime: Infinity,
+  })
+  return { press, latest: results.at(-1) }
 }
 
 /** Cuoc tro chuyen tu luc mo trang web, cau cu o truoc. */

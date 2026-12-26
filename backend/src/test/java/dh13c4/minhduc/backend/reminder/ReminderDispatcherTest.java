@@ -279,6 +279,29 @@ class ReminderDispatcherTest {
         assertThat(sender.sent).containsExactly("Thưa cậu, có lịch: zz-test-event\nBắt đầu: 05:00 20/03/2031");
     }
 
+    /** Loi dan (R13) cua task va cua su kien deu di kem tin nhac; mo ta thi khong bao gio. */
+    @Test
+    void theReminderCarriesTheNoteButNeverTheDescription() {
+        long timed = saveEvent(false, at("2031-03-20", "05:00"));
+        CalendarEvent event = events.findById(timed).orElseThrow();
+        event.setReminderNote("mang giay");
+        event.setDescription("MO TA RIENG");
+        events.saveAndFlush(event);
+        saveReminder(null, timed, at("2031-03-20", "04:45"));
+        long taskId = saveTask(null, TaskStatus.TODO, null);
+        Task task = tasks.findById(taskId).orElseThrow();
+        task.setReminderNote("kem anh");
+        task.setDescription("MO TA RIENG");
+        tasks.saveAndFlush(task);
+        saveReminder(taskId, null, at("2031-03-20", "04:46"));
+
+        dispatcher.dispatchDue(at("2031-03-20", "04:46"));
+
+        assertThat(sender.sent).hasSize(2).noneMatch(text -> text.contains("MO TA"));
+        assertThat(sender.sent.getFirst()).endsWith("\nDặn: mang giay");
+        assertThat(sender.sent.getLast()).endsWith("\nDặn: kem anh");
+    }
+
     @Test
     void aReminderDeletedWhileSendingStillLeavesALogLine() {
         long id = saveReminder(saveTask(null, TaskStatus.TODO, null), null, at("2031-03-20", "07:00"));

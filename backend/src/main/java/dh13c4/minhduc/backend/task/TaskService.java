@@ -1,5 +1,6 @@
 package dh13c4.minhduc.backend.task;
 
+import dh13c4.minhduc.backend.common.TextValues;
 import dh13c4.minhduc.backend.goal.GoalRepository;
 import dh13c4.minhduc.backend.project.Project;
 import dh13c4.minhduc.backend.project.ProjectRepository;
@@ -128,6 +129,7 @@ public class TaskService {
         task.setBlockedByTaskId(blockerId);
         task.setTitle(request.title().strip());
         task.setDescription(request.description());
+        task.setReminderNote(TextValues.blankToNull(request.reminderNote()));
         task.setPriority(request.priority() == null ? Priority.MEDIUM : request.priority());
         task.setEstimatedMinutes(request.estimatedMinutes());
         task.setActualMinutes(request.actualMinutes());
@@ -204,6 +206,7 @@ public class TaskService {
         task.setProjectId(targetProject);
         task.setTitle(request.title().strip());
         task.setDescription(request.description());
+        task.setReminderNote(TextValues.blankToNull(request.reminderNote()));
         task.setPriority(request.priority());
         task.setEstimatedMinutes(request.estimatedMinutes());
         task.setActualMinutes(request.actualMinutes());

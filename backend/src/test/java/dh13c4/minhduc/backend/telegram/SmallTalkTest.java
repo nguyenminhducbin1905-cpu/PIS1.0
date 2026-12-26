@@ -1,6 +1,7 @@
 package dh13c4.minhduc.backend.telegram;
 
 import static dh13c4.minhduc.backend.telegram.SmallTalk.ACKNOWLEDGE;
+import static dh13c4.minhduc.backend.telegram.SmallTalk.CALLED;
 import static dh13c4.minhduc.backend.telegram.SmallTalk.DONE;
 import static dh13c4.minhduc.backend.telegram.SmallTalk.GOODBYE;
 import static dh13c4.minhduc.backend.telegram.SmallTalk.GOOD_NIGHT;
@@ -28,6 +29,9 @@ class SmallTalkTest {
     @Test
     void everydayPhrasesAreRecognised() {
         assertAll(GREETING, "chào", "Xin chào!", "chào quản gia", "Chào buổi sáng", "hi", "pis ơi", "chao pis nhe");
+        assertAll(CALLED, "có ai ở đây không", "co ai o day k", "Có ai không?", "PIS đâu rồi",
+                "PIS ơi có đó không", "alo có ai không",
+                "còn đó không", "quản gia ơi, nghe không", "chào, có ai trong nhóm không ạ");
         assertAll(THANKS, "cảm ơn", "cám ơn nhiều nhé", "cam on ban", "thanks", "ok cảm ơn");
         assertAll(GOOD_NIGHT, "ngủ ngon", "chúc ngủ ngon", "tôi đi ngủ đây", "cảm ơn, ngủ ngon nhé");
         assertAll(GOODBYE, "tạm biệt", "bye bye", "chào tạm biệt", "đi đây");
@@ -44,7 +48,8 @@ class SmallTalkTest {
     void aGreetingNeverSwallowsAQuestion() {
         for (String question : List.of(
                 "chào, mai có gì không", "cảm ơn cô Hạnh chưa", "hôm nay thế nào", "ok vậy tuần này còn hạn nào",
-                "đi ngủ lúc mấy giờ thì đủ", "xong CV chưa", "bạn", "?", "", "   ", "/homnay mai")) {
+                "đi ngủ lúc mấy giờ thì đủ", "xong CV chưa", "bạn", "đau rồi", "có ai gọi tôi không",
+                "?", "", "   ", "/homnay mai")) {
             assertThat(SmallTalk.of(question)).as(question).isEmpty();
         }
         assertThat(SmallTalk.of(null)).isEmpty();

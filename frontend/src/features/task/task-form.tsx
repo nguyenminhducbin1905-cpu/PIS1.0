@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea"
 import type { ReminderInput } from "@/features/reminder/reminder-api"
 import { ReminderDraftField } from "@/features/reminder/reminder-draft"
 import { useReminderDraft } from "@/features/reminder/reminder-hooks"
+import { ReminderNoteField } from "@/features/reminder/reminder-note-field"
 import { taskPresets } from "@/features/reminder/reminder-presets"
 import { fromDateTimeLocalValue, toDateTimeLocalValue } from "@/lib/format"
 import { PRIORITIES, PRIORITY_LABELS, type Priority } from "./task-labels"
@@ -17,6 +18,7 @@ import { PRIORITIES, PRIORITY_LABELS, type Priority } from "./task-labels"
 export type TaskFormValues = {
   title: string
   description?: string
+  reminderNote?: string
   priority: Priority
   projectId?: number
   parentTaskId?: number
@@ -81,6 +83,7 @@ export function TaskForm({
 }: TaskFormProps) {
   const [title, setTitle] = useState(initial?.title ?? "")
   const [description, setDescription] = useState(initial?.description ?? "")
+  const [reminderNote, setReminderNote] = useState(initial?.reminderNote ?? "")
   const [priority, setPriority] = useState<Priority>(
     initial?.priority ?? "MEDIUM"
   )
@@ -129,6 +132,7 @@ export function TaskForm({
       {
         title: title.trim(),
         description: description.trim() || undefined,
+        reminderNote: reminderNote.trim() || undefined,
         priority,
         projectId: projectId === "" ? undefined : Number(projectId),
         parentTaskId: parentId === "" ? undefined : Number(parentId),
@@ -163,6 +167,8 @@ export function TaskForm({
           onChange={(event) => setDescription(event.target.value)}
         />
       </div>
+
+      <ReminderNoteField value={reminderNote} onChange={setReminderNote} />
 
       <div className="flex flex-wrap gap-3">
         <div className="flex min-w-40 flex-1 flex-col gap-2">

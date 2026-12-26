@@ -306,6 +306,7 @@ export function TaskPage() {
             initial={{
               title: task.title,
               description: task.description,
+              reminderNote: task.reminderNote,
               priority: task.priority,
               projectId: task.projectId,
               parentTaskId: task.parentTaskId,
@@ -324,7 +325,11 @@ export function TaskPage() {
             pending={updateTask.isPending}
             error={
               updateTask.isError
-                ? describeApiError(updateTask.error, FORM_ERRORS, CONFLICT_MESSAGES)
+                ? describeApiError(
+                    updateTask.error,
+                    FORM_ERRORS,
+                    CONFLICT_MESSAGES
+                  )
                 : null
             }
             onSubmit={(values) =>
@@ -387,7 +392,11 @@ export function TaskPage() {
           pending={createTask.isPending}
           error={
             createTask.isError
-              ? describeApiError(createTask.error, FORM_ERRORS, CONFLICT_MESSAGES)
+              ? describeApiError(
+                  createTask.error,
+                  FORM_ERRORS,
+                  CONFLICT_MESSAGES
+                )
               : null
           }
           onSubmit={(values, reminders) =>
@@ -483,7 +492,11 @@ export function TaskPage() {
           pending={createTask.isPending}
           error={
             createTask.isError && panel === null
-              ? describeApiError(createTask.error, FORM_ERRORS, CONFLICT_MESSAGES)
+              ? describeApiError(
+                  createTask.error,
+                  FORM_ERRORS,
+                  CONFLICT_MESSAGES
+                )
               : null
           }
           onSubmit={(values, reminders) =>

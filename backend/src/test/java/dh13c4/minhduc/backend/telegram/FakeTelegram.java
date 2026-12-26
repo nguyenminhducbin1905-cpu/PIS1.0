@@ -92,6 +92,14 @@ public final class FakeTelegram implements AutoCloseable {
                 .formatted(updateId, updateId, from, data, messageId, GROUP, repliedTo)));
     }
 
+    /** Chu bam nut trong khung chat rieng. */
+    public void pressPrivately(long updateId, String from, String data, long messageId) {
+        updates.add(new Answer(200, """
+                {"ok":true,"result":[{"update_id":%1$d,"callback_query":{"id":"bam-%1$d","from":{"id":%2$s},
+                 "data":"%3$s","message":{"message_id":%4$d,"from":{"id":1},"chat":{"id":%2$s,"type":"private"}}}}]}"""
+                .formatted(updateId, from, data, messageId)));
+    }
+
     /** Xep san mot phan hoi loi cho getUpdates. */
     void fail(int status, String body) {
         updates.add(new Answer(status, body));

@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea"
 import type { ReminderInput } from "@/features/reminder/reminder-api"
 import { ReminderDraftField } from "@/features/reminder/reminder-draft"
 import { useReminderDraft } from "@/features/reminder/reminder-hooks"
+import { ReminderNoteField } from "@/features/reminder/reminder-note-field"
 import {
   defaultEventPresetKeys,
   eventPresets,
@@ -207,6 +208,11 @@ export function EventForm({
         />
       </div>
 
+      <ReminderNoteField
+        value={values.reminderNote}
+        onChange={(reminderNote) => update({ reminderNote })}
+      />
+
       <div className="flex flex-wrap gap-3">
         <div className="flex min-w-40 flex-1 flex-col gap-2">
           <Label htmlFor={`${formId}-task`}>Gắn với task</Label>
@@ -227,12 +233,16 @@ export function EventForm({
           <Label htmlFor={`${formId}-project`}>Project</Label>
           <NativeSelect
             id={`${formId}-project`}
-            value={values.projectId === undefined ? "" : String(values.projectId)}
+            value={
+              values.projectId === undefined ? "" : String(values.projectId)
+            }
             disabled={projectLocked}
             onChange={(event) =>
               update({
                 projectId:
-                  event.target.value === "" ? undefined : Number(event.target.value),
+                  event.target.value === ""
+                    ? undefined
+                    : Number(event.target.value),
               })
             }
           >

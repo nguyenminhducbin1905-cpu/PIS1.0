@@ -147,6 +147,7 @@ class ReminderStore {
             return new Target(closed, late -> ReminderMessages.forTask(
                     task.getTitle(),
                     task.getDueAt() == null ? null : EventTimes.toLocalDateTime(task.getDueAt(), zone),
+                    task.getReminderNote(),
                     late));
         }
         CalendarEvent event = events.findById(reminder.getEventId()).orElse(null);
@@ -154,7 +155,11 @@ class ReminderStore {
             return new Target(true, late -> "");
         }
         return new Target(false, late -> ReminderMessages.forEvent(
-                event.getTitle(), EventTimes.toLocalDateTime(event.getStartAt(), zone), event.isAllDay(), late));
+                event.getTitle(),
+                EventTimes.toLocalDateTime(event.getStartAt(), zone),
+                event.isAllDay(),
+                event.getReminderNote(),
+                late));
     }
 
     /** Project chua task (neu co), hoac Goal chua Project do (neu co), khong con ACTIVE. Task o Inbox: khong dong. */

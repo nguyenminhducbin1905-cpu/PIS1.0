@@ -81,6 +81,17 @@ public class TelegramNotificationSender implements NotificationSender {
         return result;
     }
 
+    /** Sua mot tin da gui. Tin da dung nhu vay san (chu bam nut hai lan) thi coi nhu xong. */
+    public SendResult edit(String chat, long messageId, String text, Map<String, String> extra) {
+        Map<String, String> message = new HashMap<>(extra);
+        message.putAll(Map.of(
+                "chat_id", chat, "message_id", Long.toString(messageId), "text", heading + text));
+        SendResult edited = api.call("editMessageText", message, requestTimeout).result();
+        return edited.detail() != null && edited.detail().contains("message is not modified")
+                ? SendResult.delivered()
+                : edited;
+    }
+
     /** Cat theo dong thanh cac tin khong qua {@code limit} ky tu, khong bo dong nao (SRS TG5). */
     static List<String> parts(String text, int limit) {
         List<String> parts = new ArrayList<>();

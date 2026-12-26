@@ -74,6 +74,7 @@ describe("toEventRequest", () => {
       title: "Họp",
       description: undefined,
       location: undefined,
+      reminderNote: undefined,
       projectId: undefined,
       taskId: undefined,
       allDay: true,
@@ -90,10 +91,12 @@ describe("toEventRequest", () => {
       title: "  Họp  ",
       location: " ",
       description: " ghi chú ",
+      reminderNote: " mang laptop ",
     })
     expect(request.title).toBe("Họp")
     expect(request.location).toBeUndefined()
     expect(request.description).toBe("ghi chú")
+    expect(request.reminderNote).toBe("mang laptop")
     expect(request.startTime).toBe("09:00")
   })
 })

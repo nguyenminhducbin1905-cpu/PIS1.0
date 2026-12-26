@@ -12,6 +12,7 @@ export type EventFormValues = {
   title: string
   description: string
   location: string
+  reminderNote: string
   projectId?: number
   taskId?: number
   allDay: boolean
@@ -27,6 +28,7 @@ export function emptyEventValues(date: string): EventFormValues {
     title: "",
     description: "",
     location: "",
+    reminderNote: "",
     allDay: false,
     startDate: date,
     endDate: date,
@@ -42,6 +44,7 @@ export function valuesFromEvent(
     title: event.title,
     description: event.description ?? "",
     location: event.location ?? "",
+    reminderNote: event.reminderNote ?? "",
     projectId: event.projectId,
     taskId: event.taskId,
     allDay: event.allDay,
@@ -72,18 +75,24 @@ export function validateEventValues(values: EventFormValues): string | null {
   if (values.startTime === "" || values.endTime === "") {
     return "Cần giờ bắt đầu và giờ kết thúc (hoặc chọn Cả ngày)."
   }
-  if (values.endDate === values.startDate && values.endTime < values.startTime) {
+  if (
+    values.endDate === values.startDate &&
+    values.endTime < values.startTime
+  ) {
     return "Giờ kết thúc trước giờ bắt đầu. Nếu sự kiện qua nửa đêm, hãy chọn ngày kết thúc là hôm sau."
   }
   return null
 }
 
 /** Gia tri form sang than request; ca ngay thi khong gui gio. */
-export function toEventRequest(values: EventFormValues): Schemas["EventRequest"] {
+export function toEventRequest(
+  values: EventFormValues
+): Schemas["EventRequest"] {
   return {
     title: values.title.trim(),
     description: values.description.trim() || undefined,
     location: values.location.trim() || undefined,
+    reminderNote: values.reminderNote.trim() || undefined,
     projectId: values.projectId,
     taskId: values.taskId,
     allDay: values.allDay,

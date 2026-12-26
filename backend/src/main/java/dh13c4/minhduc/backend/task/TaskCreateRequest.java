@@ -18,6 +18,7 @@ public record TaskCreateRequest(
         Long blockedByTaskId,
         @NotBlank @Size(max = 255) String title,
         String description,
+        @Size(max = 500) String reminderNote,
         Priority priority,
         @Min(0) Integer estimatedMinutes,
         @Min(0) Integer actualMinutes,

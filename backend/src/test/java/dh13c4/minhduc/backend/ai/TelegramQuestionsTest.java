@@ -15,7 +15,8 @@ import org.junit.jupiter.api.Test;
 class TelegramQuestionsTest {
 
     private final ChatService chat = mock(ChatService.class);
-    private final TelegramQuestions questions = new TelegramQuestions(chat);
+    private final ChangeDrafts changes = mock(ChangeDrafts.class);
+    private final TelegramQuestions questions = new TelegramQuestions(chat, changes);
 
     @Test
     void anAnswerSaysWhatWasUnderstoodFirst() {

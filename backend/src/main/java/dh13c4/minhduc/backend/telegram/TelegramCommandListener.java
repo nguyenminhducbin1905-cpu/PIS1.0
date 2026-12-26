@@ -6,6 +6,7 @@ import dh13c4.minhduc.backend.user.OwnerAccount;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -57,7 +58,7 @@ class TelegramCommandListener {
                 .name("telegram-commands")
                 .daemon()
                 .start(new TelegramCommandReader(
-                        telegram.api(), sender, group, owner::telegramChatId, new OwnerDesk()));
+                        telegram.api(), telegram, group, owner::telegramChatId, new OwnerDesk()));
         log.info("Nhan lenh Telegram: bat{}", group.exists() ? ", ca trong nhom" : "");
     }
 
@@ -76,6 +77,16 @@ class TelegramCommandListener {
         @Override
         public String pressed(Press press) {
             return answers.pressed(press, claude);
+        }
+
+        @Override
+        public Optional<BotAnswer> changed(Press press) {
+            return answers.changed(press, questions);
+        }
+
+        @Override
+        public String called(String question, long messageId) {
+            return answers.called(question, messageId, claude);
         }
     }
 

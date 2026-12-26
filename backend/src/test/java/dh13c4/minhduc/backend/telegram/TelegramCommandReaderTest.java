@@ -5,7 +5,6 @@ import static dh13c4.minhduc.backend.telegram.FakeTelegram.OWNER;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dh13c4.minhduc.backend.instance.InstanceName;
-import dh13c4.minhduc.backend.reminder.NotificationSender;
 import dh13c4.minhduc.backend.reminder.TelegramApi;
 import dh13c4.minhduc.backend.reminder.TelegramNotificationSender;
 import java.io.IOException;
@@ -49,7 +48,7 @@ class TelegramCommandReaderTest {
             Supplier<String> ownerChatId, TelegramCommandReader.Desk desk, String groupId, String claudeToken) {
         TelegramApi api = new TelegramApi(telegram.baseUrl(), FakeTelegram.TOKEN);
         InstanceName instance = new InstanceName("server");
-        NotificationSender sender = new TelegramNotificationSender(api, () -> OWNER, instance);
+        TelegramNotificationSender sender = new TelegramNotificationSender(api, () -> OWNER, instance);
         TelegramGroup group = new TelegramGroup(
                 sender, instance, groupId, claudeToken, FakeTelegram.TOKEN, OWNER, telegram.baseUrl());
         return new TelegramCommandReader(api, sender, group, ownerChatId, desk);

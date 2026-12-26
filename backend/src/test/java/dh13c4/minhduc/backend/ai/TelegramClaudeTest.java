@@ -119,6 +119,7 @@ class TelegramClaudeTest {
         event.setEndAt(Instant.now().plus(Duration.ofDays(1)).plus(Duration.ofHours(2)));
         event.setLocation(SECRET + "dia diem");
         event.setDescription(SECRET + "mo ta");
+        event.setReminderNote(SECRET + "loi dan");
         events.saveAndFlush(event);
         memoryId = memories.create(new MemoryCreateRequest(SECRET + "memory", MemorySource.MANUAL)).id();
     }
@@ -128,7 +129,7 @@ class TelegramClaudeTest {
         jdbc.update("delete from ai.claude_request");
         jdbc.update("delete from ai.ai_log");
         jdbc.update("delete from core.calendar_event where title like 'zz-%'");
-        jdbc.update("delete from core.task where title like 'zz-%'");
+        jdbc.update("delete from core.task where title like 'zz-%' or title = 'Mua giấy in'");
         jdbc.update("delete from core.project where name like 'zz-%'");
         memories.delete(memoryId);
     }
@@ -181,6 +182,69 @@ class TelegramClaudeTest {
         assertThat(telegram.calls(true, "sendChatAction")).isNotEmpty();
         assertThat(output).doesNotContain("khóa luận giúp tôi").doesNotContain("zz-Viết chương 3")
                 .doesNotContain("BBclaude").doesNotContain("AAHsecret");
+    }
+
+    // ---- Goi bang loi (TG10) va ban nhap thay doi (TG9) ----
+
+    @Test
+    void callingClaudeByNameOnlyShowsThePreview() {
+        telegram.receiveInGroup(nextUpdate++, OWNER, QUESTION_ID, "hỏi Claude: " + QUESTION);
+        await().atMost(PATIENCE).until(() -> !telegram.calls("sendRichMessage").isEmpty());
+
+        Map<String, String> preview = telegram.calls("sendRichMessage").getFirst();
+        assertThat(html(preview)).contains("Câu hỏi: " + QUESTION);
+        assertThat(preview.get("reply_parameters")).contains("\"message_id\":" + QUESTION_ID);
+        assertThat(labels(preview)).contains("☐ Việc chưa xong", "Gửi cho Claude", "Hủy");
+        assertThat(worker.questions()).as("khong hoi AI trong nha").isEmpty();
+        assertThat(worker.consulted()).as("goi ten chua phai la gui").isEmpty();
+        assertThat(telegram.all()).noneMatch(call -> call.byClaude() && call.method().startsWith("send"));
+
+        press(button(preview, "Gửi cho Claude"));
+        finalMessage("Claude đã trả lời");
+        assertThat(worker.consulted()).singleElement()
+                .satisfies(sent -> assertThat(sent.content()).endsWith("\n\n" + QUESTION).doesNotContain("hỏi Claude"));
+    }
+
+    @Test
+    void onlyPisAnswersWhenHeAsksWhoIsThere() {
+        telegram.receiveInGroup(nextUpdate++, OWNER, QUESTION_ID, "có ai ở đây không");
+        telegram.receiveInGroup(nextUpdate++, OWNER, QUESTION_ID + 1, "Claude ơi");
+        await().atMost(PATIENCE).until(() -> telegram.calls("sendMessage").size() == 2);
+
+        assertThat(telegram.calls("sendMessage").getFirst().get("text")).contains("AI PIS đây");
+        assertThat(telegram.calls("sendMessage").getLast().get("text")).contains("Claude chỉ lên tiếng khi cậu gọi");
+        assertThat(telegram.calls("sendMessage")).noneMatch(message -> message.containsKey("reply_markup"));
+        assertThat(telegram.calls("sendRichMessage")).isEmpty();
+        assertThat(telegram.all()).noneMatch(call -> call.byClaude() && call.method().startsWith("send"));
+        assertThat(worker.consulted()).isEmpty();
+    }
+
+    @Test
+    void aChangeInTheGroupIsWrittenOnlyWhenTheOwnerPressesSave() {
+        telegram.receiveInGroup(nextUpdate++, OWNER, QUESTION_ID, "thêm việc mua giấy in, dặn khổ A4");
+        await().atMost(PATIENCE).until(() -> !telegram.calls("sendMessage").isEmpty());
+        Map<String, String> draft = telegram.calls("sendMessage").getFirst();
+        assertThat(labels(draft)).as("khong co nut Hoi Claude").containsExactly("Lưu", "Hủy");
+
+        telegram.press(nextUpdate++, "111222333", button(draft, "Lưu"), PREVIEW_ID, QUESTION_ID, "x");
+        press("khong-co-nut-nay");
+        assertThat(added()).as("nguoi la bam").isZero();
+
+        press(button(draft, "Lưu"));
+        assertThat(added()).isEqualTo(1);
+        assertThat(lastChange()).containsEntry("chat_id", GROUP).containsEntry("message_id", Long.toString(PREVIEW_ID))
+                .doesNotContainKey("reply_markup");
+        assertThat(lastChange().get("text")).startsWith("[test] Đã lưu.").contains("Lời dặn: khổ A4");
+
+        telegram.answerWith(false, "editMessageText", 400,
+                "{\"ok\":false,\"description\":\"Bad Request: message is not modified\"}");
+        press(button(draft, "Lưu"));
+        assertThat(added()).as("bam hai lan van mot viec").isEqualTo(1);
+        assertThat(telegram.calls("sendMessage")).as("va khong them tin nao").hasSize(1);
+    }
+
+    private int added() {
+        return jdbc.queryForObject("select count(*) from core.task where title = 'Mua giấy in'", Integer.class);
     }
 
     // ---- Xem truoc ----
@@ -484,6 +548,7 @@ class TelegramClaudeTest {
         Task task = TaskTestData.task(projectId, null, status, 0);
         task.setTitle(title);
         task.setDescription(SECRET + "mo ta");
+        task.setReminderNote(SECRET + "loi dan");
         tasks.saveAndFlush(task);
     }
 }

@@ -35,6 +35,9 @@ public class CalendarEvent {
 
     private String location;
 
+    /** Loi dan (SRS R13), hien trong tin nhac nen se len Telegram; khac voi mo ta. */
+    private String reminderNote;
+
     private Instant startAt;
 
     private Instant endAt;

@@ -1,6 +1,7 @@
 package dh13c4.minhduc.backend.event;
 
 import dh13c4.minhduc.backend.common.DateRanges;
+import dh13c4.minhduc.backend.common.TextValues;
 import dh13c4.minhduc.backend.project.ProjectRepository;
 import dh13c4.minhduc.backend.reminder.ReminderService;
 import dh13c4.minhduc.backend.task.Task;
@@ -163,6 +164,7 @@ public class EventService {
         event.setTitle(request.title().strip());
         event.setDescription(request.description());
         event.setLocation(request.location());
+        event.setReminderNote(TextValues.blankToNull(request.reminderNote()));
         event.setProjectId(projectId);
         event.setTaskId(request.taskId());
         event.setAllDay(request.allDay());

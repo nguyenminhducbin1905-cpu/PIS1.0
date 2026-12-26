@@ -4,6 +4,7 @@ import static dh13c4.minhduc.backend.telegram.FakeTelegram.OWNER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.jayway.jsonpath.JsonPath;
 import dh13c4.minhduc.backend.memory.MemoryCreateRequest;
 import dh13c4.minhduc.backend.memory.MemoryResponse;
 import dh13c4.minhduc.backend.memory.MemoryService;
@@ -69,6 +70,8 @@ class TelegramQuestionsEndToEndTest {
 
     @BeforeEach
     void prepare() {
+        telegram.forget();
+        worker.reset();
         memory = memories.create(new MemoryCreateRequest(CONTENT, MemorySource.MANUAL));
         lastLog = jdbc.queryForObject("select coalesce(max(ai_log_id), 0) from ai.ai_log", Long.class);
     }
@@ -76,7 +79,30 @@ class TelegramQuestionsEndToEndTest {
     @AfterEach
     void cleanUp() {
         memories.delete(memory.id());
+        jdbc.update("delete from core.task where title = 'Mua mực in'");
         jdbc.update("delete from ai.ai_log where ai_log_id > ?", lastLog);
+    }
+
+    /** Khung chat rieng cung co nut (TG9). Tin cu khong sua duoc thi ket qua phai toi bang tin moi. */
+    @Test
+    void aChangeCanBeSavedInThePrivateChat() {
+        telegram.receive(20, OWNER, "thêm việc mua mực in, dặn hộp đen");
+        await().atMost(Duration.ofSeconds(20)).until(() -> !telegram.sent().isEmpty());
+        String keyboard = telegram.calls("sendMessage").getFirst().get("reply_markup");
+        String save = JsonPath.<List<String>>read(keyboard, "$.inline_keyboard[0][?(@.text == 'Lưu')].callback_data")
+                .getFirst();
+        assertThat(save.length()).isLessThanOrEqualTo(64);
+
+        telegram.pressPrivately(21, "111222333", save, 7);
+        telegram.answerWith(false, "editMessageText", 400,
+                "{\"ok\":false,\"description\":\"Bad Request: message can't be edited\"}");
+        telegram.pressPrivately(22, OWNER, save, 7);
+        await().atMost(Duration.ofSeconds(20)).until(() -> telegram.sent().size() == 2);
+
+        assertThat(telegram.sent().getLast()).startsWith(OWNER + ": [test] Đã lưu.").contains("Mua mực in");
+        assertThat(jdbc.queryForObject("select count(*) from core.task where title = 'Mua mực in'", Integer.class))
+                .isEqualTo(1);
+        assertThat(worker.questions()).as("khong hoi AI").isEmpty();
     }
 
     @Test

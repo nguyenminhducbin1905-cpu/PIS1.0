@@ -1,9 +1,9 @@
 package dh13c4.minhduc.backend.telegram;
 
-import dh13c4.minhduc.backend.reminder.NotificationSender;
 import dh13c4.minhduc.backend.reminder.SendResult;
 import dh13c4.minhduc.backend.reminder.TelegramApi;
 import dh13c4.minhduc.backend.reminder.TelegramApi.Reply;
+import dh13c4.minhduc.backend.reminder.TelegramNotificationSender;
 import dh13c4.minhduc.backend.telegram.TelegramJson.Incoming;
 import java.time.Duration;
 import java.util.HashMap;
@@ -11,15 +11,17 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 
 /**
  * Doc tin gui cho bot bang long polling va tra loi chu (SRS TG2 den TG8, QG2). Mot luong, mot vong lap: hoi
  * getUpdates, Telegram giu cau hoi toi khi co tin hoac het {@link #POLL_TIMEOUT}, tra loi xong moi hoi tiep.
  *
- * <p>Cau tra loi chi co hai noi de toi: khung chat rieng cua chu ({@link NotificationSender}) va nhom cua chu
+ * <p>Cau tra loi chi co hai noi de toi: khung chat rieng cua chu va nhom cua chu
  * ({@link TelegramGroup}), ca hai lay tu cau hinh. Ke ca khi doc nham nguoi gui thi nguoi la cung khong nhan duoc gi.
  */
 @Slf4j
@@ -45,6 +47,16 @@ final class TelegramCommandReader implements Runnable {
         default String pressed(Press press) {
             return null;
         }
+
+        /** Chu bam mot nut cua ban nhap thay doi (TG9): noi dung moi cua tin do; rong khi la nut khac. */
+        default Optional<BotAnswer> changed(Press press) {
+            return Optional.empty();
+        }
+
+        /** Chu goi Claude bang loi trong nhom; xem {@link ClaudeButtons#called}. */
+        default String called(String question, long messageId) {
+            return null;
+        }
     }
 
     /** Mot dieu chu hoi, o khung chat rieng hay trong nhom. */
@@ -52,7 +64,7 @@ final class TelegramCommandReader implements Runnable {
     }
 
     private final TelegramApi api;
-    private final NotificationSender sender;
+    private final TelegramNotificationSender sender;
     private final TelegramGroup group;
     private final Supplier<String> ownerChatId;
     private final Desk desk;
@@ -65,7 +77,7 @@ final class TelegramCommandReader implements Runnable {
 
     TelegramCommandReader(
             TelegramApi api,
-            NotificationSender sender,
+            TelegramNotificationSender sender,
             TelegramGroup group,
             Supplier<String> ownerChatId,
             Desk desk) {
@@ -139,7 +151,7 @@ final class TelegramCommandReader implements Runnable {
             if (owner == null || !owner.equals(from)) {
                 strangers.add(from);
             } else if (incoming.press() != null) {
-                work.put(incoming.press(), () -> press(incoming.press()));
+                work.put(incoming.press(), () -> press(incoming.press(), inGroup ? group.id() : owner));
             } else if (!inGroup || incoming.text() != null) {
                 // Trong nhom, tin khong co chu thuong la cua chinh Telegram, vi du "da them bot vao nhom".
                 TelegramAsk ask = TelegramAsk.of(incoming.text());
@@ -152,10 +164,15 @@ final class TelegramCommandReader implements Runnable {
         work.values().forEach(Runnable::run);
     }
 
-    private void press(Press press) {
-        String notice;
+    private void press(Press press, String chat) {
+        String notice = null;
         try {
-            notice = desk.pressed(press);
+            Optional<BotAnswer> changed = desk.changed(press);
+            if (changed.isPresent()) {
+                show(changed.get(), press, chat);
+            } else {
+                notice = desk.pressed(press);
+            }
         } catch (RuntimeException error) {
             log.error("Khong lam duoc viec cua nut Telegram {}", press.data(), error);
             notice = ButlerMessages.FAILED;
@@ -169,19 +186,52 @@ final class TelegramCommandReader implements Runnable {
         log.info("Da xu ly nut Telegram {}", press.data());
     }
 
+    /** Thay tin co nut bang noi dung moi; khong sua duoc thi nhan tin moi, de chu biet da ghi hay chua. */
+    private void show(BotAnswer answer, Press press, String chat) {
+        SendResult edited = sender.edit(chat, press.messageId(), answer.text(), markup(answer.buttons()));
+        if (!edited.isDelivered()) {
+            sender.send(chat, answer.text(), Map.of(), markup(answer.buttons()));
+        }
+    }
+
+    private static Map<String, String> markup(List<List<Button>> rows) {
+        return rows.isEmpty() ? Map.of() : Map.of("reply_markup", TelegramJson.keyboard(rows));
+    }
+
     private void reply(TelegramAsk ask, String chat, long messageId) {
         if (ask.question() != null) {
             // Hoi AI mat vai giay: hien "dang go" trong khung chat. Telegram tu tat sau 5 giay hoac khi co tin.
             api.call("sendChatAction", Map.of("chat_id", chat, "action", "typing"), ANSWER_TIMEOUT);
         }
-        BotAnswer answer = answerFor(ask);
-        SendResult sent = group.exists() && chat.equals(group.id())
-                ? group.say(messageId, answer.text(), desk.under(ask.question(), answer))
-                : sender.send(answer.text());
+        boolean inGroup = group.exists() && chat.equals(group.id());
+        BotAnswer answer;
+        if (inGroup && ask.claude() != null && !ask.claude().isEmpty()) {
+            String problem = callClaude(ask.claude(), messageId);
+            if (problem == null) {
+                log.info("Da tra loi tin Telegram {}", ask.name());
+                return;
+            }
+            answer = BotAnswer.withoutAi(problem);
+        } else {
+            answer = answerFor(ask);
+        }
+        SendResult sent = inGroup
+                ? group.say(messageId, answer.text(),
+                        Stream.concat(answer.buttons().stream(), desk.under(ask.question(), answer).stream()).toList())
+                : sender.send(chat, answer.text(), Map.of(), markup(answer.buttons()));
         if (sent.isDelivered()) {
             log.info("Da tra loi tin Telegram {}", ask.name());
         } else {
             log.warn("Khong gui duoc tra loi cho {}: {}", ask.name(), sent.detail());
+        }
+    }
+
+    private String callClaude(String question, long messageId) {
+        try {
+            return desk.called(question, messageId);
+        } catch (RuntimeException error) {
+            log.error("Khong mo duoc ban xem truoc cho Claude", error);
+            return ButlerMessages.FAILED;
         }
     }
 

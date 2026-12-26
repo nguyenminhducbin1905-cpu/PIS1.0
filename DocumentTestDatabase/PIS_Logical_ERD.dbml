@@ -58,6 +58,7 @@ Table task {
   blocked_by_task_id bigint [note: 'Phụ thuộc 1-1: bị chặn bởi task nào. CHECK blocked_by_task_id <> task_id']
   title varchar(255) [not null]
   description text
+  reminder_note varchar(500) [note: 'loi dan, hien trong tin nhac (R13)']
   status varchar(20) [not null, default: 'TODO', note: 'CHECK IN (TODO, IN_PROGRESS, DONE, CANCELLED)']
   priority smallint [not null, default: 2, note: 'CHECK IN (1,2,3)']
   progress smallint [not null, default: 0, note: 'CHECK BETWEEN 0 AND 100; DONE thì 100; TODO thì 0; progress 100 thì phải DONE (V2)']
@@ -111,6 +112,7 @@ Table calendar_event {
   task_id bigint [note: 'null = sự kiện độc lập; có giá trị = khung giờ của task']
   title varchar(255) [not null]
   description text
+  reminder_note varchar(500) [note: 'loi dan, hien trong tin nhac (R13)']
   location varchar(255)
   start_at timestamptz [not null, note: 'Ca ngay: 00:00 ngay dau theo app_user.timezone (luat E2)']
   end_at timestamptz [not null, note: 'CHECK end_at >= start_at; ca ngay: 00:00 ngay sau ngay cuoi (loai tru), V5: CHECK end_at > start_at khi ca ngay']
