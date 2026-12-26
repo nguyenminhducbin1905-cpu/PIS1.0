@@ -112,7 +112,7 @@ Dùng 40 câu trong `tuning.json`, cả hai bản. Chọn ngưỡng **cao nhất
 | Giây cho một bài, ở giữa | 66 | 17 |
 | Tiền cho một việc | 0 | 0,015 đến 0,065 USD |
 
-* **Ai chấm:** một trợ lý AI khác do chủ nhờ, khi chưa biết bài nào của ai. Trước khi mở `key.json`, Claude đối chiếu với dữ liệu gốc: 10 bài thắng đúng như đã chấm, và lỗi chính nêu cho 10 bài thua đều có thật. Chưa có người tự chấm, nên số dòng chỉ để tham khảo. Bên thắng thì chắc hơn: chỉ H5 hơn nhau đúng một dòng, các việc khác hơn từ hai dòng.
+* **Ai chấm:** một trợ lý AI của OpenAI do chủ nhờ, khi chưa biết bài nào của ai. Hãng này không làm ra mô hình nào trong hai mô hình được so. Trước khi mở `key.json`, Claude đối chiếu với dữ liệu gốc: 10 bài thắng đúng như đã chấm, và lỗi chính nêu cho 10 bài thua đều có thật. Chưa có người tự chấm, nên số dòng chỉ để tham khảo. Bên thắng thì chắc hơn: chỉ H5 hơn nhau đúng một dòng, các việc khác hơn từ hai dòng.
 * **4B hay sai gì:** xếp vào ngày cấm hoặc sai thứ trong tuần, đếm sai (H9), chia tỷ lệ sai (H10), bỏ sót việc (H3). Đây cũng là những phần PIS để Java tính (SRS H1).
 * **4B hết 8.000 token khi còn đang suy nghĩ ở 8 trên 10 việc,** nên script cho làm lại không suy nghĩ. Số giây ở bảng chỉ tính lần làm lại; lần nghĩ dở mất thêm khoảng 3 phút rưỡi mỗi việc.
 * **Tiền thật là 0,34 USD** cho 10 việc, ước tính là 0,30. Từ đây không gọi Claude thật để thử nữa, vì chủ muốn tốn càng ít càng tốt: test dùng Claude giả.
