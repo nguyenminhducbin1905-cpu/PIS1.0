@@ -101,6 +101,22 @@ Dùng 40 câu trong `tuning.json`, cả hai bản. Chọn ngưỡng **cao nhất
 
 Điểm yếu cần ghi vào báo cáo: các việc này do Claude soạn, rồi lại dùng để so Claude với 4B. Vì vậy mỗi dòng kiểm là một điều đúng hoặc sai nhìn thấy được, và chủ dự án nên sửa lời của vài việc theo đúng cách mình vẫn hỏi.
 
+**Kết quả** (26/12/2026, file `results/blind-20261226-142729`). Claude thắng cả 10 việc.
+
+| | `qwen3.5:4b` | `claude-sonnet-5-6` |
+|---|---|---|
+| 4 việc xếp lịch (H1 đến H4) | 6/27 dòng | 27/27 dòng |
+| 3 việc chia nhỏ (H5 đến H7) | 11/19 | 19/19 |
+| 3 việc phân tích (H8 đến H10) | 5/16 | 15/16 |
+| **Cả 10 việc** | **22/62** | **61/62** |
+| Giây cho một bài, ở giữa | 66 | 17 |
+| Tiền cho một việc | 0 | 0,015 đến 0,065 USD |
+
+* **Ai chấm:** một trợ lý AI khác do chủ nhờ, khi chưa biết bài nào của ai. Trước khi mở `key.json`, Claude đối chiếu với dữ liệu gốc: 10 bài thắng đúng như đã chấm, và lỗi chính nêu cho 10 bài thua đều có thật. Chưa có người tự chấm, nên số dòng chỉ để tham khảo. Bên thắng thì chắc hơn: chỉ H5 hơn nhau đúng một dòng, các việc khác hơn từ hai dòng.
+* **4B hay sai gì:** xếp vào ngày cấm hoặc sai thứ trong tuần, đếm sai (H9), chia tỷ lệ sai (H10), bỏ sót việc (H3). Đây cũng là những phần PIS để Java tính (SRS H1).
+* **4B hết 8.000 token khi còn đang suy nghĩ ở 8 trên 10 việc,** nên script cho làm lại không suy nghĩ. Số giây ở bảng chỉ tính lần làm lại; lần nghĩ dở mất thêm khoảng 3 phút rưỡi mỗi việc.
+* **Tiền thật là 0,34 USD** cho 10 việc, ước tính là 0,30. Từ đây không gọi Claude thật để thử nữa, vì chủ muốn tốn càng ít càng tốt: test dùng Claude giả.
+
 ## Đo thử (bước 3)
 
 Cần Python 3.10 trở lên (`python --version`; máy có nhiều bản thì thay `python` bằng `py -3`). Chạy trên laptop, ở thư mục gốc dự án. Script tự mở đường hầm `ssh pis`, và từ chối chạy khi Ollama hoặc mô hình khác bản đã chốt (`EXPECTED` trong `spike.py`).

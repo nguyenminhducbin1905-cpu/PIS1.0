@@ -1,0 +1,42 @@
+{
+ "H1": {
+  "A": "local",
+  "B": "claude"
+ },
+ "H2": {
+  "A": "local",
+  "B": "claude"
+ },
+ "H3": {
+  "A": "claude",
+  "B": "local"
+ },
+ "H4": {
+  "A": "local",
+  "B": "claude"
+ },
+ "H5": {
+  "A": "claude",
+  "B": "local"
+ },
+ "H6": {
+  "A": "local",
+  "B": "claude"
+ },
+ "H7": {
+  "A": "claude",
+  "B": "local"
+ },
+ "H8": {
+  "A": "local",
+  "B": "claude"
+ },
+ "H9": {
+  "A": "local",
+  "B": "claude"
+ },
+ "H10": {
+  "A": "local",
+  "B": "claude"
+ }
+}
