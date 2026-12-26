@@ -1,15 +1,17 @@
-"""AI worker cua PIS 2.0: noi goi mo hinh (Ollama, sau nay ca Claude). Chi Java goi vao, khong mo cong ra ngoai.
+"""AI worker cua PIS 2.0: noi goi mo hinh (Ollama o nha, va Claude khi chu dong y). Chi Java goi vao, khong mo cong ra
+ngoai.
 
 Worker khong noi vao CSDL va khong luu gi: moi du lieu can dung deu nam trong loi goi cua Java (BR-21).
 """
 import logging
+from dataclasses import asdict
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
-from app import answer, ollama, slip
+from app import answer, claude, ollama, slip
 
 log = logging.getLogger("uvicorn.error")
 app = FastAPI(title="PIS AI worker")
@@ -60,6 +62,21 @@ class EmbeddingsReply(Payload):
     vectors: list[list[float]] = Field(description="Theo dung thu tu cua texts")
 
 
+class ClaudeRequest(TimedRequest):
+    content: str = Field(min_length=1, description="Dung doan chu chu da xem va dong y")
+    model: str
+    max_tokens: int = Field(gt=0)
+
+
+class ClaudeReply(Payload):
+    answer: str
+    answer_cut: bool
+    tokens_in: int
+    tokens_out: int
+    failure: str | None
+    detail: str | None
+
+
 @app.exception_handler(ollama.OllamaError)
 def ollama_failed(request: Request, error: ollama.OllamaError) -> JSONResponse:
     log.warning("%s", error)
@@ -90,3 +107,12 @@ def write_answer(request: AnswerRequest) -> AnswerReply:
     """Tra loi mot cau hoi chi bang cac doan duoc dua (SRS H6)."""
     reply = answer.write(request.question, request.passages, request.today, request.timeout_seconds)
     return AnswerReply(answer=reply.text, model=ollama.MODEL, tokens_in=reply.tokens_in, tokens_out=reply.tokens_out)
+
+
+@app.post("/internal/claude")
+async def ask_claude(request: ClaudeRequest) -> ClaudeReply:
+    """Hoi Claude dung mot lan (SRS H9). Java chi goi sau khi chu da xem truoc va bam dong y."""
+    result = await claude.ask(request.content, request.model, request.max_tokens, request.timeout_seconds)
+    if result.failure:
+        log.warning("Claude khong tra loi: %s", result.failure)
+    return ClaudeReply(**asdict(result))

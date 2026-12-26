@@ -41,7 +41,7 @@ class DataTablesCatalogTest {
     void onlyTheAccountTableIsKeptAndItListsEveryColumn() {
         assertThat(DataTables.ALL).filteredOn(table -> table.group() == Group.ACCOUNT)
                 .extracting(Table::name).containsExactly("app_user");
-        assertThat(DataTables.dataTables()).hasSize(11);
+        assertThat(DataTables.dataTables()).hasSize(12);
         // Bang nhom Du lieu xuat moi cot (SRS D3).
         assertThat(DataTables.dataTables()).allSatisfy(table -> {
             assertThat(table.exportedColumns()).isEmpty();

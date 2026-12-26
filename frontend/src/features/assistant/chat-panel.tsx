@@ -19,6 +19,8 @@ import {
   SOURCE_PAGES,
   type AnswerLine,
 } from "./assistant-view"
+import { useClaude } from "./claude-api"
+import type { ClaudeStart } from "./claude-view"
 import { useSaveDraft } from "./memory-api"
 import { MemoryForm } from "./memory-form"
 
@@ -123,6 +125,28 @@ function AnswerPart({ answer, askedAt }: { answer: Answer; askedAt: number }) {
   )
 }
 
+/**
+ * Nho Claude lam viec AI trong nha khong lam noi (SRS H9): mang cau hoi va Project sang phan Claude, chua gui gi. AI nghi
+ * thi cang can, nen loi cung co nut nay; lenh, cau xa giao va ban nhap Memory thi khong.
+ */
+function AskClaude({ exchange }: { exchange: Exchange }) {
+  const { data: claude } = useClaude()
+  const answers = exchange.data?.answers.filter((answer) => answer.fn)
+
+  if (!claude?.enabled || !exchange.variables || answers?.length === 0) {
+    return null
+  }
+  const start: ClaudeStart = {
+    question: exchange.variables,
+    projectId: answers?.find((answer) => answer.projectId)?.projectId,
+  }
+  return (
+    <Link to="/assistant?view=claude" state={start} className={LINK_CLASS}>
+      Hỏi Claude
+    </Link>
+  )
+}
+
 function Reply({ exchange }: { exchange: Exchange }) {
   if (exchange.status === "pending") {
     return (
@@ -157,6 +181,7 @@ function Reply({ exchange }: { exchange: Exchange }) {
 export function ChatPanel() {
   const ask = useAsk()
   const conversation = useConversation()
+  const { data: claude } = useClaude()
   const [question, setQuestion] = useState("")
   const newestRef = useRef<HTMLLIElement>(null)
 
@@ -203,6 +228,8 @@ export function ChatPanel() {
           <p className="text-muted-foreground">
             AI chạy trên máy bàn ở nhà: câu hỏi không gửi ra ngoài và không được
             lưu lại. Lúc AI nghỉ, các lệnh /homnay, /tre, /tuan vẫn dùng được.
+            {claude?.enabled &&
+              " Việc khó thì bấm Hỏi Claude dưới câu trả lời: cậu xem trước rồi mới gửi."}
           </p>
         </Card>
       ) : (
@@ -221,6 +248,9 @@ export function ChatPanel() {
                 {exchange.variables}
               </p>
               <Reply exchange={exchange} />
+              {exchange.status !== "pending" && (
+                <AskClaude exchange={exchange} />
+              )}
             </li>
           ))}
         </ol>

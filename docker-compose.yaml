@@ -27,6 +27,10 @@ services:
     environment:
       # Cong 11434 cua chinh laptop, noi sang may ban bang duong ham SSH (README, muc "Worker AI").
       OLLAMA_URL: http://host.docker.internal:11434
+    # Khoa Claude (README, muc "Hoi Claude"). Chua co file thi worker van chay, chi khong hoi duoc Claude.
+    env_file:
+      - path: worker.env
+        required: false
     ports:
       - "127.0.0.1:8000:8000"
 

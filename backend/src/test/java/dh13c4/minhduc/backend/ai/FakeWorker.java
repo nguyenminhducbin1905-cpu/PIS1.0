@@ -31,12 +31,19 @@ final class FakeWorker implements AutoCloseable {
             String path, String question, List<String> sent, String today, double timeoutSeconds, String upgrade) {
     }
 
+    /** Mot lan worker duoc giao gui cho Claude (SRS H9). content: dung doan chu Claude se nhan. */
+    record Consulted(String content, String model, Integer maxTokens, double timeoutSeconds) {
+    }
+
     private record Body(
             String question,
             List<String> projects,
             List<String> passages,
             List<String> texts,
             String today,
+            String content,
+            String model,
+            Integer maxTokens,
             double timeoutSeconds) {
 
         private List<String> sent() {
@@ -47,6 +54,10 @@ final class FakeWorker implements AutoCloseable {
     static final String ROUTE = "/internal/route";
     static final String ANSWER = "/internal/answer";
     static final String EMBEDDINGS = "/internal/embeddings";
+    static final String CLAUDE = "/internal/claude";
+
+    static final String CLAUDE_ANSWER = """
+            {"answer":"Làm việc A trước.","answerCut":false,"tokensIn":2000,"tokensOut":1500,"failure":null,"detail":null}""";
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final int DIMENSIONS = 1024;
@@ -57,6 +68,8 @@ final class FakeWorker implements AutoCloseable {
     private final Map<String, String> answers = new ConcurrentHashMap<>();
     private final Map<String, Double> similarities = new ConcurrentHashMap<>();
     private final List<Asked> asked = new CopyOnWriteArrayList<>();
+    private final List<Consulted> consulted = new CopyOnWriteArrayList<>();
+    private volatile String claude = CLAUDE_ANSWER;
     private volatile int status = 200;
     private volatile int answerStatus = 200;
     private volatile Duration delay = Duration.ZERO;
@@ -90,6 +103,11 @@ final class FakeWorker implements AutoCloseable {
         similarities.put(text, similarity);
     }
 
+    /** JSON worker se tra khi duoc giao gui cho Claude; null thi worker chet giua chung, khong tra gi. */
+    void claude(String reply) {
+        claude = reply;
+    }
+
     void failWith(int newStatus) {
         status = newStatus;
     }
@@ -110,6 +128,8 @@ final class FakeWorker implements AutoCloseable {
 
     /** Quen het cac cau da xep, loi va loi goi cu. */
     void reset() {
+        consulted.clear();
+        claude = CLAUDE_ANSWER;
         slips.clear();
         answers.clear();
         similarities.clear();
@@ -121,6 +141,10 @@ final class FakeWorker implements AutoCloseable {
 
     List<Asked> asked() {
         return List.copyOf(asked);
+    }
+
+    List<Consulted> consulted() {
+        return List.copyOf(consulted);
     }
 
     List<Asked> asked(String path) {
@@ -135,11 +159,19 @@ final class FakeWorker implements AutoCloseable {
     private void handle(HttpExchange exchange) throws IOException {
         Body body = JSON.readValue(exchange.getRequestBody().readAllBytes(), Body.class);
         String path = exchange.getRequestURI().getPath();
-        asked.add(new Asked(path, body.question(), body.sent(), body.today(), body.timeoutSeconds(),
-                exchange.getRequestHeaders().getFirst("Upgrade")));
+        if (path.equals(CLAUDE)) {
+            consulted.add(new Consulted(body.content(), body.model(), body.maxTokens(), body.timeoutSeconds()));
+        } else {
+            asked.add(new Asked(path, body.question(), body.sent(), body.today(), body.timeoutSeconds(),
+                    exchange.getRequestHeaders().getFirst("Upgrade")));
+        }
         try {
             Thread.sleep(delay);
         } catch (InterruptedException stopped) {
+            return;
+        }
+        if (path.equals(CLAUDE) && claude == null) {
+            exchange.close();
             return;
         }
         int code = path.equals(ANSWER) && status == 200 ? answerStatus : status;
@@ -159,6 +191,7 @@ final class FakeWorker implements AutoCloseable {
                     + cost;
             case EMBEDDINGS -> "{\"vectors\":"
                     + body.texts().stream().map(this::vector).collect(Collectors.joining(",", "[", "]")) + "}";
+            case CLAUDE -> claude;
             default -> throw new IllegalArgumentException(path);
         };
     }

@@ -4,6 +4,7 @@
 .env
 **/.env
 **/.env.*
+worker.env
 !.env.example
 
 # Ket qua build va thu vien: image tu build lai ben trong

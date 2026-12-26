@@ -41,10 +41,13 @@ class ProdComposeTest {
         assertThat(networks("app")).containsAll(networks("db")).containsAll(networks("worker"));
     }
 
+    /** Khoa Claude chi worker co, bi mat cua app thi worker khong co; chua co khoa thi worker van phai len (SRS H9, H10). */
     @Test
-    void theWorkerDoesNotSeeTheSecretsOfTheApp() {
-        assertThat(String.valueOf(services.get("db").get("env_file"))).contains("app.env");
-        assertThat(String.valueOf(services.get("worker").get("env_file"))).doesNotContain("app.env");
+    void theAppAndTheWorkerNeverSeeEachOthersSecrets() {
+        assertThat(services.get("db").get("env_file")).isEqualTo("app.env");
+        assertThat(services.get("app").get("env_file")).isEqualTo("app.env");
+        assertThat(services.get("worker").get("env_file"))
+                .isEqualTo(List.of(Map.of("path", "worker.env", "required", false)));
     }
 
     @Test

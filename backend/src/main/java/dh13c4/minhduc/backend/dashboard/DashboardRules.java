@@ -198,14 +198,18 @@ public final class DashboardRules {
                 .toList();
     }
 
+    /** S7: xong dung han, so theo phut (S3). */
+    public static boolean onTime(Instant completedAt, Instant due) {
+        return !minute(completedAt).isAfter(minute(due));
+    }
+
     /** S7, voi so sanh theo phut (S3). */
     static Outcome outcome(TaskRow task, Instant due, boolean postponed, Instant now) {
-        Instant dueMinute = minute(due);
         return switch (task.status()) {
-            case DONE -> !minute(task.completedAt()).isAfter(dueMinute)
+            case DONE -> onTime(task.completedAt(), due)
                     ? (postponed ? Outcome.ON_TIME_POSTPONED : Outcome.ON_TIME_NOT_POSTPONED)
                     : Outcome.LATE;
-            case CANCELLED -> minute(task.cancelledAt()).isAfter(dueMinute)
+            case CANCELLED -> minute(task.cancelledAt()).isAfter(minute(due))
                     ? Outcome.CANCELLED_AFTER_DUE
                     : Outcome.CANCELLED_BEFORE_DUE;
             case TODO, IN_PROGRESS -> due.isBefore(now) ? Outcome.OVERDUE_OPEN : Outcome.NOT_YET_DUE;

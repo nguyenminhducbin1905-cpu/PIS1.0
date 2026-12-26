@@ -46,7 +46,9 @@ class SchemaCheckConstraintsTest {
             "ck_reminder_minutes_before_due",
             "ck_notification_status", "ck_notification_type",
             "ck_reschedule_source", "ck_reschedule_changed",
-            "ck_ai_log_outcome", "ck_memory_source", "ck_embedding_source");
+            "ck_ai_log_outcome", "ck_memory_source", "ck_embedding_source",
+            "ck_claude_request_status", "ck_claude_request_failure", "ck_claude_request_sent",
+            "ck_claude_request_finished", "ck_claude_request_failed");
 
     private static final Set<String> SPECIFIED_UNIQUES = Set.of(
             "app_user_username_key", "app_user_telegram_chat_id_key", "tag_name_key",
@@ -142,7 +144,30 @@ class SchemaCheckConstraintsTest {
                 Arguments.of("Memory: nguon la", "ck_memory_source",
                         "insert into ai.memory (content, source, created_at, updated_at) values ('zz-test', 'AI', now(), now())"),
                 Arguments.of("vector: khong thuoc nguon nao", "ck_embedding_source",
-                        "insert into ai.embedding (content_hash, embedding) values ('zz', array_fill(0, array[1024])::vector)"));
+                        "insert into ai.embedding (content_hash, embedding) values ('zz', array_fill(0, array[1024])::vector)"),
+                // claude_request (V11)
+                Arguments.of("hoi Claude: trang thai la", "ck_claude_request_status",
+                        claudeRequest("'WAITING', null, now(), null")),
+                Arguments.of("hoi Claude: ly do hong la", "ck_claude_request_failure",
+                        claudeRequest("'FAILED', 'UNKNOWN', now(), now()")),
+                Arguments.of("hoi Claude: da gui ma khong co luc gui", "ck_claude_request_sent",
+                        claudeRequest("'SENDING', null, null, null")),
+                Arguments.of("hoi Claude: ban nhap ma co luc gui", "ck_claude_request_sent",
+                        claudeRequest("'DRAFT', null, now(), null")),
+                Arguments.of("hoi Claude: xong ma khong co luc xong", "ck_claude_request_finished",
+                        claudeRequest("'DONE', null, now(), null")),
+                Arguments.of("hoi Claude: dang gui ma co luc xong", "ck_claude_request_finished",
+                        claudeRequest("'SENDING', null, now(), now()")),
+                Arguments.of("hoi Claude: hong ma khong co ly do", "ck_claude_request_failed",
+                        claudeRequest("'FAILED', null, now(), now()")),
+                Arguments.of("hoi Claude: xong ma co ly do hong", "ck_claude_request_failed",
+                        claudeRequest("'DONE', 'BUSY', now(), now()")));
+    }
+
+    /** values: status, failure, sent_at, finished_at. */
+    private static String claudeRequest(String values) {
+        return "insert into ai.claude_request (question, context, created_at, status, failure, sent_at, finished_at)"
+                + " values ('zz-test', 'zz-test', now(), " + values + ")";
     }
 
     /** constraints: mot ten, hoac nhieu ten cach nhau boi | khi dong sai vi pham nhieu CHECK cung luc. */
@@ -400,6 +425,11 @@ class SchemaCheckConstraintsTest {
             // Lich su doi han: dat han lan dau (USER), bo han (AI).
             jdbc.update("insert into core.task_reschedule_history (task_id, new_due_at, source) values (?, " + T1 + ", 'USER')", task);
             jdbc.update("insert into core.task_reschedule_history (task_id, old_due_at, source) values (?, " + T1 + ", 'AI')", task);
+            // Hoi Claude: ban nhap, dang gui, xong, hong.
+            jdbc.update(claudeRequest("'DRAFT', null, null, null"));
+            jdbc.update(claudeRequest("'SENDING', null, now(), null"));
+            jdbc.update(claudeRequest("'DONE', null, now(), now()"));
+            jdbc.update(claudeRequest("'FAILED', 'LOST', now(), now()"));
         }).doesNotThrowAnyException();
     }
 

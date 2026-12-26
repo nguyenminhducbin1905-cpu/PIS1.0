@@ -532,6 +532,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ai/claude-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["history"];
+        put?: never;
+        post: operations["preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/claude-requests/{id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ai/chat": {
         parameters: {
             query?: never;
@@ -708,6 +740,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ai/claude-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_5"];
+        put?: never;
+        post?: never;
+        delete: operations["delete_6"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reminders/{id}": {
         parameters: {
             query?: never;
@@ -718,7 +766,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["delete_6"];
+        delete: operations["delete_7"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1007,6 +1055,53 @@ export interface components {
             /** @enum {string} */
             source: "MANUAL" | "CHAT";
         };
+        ClaudePreviewRequest: {
+            question: string;
+            /** Format: int64 */
+            projectId?: number;
+            openTasks: boolean;
+            finishedTasks: boolean;
+            calendar: boolean;
+            taskDescriptions: boolean;
+            rescheduleReasons: boolean;
+            eventDetails: boolean;
+            memoryIds: number[];
+        };
+        ClaudePreviewResponse: {
+            /** Format: int64 */
+            id: number;
+            context: string;
+            question: string;
+            /** Format: int32 */
+            tokens: number;
+            maxUsd: number;
+            /** Format: int32 */
+            sendsLeft: number;
+        };
+        ClaudeSendRequest: {
+            removedLines: number[];
+        };
+        ClaudeRequestResponse: {
+            /** Format: int64 */
+            id: number;
+            question: string;
+            context: string;
+            /** @enum {string} */
+            status: "DRAFT" | "SENDING" | "DONE" | "FAILED";
+            answer?: string;
+            answerCut: boolean;
+            model?: string;
+            /** Format: int32 */
+            tokensIn?: number;
+            /** Format: int32 */
+            tokensOut?: number;
+            usd?: number;
+            /** @enum {string} */
+            failure?: "KEY" | "REJECTED" | "BUSY" | "OFFLINE" | "TIMEOUT" | "EMPTY" | "WORKER_OFF" | "LOST";
+            failureDetail?: string;
+            /** Format: date-time */
+            sentAt?: string;
+        };
         ChatRequest: {
             question: string;
         };
@@ -1248,6 +1343,12 @@ export interface components {
             total: number;
             /** Format: int32 */
             ready: number;
+        };
+        ClaudeHistoryResponse: {
+            enabled: boolean;
+            /** Format: int32 */
+            sendsLeft: number;
+            requests: components["schemas"]["ClaudeRequestResponse"][];
         };
     };
     responses: never;
@@ -2442,6 +2543,76 @@ export interface operations {
             };
         };
     };
+    history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClaudeHistoryResponse"];
+                };
+            };
+        };
+    };
+    preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaudePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClaudePreviewResponse"];
+                };
+            };
+        };
+    };
+    send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaudeSendRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClaudeRequestResponse"];
+                };
+            };
+        };
+    };
     chat: {
         parameters: {
             query?: never;
@@ -2674,7 +2845,49 @@ export interface operations {
             };
         };
     };
+    get_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClaudeRequestResponse"];
+                };
+            };
+        };
+    };
     delete_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_7: {
         parameters: {
             query?: never;
             header?: never;

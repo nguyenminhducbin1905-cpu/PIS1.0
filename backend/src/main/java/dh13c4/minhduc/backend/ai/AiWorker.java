@@ -1,6 +1,7 @@
 package dh13c4.minhduc.backend.ai;
 
 import java.io.IOException;
+import java.net.ConnectException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpConnectTimeoutException;
@@ -32,6 +33,16 @@ class AiWorker {
     record Written(String answer, String model, int tokensIn, int tokensOut) {
     }
 
+    /**
+     * Claude da tra loi, hoac worker noi ro vi sao khong. failure rong la co cau tra loi; answerCut: bi cat vi het
+     * token.
+     *
+     * @param detail loi nguyen van cua Claude, neu co
+     */
+    record Consulted(
+            String answer, boolean answerCut, int tokensIn, int tokensOut, ClaudeFailure failure, String detail) {
+    }
+
     private record Embedded(List<float[]> vectors) {
     }
 
@@ -42,6 +53,9 @@ class AiWorker {
     }
 
     private record EmbedRequest(List<String> texts, double timeoutSeconds) {
+    }
+
+    private record ConsultRequest(String content, String model, int maxTokens, double timeoutSeconds) {
     }
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -76,6 +90,12 @@ class AiWorker {
         return post("/internal/embeddings", new EmbedRequest(texts, seconds(within)), within, Embedded.class).vectors();
     }
 
+    /** Gui cho Claude dung doan chu chu vua dong y (SRS H9), khong them khong bot. Chi {@link ClaudeService} goi. */
+    Consulted claude(String content, String model, int maxTokens, Duration within) {
+        return post("/internal/claude", new ConsultRequest(content, model, maxTokens, seconds(within)), within,
+                Consulted.class);
+    }
+
     private <T> T post(String path, Object body, Duration within, Class<T> type) {
         HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + path))
                 .timeout(within.plus(GRACE))
@@ -99,20 +119,18 @@ class AiWorker {
     private HttpResponse<String> send(HttpRequest request) {
         try {
             return http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        } catch (HttpConnectTimeoutException notThere) {
-            throw offline(notThere);
+        } catch (ConnectException | HttpConnectTimeoutException notThere) {
+            throw new AiUnavailableException(
+                    AiOutcome.OFFLINE, "Khong noi duoc worker (" + notThere.getClass().getSimpleName() + ")");
         } catch (HttpTimeoutException tooSlow) {
             throw new AiUnavailableException(AiOutcome.TIMEOUT, "Worker tra loi qua cham");
-        } catch (IOException notThere) {
-            throw offline(notThere);
+        } catch (IOException broken) {
+            // Da noi duoc roi moi dut: worker chet giua chung, khac voi worker dang tat (SRS H9: co the da ton tien).
+            throw new AiUnavailableException(
+                    AiOutcome.FAILED, "Mat lien lac voi worker giua chung (" + broken.getClass().getSimpleName() + ")");
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new AiUnavailableException(AiOutcome.FAILED, "Bi ngat khi goi worker");
         }
-    }
-
-    private static AiUnavailableException offline(IOException error) {
-        return new AiUnavailableException(
-                AiOutcome.OFFLINE, "Khong noi duoc worker (" + error.getClass().getSimpleName() + ")");
     }
 }

@@ -84,6 +84,7 @@ class DataControllerTest {
     private long notification;
     private long aiLog;
     private long memory;
+    private long claudeRequest;
 
     @BeforeEach
     void seed() throws Exception {
@@ -114,6 +115,10 @@ class DataControllerTest {
         memory = insert("insert into ai.memory (content, source, created_at, updated_at)"
                 + " values ('zz-export-memory', 'CHAT', ?, ?) returning memory_id",
                 Timestamp.from(NOW), Timestamp.from(NOW));
+        claudeRequest = insert("insert into ai.claude_request (question, context, status, answer, model, tokens_in,"
+                + " tokens_out, usd, created_at, sent_at, finished_at) values ('zz-export-question', 'zz-export-sent',"
+                + " 'DONE', 'zz-export-answer', 'zz-export-model', 2000, 1500, 0.019, ?, ?, ?)"
+                + " returning claude_request_id", Timestamp.from(NOW), Timestamp.from(NOW), Timestamp.from(NOW));
     }
 
     @AfterEach
@@ -127,6 +132,7 @@ class DataControllerTest {
         jdbc.update("delete from core.goal where goal_id = ?", goal);
         jdbc.update("delete from ai.ai_log where ai_log_id = ?", aiLog);
         jdbc.update("delete from ai.memory where memory_id = ?", memory);
+        jdbc.update("delete from ai.claude_request where claude_request_id = ?", claudeRequest);
     }
 
     @Test
@@ -178,6 +184,10 @@ class DataControllerTest {
                 .containsEntry("functions", "AGENDA").containsEntry("duration_ms", 654);
         assertThat(row(body, "memory", "memory_id", memory)).containsEntry("content", "zz-export-memory")
                 .containsEntry("source", "CHAT").containsEntry("created_at", NOW.toString());
+        assertThat(row(body, "claude_request", "claude_request_id", claudeRequest))
+                .containsEntry("context", "zz-export-sent").containsEntry("answer", "zz-export-answer")
+                .containsEntry("answer_cut", false).containsEntry("usd", 0.019)
+                .containsEntry("sent_at", NOW.toString());
 
         List<Long> taskIds = JsonPath.<List<Number>>read(body, "$.tables[?(@.name == 'task')].rows[*].task_id")
                 .stream().map(Number::longValue).toList();

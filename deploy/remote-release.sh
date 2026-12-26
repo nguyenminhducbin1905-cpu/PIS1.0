@@ -81,7 +81,9 @@ cd "$PIS_DIR"
 
 step "Kiem tra"
 [ -f app.env ] || die "Chua co $PIS_DIR/app.env (bi mat, tao tay mot lan, xem README muc Phat hanh)."
-[ "$(stat -c %a app.env)" = "600" ] || die "app.env phai co quyen 600: chmod 600 $PIS_DIR/app.env"
+for f in app.env worker.env; do
+    [ ! -e "$f" ] || [ "$(stat -c %a "$f")" = "600" ] || die "$f phai co quyen 600: chmod 600 $PIS_DIR/$f"
+done
 for f in "pis-$VERSION.tar" docker-compose.prod.yml 01-init-schemas.sql check-app-env.sh; do
     [ -f "$IN/$f" ] || die "Thieu $IN/$f"
 done
@@ -91,7 +93,8 @@ done
 grep -q '^age1' "$IN/backup/age-recipient.txt" || die "backup/age-recipient.txt khong co khoa cong khai age."
 # Bien bat buoc cua ban nay (gui nhac qua Telegram, SRS R12): kiem TRUOC khi dump hay dong vao ban dang chay.
 # check-app-env.sh chi in TEN bien loi, khong in gia tri.
-bash "$IN/check-app-env.sh" app.env || die "Sua $PIS_DIR/app.env roi phat hanh lai (README, muc Telegram va muc Phat hanh)."
+bash "$IN/check-app-env.sh" app.env worker.env ||
+    die "Sua app.env hoac worker.env trong $PIS_DIR roi phat hanh lai (README, muc Telegram, Hoi Claude va Phat hanh)."
 # Gio nhac tinh tu dong ho may chu: lech gio la nhac sai gio ma khong ai biet.
 [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null || true)" = "yes" ] \
     || die "Dong ho may chu chua dong bo NTP (timedatectl: System clock synchronized phai la yes). Xem README, muc Phat hanh."

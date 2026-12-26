@@ -1,6 +1,7 @@
 # PIS ban that, chay tren may chu (may ao).
 # deploy/release.ps1 chep file nay thanh ~/pis/docker-compose.yml MOI LAN PHAT HANH: khong sua tay tren may chu.
 #   ~/pis/app.env : bi mat (tao tay mot lan, quyen 600, script khong bao gio ghi de).
+#   ~/pis/worker.env : chi co khoa Claude, chi worker doc (tao tay, quyen 600). Khong dung Claude thi khong can file nay.
 #   ~/pis/.env    : chi co PIS_VERSION, do script ghi; Compose tu doc file nay de dien ${PIS_VERSION}.
 # Hai quy tac cung: Postgres va worker KHONG mo cong nao; app chi nghe o 127.0.0.1 (ra ngoai bang "tailscale serve").
 # Cong Docker mo ra ngoai se vuot qua UFW, nen tuyet doi khong them "ports" cho db va worker.
@@ -70,6 +71,10 @@ services:
     environment:
       # Ollama tren may ban, di qua mang rieng giua may ban va may ao (README, muc "Ollama tren may ban").
       OLLAMA_URL: http://10.0.0.1:11434
+    # Khoa Claude (SRS H9). Chua co file thi worker van chay, chi khong hoi duoc Claude.
+    env_file:
+      - path: worker.env
+        required: false
     mem_limit: 384m
     logging: *default-logging
 

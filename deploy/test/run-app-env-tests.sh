@@ -24,11 +24,14 @@ APP_TELEGRAM_CHAT_ID=987654321
 V
 }
 
-# expect <ten ca> <ma thoat mong doi> <chuoi phai co trong stderr, rong = khong kiem> <noi dung file>
+# expect <ten ca> <ma thoat mong doi> <chuoi phai co trong stderr, rong = khong kiem> <app.env> [worker.env]
+# Khong co tham so thu nam thi worker.env khong ton tai.
 expect() {
     local name="$1" want="$2" needle="$3" content="$4"
     printf '%s' "$content" > "$WORK/app.env"
-    out="$(bash "$CHECK" "$WORK/app.env" 2>&1)"
+    rm -f "$WORK/worker.env"
+    [ "$#" -lt 5 ] || printf '%s' "$5" > "$WORK/worker.env"
+    out="$(bash "$CHECK" "$WORK/app.env" "$WORK/worker.env" 2>&1)"
     code=$?
     if [ "$code" -ne "$want" ]; then
         echo "DO   $name: ma thoat $code, mong $want"; echo "$out"; fail=$((fail + 1)); return
@@ -37,7 +40,7 @@ expect() {
         echo "DO   $name: thieu \"$needle\""; echo "$out"; fail=$((fail + 1)); return
     fi
     # Khong bao gio in gia tri bi mat.
-    for secret in matkhaugia matkhaugia2 khoagia 123456:ABC_def-GHI 987654321; do
+    for secret in matkhaugia matkhaugia2 khoagia 123456:ABC_def-GHI 987654321 khoa-claude-gia; do
         if grep -qF -- "$secret" <<<"$out"; then
             echo "DO   $name: lo gia tri bi mat"; fail=$((fail + 1)); return
         fi
@@ -64,6 +67,24 @@ expect "xoa toan bo dat false" 0 "" "$(valid)"$'\n'"APP_DATA_WIPE_ENABLED=false"
 expect "xoa toan bo de trong" 0 "" "$(valid)"$'\n'"APP_DATA_WIPE_ENABLED="$'\n'
 expect "xoa toan bo lap dong" 1 "APP_DATA_WIPE_ENABLED xuat hien 2 lan" "$(valid)"$'\n'"APP_DATA_WIPE_ENABLED=false"$'\n'"APP_DATA_WIPE_ENABLED=true"$'\n'
 expect "ten moi truong lap dong" 1 "APP_INSTANCE_NAME xuat hien 2 lan" "$(valid)"$'\n'"APP_INSTANCE_NAME=server"$'\n'"APP_INSTANCE_NAME=dev"$'\n'
+
+# Nut Hoi Claude (SRS H9).
+KEY="ANTHROPIC_API_KEY=khoa-claude-gia_0123456789"
+ON="$(valid)"$'\n'"APP_CLAUDE_ENABLED=true"$'\n'
+expect "Claude tat, khong co worker.env" 0 "Hoi Claude: dang tat" "$(valid)"$'\n'
+expect "Claude tat, worker.env da co khoa" 0 "Hoi Claude: dang tat" "$(valid)"$'\n'"APP_CLAUDE_ENABLED=false"$'\n' "$KEY"$'\n'
+expect "Claude bat, co khoa" 0 "Hoi Claude: dang bat" "$ON" "# khoa"$'\n\n'"$KEY"$'\n'
+expect "Claude bat, khoa khong co xuong dong cuoi" 0 "Hoi Claude: dang bat" "$ON" "$KEY"
+expect "Claude bat, khong co worker.env" 1 "chua co ANTHROPIC_API_KEY" "$ON"
+expect "Claude bat, khoa de trong" 1 "chua co ANTHROPIC_API_KEY" "$ON" "ANTHROPIC_API_KEY="$'\n'
+expect "Claude bat kieu yes" 1 "chi nhan true hoac false" "$(valid)"$'\n'"APP_CLAUDE_ENABLED=yes"$'\n' "$KEY"$'\n'
+expect "APP_CLAUDE_ENABLED lap dong" 1 "APP_CLAUDE_ENABLED xuat hien 2 lan" "$ON""APP_CLAUDE_ENABLED=false"$'\n' "$KEY"$'\n'
+expect "khoa Claude nam trong app.env" 1 "khong duoc nam trong app.env" "$(valid)"$'\n'"$KEY"$'\n'
+expect "worker.env co bien khac" 1 "chi duoc co dung mot dong" "$ON" "$KEY"$'\n'"POSTGRES_PASSWORD=matkhaugia"$'\n'
+expect "worker.env dan nham lenh vao cho khoa" 1 "chi duoc co dung mot dong" "$ON" "ANTHROPIC_API_KEY=git push origin main"$'\n'
+expect "worker.env kieu Windows" 1 "chi duoc co dung mot dong" "$ON" "$KEY"$'\r\n'
+expect "khoa co dau nhay" 1 "sai dinh dang" "$ON" 'ANTHROPIC_API_KEY="khoa-claude-gia_0123456789"'$'\n'
+expect "khoa lap dong" 1 "xuat hien nhieu lan" "$ON" "$KEY"$'\n'"$KEY"$'\n'
 
 echo
 echo "Xanh: $pass, do: $fail"

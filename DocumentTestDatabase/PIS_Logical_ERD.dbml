@@ -4,11 +4,11 @@
 // Các ghi chú 'CHECK ...' ở đây là ràng buộc THẬT trong migration (DBML chỉ ghi chú, không sinh CHECK).
 // Luật nghiệp vụ đi kèm: DocumentTestDatabase/SRS_A3-A5_cap_nhat.md.
 // Phạm vi 1.0: Goal -> Project -> Task, Tag, Calendar Event, Reminder + Telegram, lịch sử dời hạn.
-// Phạm vi 2.0 (schema ai): Memory, vector để tìm kiếm, nhật ký hỏi AI.
+// Phạm vi 2.0 (schema ai): Memory, vector để tìm kiếm, nhật ký hỏi AI, các lần Hỏi Claude.
 // Đã bỏ khỏi 1.0 (hướng phát triển): note, note_tag, habit, habit_log, import_job.
 Project PIS_1_0_Logical {
   database_type: 'PostgreSQL'
-  Note: 'Logical design - 3NF, đủ PK/FK, quy tắc xóa, chỉ mục. 10 bảng của PIS 1.0 thuộc schema core, 3 bảng của PIS 2.0 thuộc schema ai. Một tài khoản chủ duy nhất nên không có user_id theo dòng.'
+  Note: 'Logical design - 3NF, đủ PK/FK, quy tắc xóa, chỉ mục. 10 bảng của PIS 1.0 thuộc schema core, 4 bảng của PIS 2.0 thuộc schema ai. Một tài khoản chủ duy nhất nên không có user_id theo dòng.'
 }
 
 Table app_user {
@@ -188,6 +188,25 @@ Table ai.ai_log {
   Note: 'Nhật ký mỗi câu hỏi có gọi AI, không có nội dung câu hỏi hay câu trả lời (V9, SRS H11)'
 }
 
+Table ai.claude_request {
+  claude_request_id bigint [pk, increment]
+  question varchar(2000) [not null]
+  context text [not null, note: 'bản xem trước; sau khi gửi thì là đúng phần đã gửi, không còn các dòng chủ bỏ']
+  status varchar(10) [not null, note: 'CHECK IN (DRAFT, SENDING, DONE, FAILED)']
+  answer text
+  answer_cut boolean [not null, default: false, note: 'câu trả lời bị cắt vì hết số token cho phép']
+  model varchar(100)
+  tokens_in int
+  tokens_out int
+  usd numeric(10,6) [note: 'chi phí theo giá lúc gửi']
+  failure varchar(20) [note: 'CHECK IN (KEY, REJECTED, BUSY, OFFLINE, TIMEOUT, EMPTY, WORKER_OFF, LOST); có khi và chỉ khi FAILED']
+  failure_detail text [note: 'lời nguyên văn của Claude, nếu có']
+  created_at timestamptz [not null]
+  sent_at timestamptz [note: 'CHECK: rỗng khi và chỉ khi DRAFT']
+  finished_at timestamptz [note: 'CHECK: có khi và chỉ khi DONE hoặc FAILED']
+  Note: 'Mỗi dòng là một lần Hỏi Claude: chủ xem trước, đồng ý rồi mới gửi (V11, SRS H9)'
+}
+
 // ===== NHÓM BẢNG =====
 TableGroup core_work {
   app_user
@@ -209,6 +228,7 @@ TableGroup ai_assistant {
   ai.memory
   ai.embedding
   ai.ai_log
+  ai.claude_request
 }
 
 // ===== FOREIGN KEYS (kèm quy tắc xóa) =====

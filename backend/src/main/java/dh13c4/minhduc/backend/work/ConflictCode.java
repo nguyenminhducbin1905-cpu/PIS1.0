@@ -32,5 +32,11 @@ public enum ConflictCode {
     /** Task cha va subtask cua no khong chan nhau (cha von da cho cac con). */
     PARENT_CHILD_BLOCK,
     /** Chi gui lai duoc nhac dang FAILED (R12). */
-    REMINDER_NOT_FAILED
+    REMINDER_NOT_FAILED,
+    /** Nut Hoi Claude dang tat (H9). */
+    CLAUDE_DISABLED,
+    /** Ban xem truoc de qua lau, du lieu co the da doi (H9). */
+    CLAUDE_PREVIEW_EXPIRED,
+    /** Het luot hoi Claude trong ngay (H9). */
+    CLAUDE_DAILY_LIMIT
 }

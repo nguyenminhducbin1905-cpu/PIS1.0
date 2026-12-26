@@ -1,5 +1,6 @@
 # Bi mat - khong commit
 .env
+worker.env
 
 # File tam cua Office
 ~$*

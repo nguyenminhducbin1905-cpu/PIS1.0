@@ -9,7 +9,7 @@ Hệ thống quản lý mục tiêu, dự án, công việc và lịch trình c�
 * **Xác thực:** Spring Security + JWT ký HS256, dùng module OAuth2 Resource Server của Spring (không thêm thư viện JWT riêng)
 * **Tài liệu API:** springdoc-openapi (Swagger UI), chỉ bật khi chạy profile `dev`
 * **Frontend:** React 19, TypeScript, Vite 8, Tailwind 4, shadcn/ui; React Router 8 và TanStack Query 5 (đã cài, sẽ nối vào giao diện ở bước sau); kiểu dữ liệu API sinh bằng `openapi-typescript`
-* **AI worker (PIS 2.0):** Python 3.14, FastAPI, chạy trong container riêng (xem mục [Worker AI](#worker-ai-pis-20))
+* **AI worker (PIS 2.0):** Python 3.14, FastAPI, thư viện `anthropic` để gọi Claude, chạy trong container riêng (xem mục [Worker AI](#worker-ai-pis-20))
 * **Bản chạy thật:** một cổng, Spring Boot trả luôn giao diện React; đóng gói bằng `Dockerfile` nhiều tầng (Node 24.11.0, JDK 21, JRE 21)
 * **Sao lưu:** `pg_dump` hằng đêm, mã hóa bằng age (khóa hậu lượng tử), lưu lên Backblaze B2 bằng rclone; healthchecks.io theo dõi backup và máy chủ, báo qua Telegram (xem mục [Backup](#backup))
 * **Quản trị CSDL (tùy chọn):** pgAdmin 4
@@ -24,13 +24,14 @@ Hệ thống quản lý mục tiêu, dự án, công việc và lịch trình c�
 ## 🗺️ Kiến trúc miền nghiệp vụ (Domain Map)
 Hệ thống chia thành 2 phân hệ: Quản lý công việc (`core_work`) và Lịch & Nhắc nhở (`calendar_reminder`).
 
-CSDL có hai schema: `core` (10 bảng của PIS 1.0) và `ai` (3 bảng của PIS 2.0, SRS mục H):
+CSDL có hai schema: `core` (10 bảng của PIS 1.0) và `ai` (4 bảng của PIS 2.0, SRS mục H):
 
 | Bảng (schema `ai`) | Vai trò |
 |---|---|
 | `ai_log` | Nhật ký mỗi câu hỏi có gọi AI: kết cục, hàm, số token, thời gian. Không có nội dung câu hỏi (H11) |
 | `memory` | Những điều chủ muốn trợ lý nhớ lâu dài. Chỉ chủ thêm, sửa, xóa; AI chỉ đọc (H12) |
 | `embedding` | Vector của mỗi task, sự kiện và Memory để tìm theo nghĩa. Tạo lại được từ dữ liệu gốc, nên không có trong file xuất (H5) |
+| `claude_request` | Mỗi dòng là một lần Hỏi Claude: câu hỏi, đúng phần đã gửi, câu trả lời, số token và chi phí, hoặc lý do hỏng (H9) |
 
 ## 📊 Sơ đồ quan hệ thực thể (Physical ERD)
 Cấu trúc 10 bảng dữ liệu, đầy đủ khóa chính, khóa ngoại, quy tắc xóa (`CASCADE`, `SET NULL`), ràng buộc `CHECK` và chỉ mục:
@@ -58,7 +59,7 @@ Quy tắc xóa khóa ngoại (đủ 15 khóa, xem bảng trong `DocumentTestData
   * `auth/`: đăng nhập (`AuthController`, `TokenService`, `AdminSeeder`, `LoginRequest`, `LoginResponse`).
   * `user/`: entity `AppUser` (có `timezone`, chỉ đọc), `AppUserRepository`, `AccountTimeZone` (múi giờ tài khoản đang đăng nhập).
   * `instance/`: tên môi trường đang chạy (`InstanceName`) và `GET /api/instance` (xem [Tên môi trường](#tên-môi-trường)).
-  * `ai/`: trang Trợ lý: đọc câu hỏi, tìm kiếm, trả lời (xem mục [API Trợ lý](#api-trợ-lý-pis-20)); `memory/`: thêm, sửa, xóa Memory.
+  * `ai/`: trang Trợ lý: đọc câu hỏi, tìm kiếm, trả lời (xem mục [API Trợ lý](#api-trợ-lý-pis-20)), và nút [Hỏi Claude](#hỏi-claude-pis-20); `memory/`: thêm, sửa, xóa Memory.
   * `event/`: Calendar Event (`CalendarEvent`, `EventService`, `EventController`, `EventRequest`, `EventResponse`, các `Agenda*Response`), `EventTimes` (nơi **duy nhất** quy đổi giờ địa phương và trải sự kiện ra từng ngày, lớp thuần).
   * `tag/`: CRUD Tag (`Tag`, `TagRepository`, `TagService`, `TagController`, `TagRequest`, `TagResponse`).
   * `telegram/`: bot Telegram: ba lệnh `/homnay`, `/tre`, `/tuan`, câu xã giao, tin buổi sáng, và chuyển câu hỏi cho AI (xem mục [Lệnh Telegram](#lệnh-telegram)).
@@ -70,7 +71,7 @@ Quy tắc xóa khóa ngoại (đủ 15 khóa, xem bảng trong `DocumentTestData
   * `docs/OpenApiConfig.java`: thông tin tài liệu API và nút Authorize (bearer JWT) của Swagger UI.
   * `backend/src/main/resources/application-dev.properties`: chỉ nạp ở profile `dev`, bật tài liệu API; `application-exp.properties`: chỉ nạp ở profile `exp`, bản chạy thực nghiệm với dữ liệu tự bịa; `application-c2.properties`: nạp thêm khi đo cấu hình C2 của khóa luận (`exp,c2`), cổng 8081 (xem `experiment/README.md`).
   * `backend/src/main/resources/application.properties`: cấu hình datasource, Flyway, xác thực.
-  * `backend/src/main/resources/db/migration/`: **nguồn chuẩn** của cấu trúc CSDL. `V1__init.sql` (10 bảng, khóa ngoại, chỉ mục, `CHECK`), `V2__task_state_guards.sql` (`task.cancelled_at` và `CHECK` nối trạng thái với mốc thời gian), `V3__goal_project_completed_at.sql` (`completed_at` của Goal và Project), `V4__reschedule_history_changed.sql` (không ghi dòng dời hạn không đổi gì), `V5__calendar_event_all_day_check.sql` (sự kiện cả ngày dài ít nhất một ngày), `V6__reminder_delivery.sql` (trạng thái gửi của nhắc việc: `SKIPPED`, số lần thử, lúc thử tiếp, lúc xong, lý do bỏ qua), `V7__reminder_before_due.sql` (nhắc tự động trước hạn: `minutes_before_due`, mỗi task tối đa một; tạo sẵn cho task đang mở có hạn còn hơn 60 phút), `V8__notification_type.sql` (loại tin trong nhật ký gửi: nhắc việc hoặc tin buổi sáng), `V9__ai_log.sql` (nhật ký hỏi AI, bảng đầu tiên của schema `ai`), `V10__memory_and_embedding.sql` (Memory và vector).
+  * `backend/src/main/resources/db/migration/`: **nguồn chuẩn** của cấu trúc CSDL. `V1__init.sql` (10 bảng, khóa ngoại, chỉ mục, `CHECK`), `V2__task_state_guards.sql` (`task.cancelled_at` và `CHECK` nối trạng thái với mốc thời gian), `V3__goal_project_completed_at.sql` (`completed_at` của Goal và Project), `V4__reschedule_history_changed.sql` (không ghi dòng dời hạn không đổi gì), `V5__calendar_event_all_day_check.sql` (sự kiện cả ngày dài ít nhất một ngày), `V6__reminder_delivery.sql` (trạng thái gửi của nhắc việc: `SKIPPED`, số lần thử, lúc thử tiếp, lúc xong, lý do bỏ qua), `V7__reminder_before_due.sql` (nhắc tự động trước hạn: `minutes_before_due`, mỗi task tối đa một; tạo sẵn cho task đang mở có hạn còn hơn 60 phút), `V8__notification_type.sql` (loại tin trong nhật ký gửi: nhắc việc hoặc tin buổi sáng), `V9__ai_log.sql` (nhật ký hỏi AI, bảng đầu tiên của schema `ai`), `V10__memory_and_embedding.sql` (Memory và vector), `V11__claude_request.sql` (các lần Hỏi Claude).
 * `frontend/`: giao diện React (Vite, TypeScript, Tailwind, shadcn).
   * `vite.config.ts`: cấu hình Vite, gồm proxy `/api` sang backend khi chạy dev.
   * `src/lib/api/schema.d.ts`: kiểu dữ liệu API **do máy sinh** (`npm run gen:api`), không sửa tay.
@@ -78,14 +79,15 @@ Quy tắc xóa khóa ngoại (đủ 15 khóa, xem bảng trong `DocumentTestData
   * `src/lib/auth/token-store.ts`: giữ JWT trong `localStorage` (khóa `pis.accessToken`).
   * `src/features/auth/`, `src/features/tag/`, `src/features/goal/`, `src/features/project/`, `src/features/task/`, `src/features/event/`, `src/features/today/`, `src/features/assistant/`, `src/features/data/`: trang đăng nhập, Tag, Goal, Project, Task, Lịch, Hôm nay, Trợ lý, Dữ liệu, chia thư mục theo tính năng giống backend; `src/features/instance/` là nhãn tên môi trường; `src/features/work/` chứa phần dùng chung của Goal và Project (biểu mẫu, nhãn trạng thái, thanh tiến độ, nhóm nút hành động, làm mới chéo ba danh sách); `src/components/layout/app-layout.tsx` là khung chung có điều hướng và nút Đăng xuất.
 * `db/init/01-init-schemas.sql`: Docker chạy một lần khi tạo volume mới, để tạo schema `core`, `ai` và extension `vector`; `db/init/02-create-test-db.sql` tạo database riêng cho test `pis_test` (cùng cấu trúc khởi tạo).
-* `worker/`: AI worker (FastAPI): `app/main.py` (các đường gọi), `app/slip.py` (điền phiếu), `app/answer.py` (trả lời từ các đoạn tìm được), `app/ollama.py` (gọi Ollama), `app/prompt.py` và `app/prompts/` (lời nhắc), `tests/`, `requirements*.in` (thư viện cần dùng), `requirements*.txt` (bản đã ghim kèm mã băm, do máy sinh), `Dockerfile` (xem mục [Worker AI](#worker-ai-pis-20)).
+* `worker/`: AI worker (FastAPI): `app/main.py` (các đường gọi), `app/slip.py` (điền phiếu), `app/answer.py` (trả lời từ các đoạn tìm được), `app/ollama.py` (gọi Ollama), `app/claude.py` (gọi Claude), `app/prompt.py` và `app/prompts/` (lời nhắc), `tests/`, `requirements*.in` (thư viện cần dùng), `requirements*.txt` (bản đã ghim kèm mã băm, do máy sinh), `Dockerfile` (xem mục [Worker AI](#worker-ai-pis-20)).
 * `docker-compose.yaml`: dựng PostgreSQL (container `pis_postgres`, cổng máy chủ `5433`) và worker AI (`pis_worker`, cổng `8000`, chỉ nghe ở chính máy này).
-* `Dockerfile`, `.dockerignore`: đóng gói bản chạy một cổng (giao diện nằm trong jar); `.dockerignore` chặn `.env` ở mọi cấp thư mục.
+* `Dockerfile`, `.dockerignore`: đóng gói bản chạy một cổng (giao diện nằm trong jar); `.dockerignore` chặn `.env` ở mọi cấp thư mục, và `worker.env`.
 * `deploy/`: phát hành lên máy chủ (xem mục [Phát hành lên máy chủ](#phát-hành-lên-máy-chủ)). `docker-compose.prod.yml` (compose bản thật), `release.ps1` (chạy trên laptop hoặc PC), `remote-release.sh` (chạy trên máy chủ, do `release.ps1` chép lên và gọi), `common.ps1` (hàm dùng chung của các script PowerShell), `restore-drill.ps1` (diễn tập khôi phục trên laptop), `backup/` (script sao lưu và heartbeat, 5 unit systemd, luật lifecycle B2, mẫu `backup.env`, khóa công khai age, `test/` với các lệnh giả lập).
 * `.gitattributes`: file `.sh`, `.service`, `.timer` và mọi file trong `deploy/backup/` luôn xuống dòng LF (CRLF làm bash và systemd đọc sai).
 * `.env.example`: mẫu biến môi trường; sao chép thành `.env` (file `.env` không được commit).
+* `worker.env.example`: mẫu file khóa Claude; sao chép thành `worker.env` khi muốn dùng nút [Hỏi Claude](#hỏi-claude-pis-20) (file `worker.env` không được commit).
 * `DocumentTestDatabase/`: tài liệu thiết kế.
-  * `PIS_Logical_ERD.dbml`: mã nguồn sơ đồ DBML dùng trên dbdiagram.io (schema `core`, khớp các migration V1 đến V8).
+  * `PIS_Logical_ERD.dbml`: mã nguồn sơ đồ DBML dùng trên dbdiagram.io (schema `core` và `ai`, khớp các migration V1 đến V11).
   * `SRS_A3-A5_cap_nhat.md`: bản chữ cập nhật SRS (A2 đến A5): quy tắc xóa đủ 12 khóa ngoại, Inbox, luật trạng thái, tiến độ, dời hạn (R1 đến R12) để dán vào `PIS.docx` và file xlsx.
   * `Init.sql`: bản SQL xuất ban đầu từ dbdiagram.io (thiết kế cũ, 13 bảng, tên bảng viết hoa, chưa tách schema). Đã ghi chú lỗi thời ở đầu file; chỉ để tham khảo, **không chạy tay**.
 * `experiment/`: dữ liệu tự bịa, câu hỏi, cách chấm và script đo cho thực nghiệm PIS 2.0 (xem `experiment/README.md`). Không chứa dữ liệu thật, không nằm trong image.
@@ -346,7 +348,7 @@ Tin từ `chat_id` lạ không có trả lời; log ghi `Bo qua tin Telegram tu 
 
 **Câu xã giao.** Bot nói giọng quản gia, xưng "tôi" và gọi "cậu chủ". Nhắn "chào", "cảm ơn", "ngủ ngon", "khỏe không", "mệt quá", "xong rồi"... thì Java trả lời bằng câu soạn sẵn kèm số liệu thật, không có AI. Cả tin phải là câu xã giao: "chào, mai có gì không" là câu hỏi, bot chuyển cho AI. Thêm câu để nhận ở `SmallTalk`, sửa câu trả lời ở `ButlerMessages`, rồi thêm ví dụ vào hai test cùng tên.
 
-**Hỏi AI.** Câu bình thường, như "mai có gì không" hay "gửi xe công ty tầng nào", thì `ai/TelegramQuestions` hỏi đúng `ChatService` của trang Trợ lý rồi viết thành một tin: cùng luật, cùng giới hạn, cùng nhật ký. Mục "Dựa vào" chép nguyên văn Memory, còn task và sự kiện chỉ ghi tên, vì tin nằm trên máy chủ của Telegram. "Nhớ giúp tôi là…" thì bot nhờ làm trên trang Trợ lý. AI nghỉ thì bot nói rõ, ba lệnh vẫn chạy. Lệnh gõ sai và ảnh thì bot nói chưa hiểu.
+**Hỏi AI.** Câu bình thường, như "mai có gì không" hay "gửi xe công ty tầng nào", thì `ai/TelegramQuestions` hỏi đúng `ChatService` của trang Trợ lý rồi viết thành một tin: cùng luật, cùng giới hạn, cùng nhật ký. Mục "Dựa vào" chép nguyên văn Memory, còn task và sự kiện chỉ ghi tên, vì tin nằm trên máy chủ của Telegram. "Nhớ giúp tôi là…" thì bot nhờ làm trên trang Trợ lý. AI nghỉ thì bot nói rõ, ba lệnh vẫn chạy. Lệnh gõ sai và ảnh thì bot nói chưa hiểu. Muốn hỏi Claude thì mở trang Trợ lý.
 
 **Tin buổi sáng.** Mỗi ngày lúc 07:00 bot tự gửi sự kiện, việc đến hạn, việc đang làm và số việc trễ. Máy bật muộn thì gửi bù tới trước 12:00; gửi lỗi thì 15 phút sau thử lại. Đổi giờ: thêm `APP_DAILY_BRIEF_AT=06:30` vào `app.env` rồi khởi động lại app. Tắt: `APP_DAILY_BRIEF_AT=` (để trống). `DailyBriefScheduler` chạy cùng bộ lập lịch nhắc việc và gọi `DailyBrief` mỗi phút; mỗi lần thử ghi một dòng `notification_log` loại `DAILY_BRIEF`.
 
@@ -378,7 +380,7 @@ Luật ở mục **D1 đến D14** của `DocumentTestDatabase/SRS_A3-A5_cap_nha
 
 Mã ở `backend/.../data/`. `DataTables` là danh sách bảng **duy nhất** (theo thứ tự khóa ngoại, kèm danh sách cột cho phép và loại trừ của `app_user`); xuất, tóm tắt và xóa đều đọc nó. `DataTablesCatalogTest` so danh sách với CSDL thật: thêm bảng (ở `core` hay `ai`), thêm cột vào `app_user`, đổi tên cột hay đặt bảng sai thứ tự khóa ngoại thì test đỏ. `DataExportService` đọc mọi bảng trong một transaction REPEATABLE READ và **từ chối chạy** nếu bị gọi bên trong một transaction khác (lúc đó Spring bỏ qua mức cô lập đã khai). Giá trị kiểu chưa biết (mảng, `jsonb`, `vector`...) làm xuất báo lỗi thay vì đoán cách ghi (`ExportValues`). Vì lý do trên, `DataControllerTest` **không** chạy trong transaction rollback như các test khác: nó ghi dữ liệu mẫu thật vào `pis_test` và xóa theo id ở cuối mỗi test.
 
-`DataWipeService` kiểm theo thứ tự: đang tắt (409, trước cả mật khẩu), sai tên môi trường, sai mật khẩu (400; mỗi lần sai ghi một dòng `WARN`, không ghi nội dung đã gõ). Rồi xóa 10 bảng nhóm Dữ liệu trong một transaction theo thứ tự ngược khóa ngoại, ghi một dòng log số dòng đã xóa. `recheckAfterSeconds` tính từ thời gian chờ tối đa của một lần gửi Telegram (`TelegramNotificationSender.maxAttemptDuration()`) cộng 5 giây, hiện là 20. `DataWipeControllerTest` chạy trong transaction rollback như thường (xóa xong vẫn trả lại dữ liệu của `pis_test`); trường hợp đang tắt và thứ tự kiểm nằm ở `DataWipeServiceTest`, không cần CSDL.
+`DataWipeService` kiểm theo thứ tự: đang tắt (409, trước cả mật khẩu), sai tên môi trường, sai mật khẩu (400; mỗi lần sai ghi một dòng `WARN`, không ghi nội dung đã gõ). Rồi xóa các bảng nhóm Dữ liệu trong một transaction theo thứ tự ngược khóa ngoại, ghi một dòng log số dòng đã xóa. `recheckAfterSeconds` tính từ thời gian chờ tối đa của một lần gửi Telegram (`TelegramNotificationSender.maxAttemptDuration()`) cộng 5 giây, hiện là 20. `DataWipeControllerTest` chạy trong transaction rollback như thường (xóa xong vẫn trả lại dữ liệu của `pis_test`); trường hợp đang tắt và thứ tự kiểm nằm ở `DataWipeServiceTest`, không cần CSDL.
 
 | Method | Đường dẫn | Kết quả |
 |---|---|---|
@@ -421,6 +423,51 @@ Hỏi bằng câu bình thường về việc, lịch, số liệu và những �
 docker exec -it pis_postgres psql -U pis_user -d pis_db -c "SELECT asked_at, outcome, functions, model_calls, tokens_in, tokens_out, duration_ms FROM ai.ai_log ORDER BY ai_log_id DESC LIMIT 20;"
 ```
 
+### Hỏi Claude (PIS 2.0)
+Dành cho việc khó: xếp lại lịch, chia nhỏ việc lớn, tìm vì sao hay trễ. Claude chỉ được gọi khi bạn bấm nút, và chỉ nhận đúng bản bạn vừa xem trước rồi đồng ý. Luật ở mục **H9** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`.
+
+**Mỗi lần gửi mất tiền thật**, nên nút này mặc định tắt và không ai gọi Claude thật để thử: mọi test dùng một Claude giả. Mười việc khó đo ở bước 3 tốn từ 0,015 đến 0,065 USD mỗi việc, trung bình 0,034 USD. Trần của một lần là khoảng 0,10 USD, và màn xem trước ghi mức cao nhất của đúng lần đó.
+
+**Xem thử màn hình mà không mất tiền:** thêm `APP_CLAUDE_ENABLED=true` vào `.env` nhưng chưa tạo `worker.env`. Soạn và xem trước chạy như thật; bấm gửi thì worker báo thiếu khóa, không có gì ra khỏi máy.
+
+**Bật trên laptop**, ở thư mục gốc:
+1. Lấy khóa ở Claude Console, mục API keys. Ở đó đặt luôn giới hạn chi tiêu tháng và để tắt tự nạp tiền.
+2. Tạo `worker.env` rồi dán khóa ngay sau dấu `=`, không dấu nháy, không khoảng trắng:
+   ```powershell
+   Copy-Item worker.env.example worker.env
+   notepad worker.env
+   docker compose up -d --build worker
+   ```
+3. Thêm `APP_CLAUDE_ENABLED=true` vào `.env` rồi khởi động lại backend.
+
+**Bật trên máy chủ**, sau khi đã phát hành bản có nút này (trong `ssh pis`):
+```bash
+cd ~/pis
+umask 077
+nano worker.env            # một dòng: ANTHROPIC_API_KEY=<khóa>
+nano app.env               # thêm một dòng: APP_CLAUDE_ENABLED=true
+sudo docker compose up -d
+```
+Muốn tắt thì bỏ dòng `APP_CLAUDE_ENABLED=true` rồi chạy lại dòng cuối; các câu trả lời cũ vẫn còn. Đổi khóa thì sửa `worker.env` rồi `docker compose up -d worker`. Đừng dùng `docker compose restart`: lệnh đó giữ nguyên khóa cũ. Lộ khóa thì thu hồi ngay ở Claude Console.
+
+| Method | Đường dẫn | Kết quả |
+|---|---|---|
+| `GET` | `/api/ai/claude-requests` | `enabled`, `sendsLeft` (số lượt còn lại hôm nay), `requests` (20 lần gửi gần nhất, kèm câu trả lời) |
+| `POST` | `/api/ai/claude-requests` | Body: `question` (tối đa 2.000 ký tự), `projectId` (rỗng là mọi Project), sáu công tắc `openTasks`, `finishedTasks`, `calendar`, `taskDescriptions`, `rescheduleReasons`, `eventDetails`, và `memoryIds`. 201: bản xem trước, **chưa gửi gì**. Thiếu một công tắc là 400: máy chủ không đoán bạn có cho xem hay không |
+| `POST` | `/api/ai/claude-requests/{id}/send` | Body `removedLines`: số thứ tự (từ 0) các dòng của `context` mà bạn bỏ. 202: bắt đầu gửi. 409 kèm `code`: `CLAUDE_DISABLED`, `CLAUDE_DAILY_LIMIT`, `CLAUDE_PREVIEW_EXPIRED` |
+| `GET` | `/api/ai/claude-requests/{id}` | `status` (`DRAFT`, `SENDING`, `DONE`, `FAILED`), câu trả lời hoặc `failure`. Giao diện hỏi lại mỗi 2 giây trong lúc chờ |
+| `DELETE` | `/api/ai/claude-requests/{id}` | 204: hủy bản xem trước, hoặc xóa một lần đã gửi |
+
+**Một lần gửi đi qua** (gói `ai/`):
+1. `ClaudeContext` dựng phần dữ liệu, mỗi việc, sự kiện, Memory một dòng. Đây là **nơi duy nhất** quyết định cái gì được ra khỏi nhà; muốn gửi thêm một trường thì sửa ở đây, sửa bảng của H9 và `ClaudePreviewTest`.
+2. `ClaudeService` là **đường duy nhất** tới Claude: kiểm nút đang bật, bản chưa quá 15 phút, còn lượt; bỏ các dòng bạn bỏ tích; rồi đổi `DRAFT` thành `SENDING` bằng một câu `UPDATE`, nên bấm đúp cũng chỉ gửi một lần. Nó chờ ở một luồng riêng và không giữ kết nối CSDL.
+3. Worker (`app/claude.py`) gọi Claude đúng một lần, không thêm lời nhắc, tối đa 3 phút. Mọi kiểu hỏng về Java thành một lý do trong `ClaudeFailure`.
+4. Trang Trợ lý hiện câu trả lời bằng `components/ui/markdown.tsx`.
+
+Mô hình, giá và các trần nằm ở `app.claude.*` trong `application.properties`. Đổi mô hình thì đổi cả giá. Giao diện ở `frontend/src/features/assistant/claude-*`, phần Claude của trang là `/assistant?view=claude`; câu báo cho từng lý do hỏng ở `claude-view.ts`.
+
+**Test:** `ClaudePreviewTest` (cái gì được gửi, cái gì không), `ClaudeSendTest` (gửi đúng một lần, mọi kiểu hỏng), `ClaudeSwitchedOffTest`, và `worker/tests/test_claude.py` với một Claude giả trên localhost.
+
 ### Chạy frontend
 Dùng Node **24.11.0**, cùng bản với `Dockerfile` (tối thiểu 22.22.0 do React Router 8). Nâng Node ở máy dev thì sửa dòng `FROM node:...` trong `Dockerfile` cùng lúc. Các lệnh chạy trong thư mục `frontend/`.
 ```powershell
@@ -441,7 +488,7 @@ npm run dev
 
 * **Bộ màu** ở `frontend/src/index.css` (biến CSS của shadcn): nền trang `#F4F4F2`, thẻ trắng, nút chính xanh rêu `#0B1F0A`, header là dải màu `#0B1F0A` sang `#2E6B0F`, điểm nhấn `#A8D05A` (luôn đi với chữ tối), thẻ nổi bật `#111111`. Các màu thương hiệu dùng qua lớp Tailwind `brand-950`, `brand-700`, `brand-300`, `surface-strong`. **Chỉ có giao diện sáng**: bỏ `ThemeProvider` (trước đây tự theo chế độ tối của máy và phím `d`), vì bộ màu mới chưa có bản tối.
 * **Khung trang** (`components/layout/app-layout.tsx`): header xanh, cạnh chữ PIS có nhãn [tên môi trường](#tên-môi-trường) khi không phải máy chủ (`features/instance/instance-pill.tsx`), menu dạng viên thuốc theo thứ tự dùng nhiều (Hôm nay, Trợ lý, Task, Lịch, Thống kê, Goal, Project, Tag, Dữ liệu); trên điện thoại menu cuộn ngang và tự đưa tab đang chọn vào giữa. Header rộng `6xl` ở mọi trang, để đủ chỗ cho chín tab và tab không nhảy chỗ khi đổi trang. Phần nội dung có hai cỡ: **rộng** `6xl` cho Hôm nay, Task, Lịch, Thống kê; **hẹp** `3xl` cho Trợ lý, Goal, Project, Tag, Dữ liệu (danh sách và form dễ đọc hơn khi không quá dài dòng).
-* **Component dùng chung** ở `components/ui/`: nút bo tròn dạng viên thuốc (`button.tsx`); `Pill` là nhãn trạng thái pastel kèm chữ, mọi nhãn trạng thái và ưu tiên (`features/work/status-badge.tsx`, `features/task/task-badges.tsx`) đều gọi nó; `CreatePanel` là khung gập "Thêm ..." **duy nhất** cho Task, Goal, Project, Tag (Tag mở sẵn để nhập nhanh); `Card` là thẻ Bento (trắng hoặc đen); `Menu` là menu thả xuống dùng chung ("Thêm ▾" của task, "Tạo mới" của trang Hôm nay). Chấm màu Tag có viền mảnh để màu rất nhạt vẫn thấy.
+* **Component dùng chung** ở `components/ui/`: nút bo tròn dạng viên thuốc (`button.tsx`); `Pill` là nhãn trạng thái pastel kèm chữ, mọi nhãn trạng thái và ưu tiên (`features/work/status-badge.tsx`, `features/task/task-badges.tsx`) đều gọi nó; `CreatePanel` là khung gập "Thêm ..." **duy nhất** cho Task, Goal, Project, Tag (Tag mở sẵn để nhập nhanh); `Card` là thẻ Bento (trắng hoặc đen); `Menu` là menu thả xuống dùng chung ("Thêm ▾" của task, "Tạo mới" của trang Hôm nay); `Markdown` hiện chữ do Claude viết (bảng, danh sách, chữ đậm): thư viện `marked` chỉ đọc cấu trúc, React vẽ ra, nên HTML, link và ảnh trong chữ hiện nguyên văn chứ không chạy. Chấm màu Tag có viền mảnh để màu rất nhạt vẫn thấy.
 * **Tương phản** (WCAG, mức AA cho chữ thường là 4,5:1), tính bằng công thức độ sáng tương đối trước khi chốt màu:
 
 | Cặp chữ / nền | Tỷ lệ |
@@ -473,7 +520,7 @@ Test dùng **database riêng `pis_test`** trong cùng container, không bao gi�
   docker exec -it pis_postgres psql -U pis_user -d pis_db -c "CREATE DATABASE pis_test;"
   docker exec -it pis_postgres psql -U pis_user -d pis_test -c "CREATE SCHEMA IF NOT EXISTS core; CREATE SCHEMA IF NOT EXISTS ai; CREATE EXTENSION IF NOT EXISTS vector;"
   ```
-  Lần test đầu tiên, Flyway tự chạy `V1` đến `V9` trên `pis_test` và `AdminSeeder` tạo tài khoản chủ trong đó. Muốn làm sạch thì `DROP DATABASE pis_test;` rồi tạo lại; việc này không đụng `pis_db`.
+  Lần test đầu tiên, Flyway tự chạy mọi migration trên `pis_test` và `AdminSeeder` tạo tài khoản chủ trong đó. Muốn làm sạch thì `DROP DATABASE pis_test;` rồi tạo lại; việc này không đụng `pis_db`.
 * Docker Postgres phải chạy trước khi test (container `pis_postgres` ở trạng thái `healthy`).
 * `.env` phải có đủ ba biến xác thực (tên và mật khẩu không được trống). Test đăng nhập dùng chính tên và mật khẩu đó trên `pis_test`.
 * `TagControllerTest` chạy trong một transaction của test và tự rollback sau mỗi ca. Test dùng chung hàm đăng nhập ở `src/test/.../support/TestAuth.java`; test controller mới sau này dùng lại nó. `GoalControllerTest` và `ProjectControllerTest` cũng chạy trong transaction và rollback; `ProgressCalculatorTest`, `WorkStatusRulesTest`, `TaskStateRulesTest`, `BlockingRulesTest` và `EventTimesTest` (bộ test biên múi giờ của lịch) là test thuần, không dùng Spring hay CSDL; `TaskControllerTest`, `TaskBlockingControllerTest` và `EventControllerTest` chạy trong transaction và rollback như các test controller khác (hàm gọi API dùng chung ở `support/ApiCalls.java`).
@@ -481,8 +528,8 @@ Test dùng **database riêng `pis_test`** trong cùng container, không bao gi�
 * **Đặc tả chạy được của schema:** `schema/SchemaCheckConstraintsTest` ghi thẳng bằng SQL (không qua service) để chứng minh DB tự từ chối dữ liệu sai: mỗi CHECK và UNIQUE có một ca sai (kiểm mã lỗi PostgreSQL và **tên** ràng buộc) và các dòng hợp lệ ở biên. Một ca đọc danh mục `pg_constraint` và `pg_index` (chỉ mục duy nhất có điều kiện): thêm CHECK hoặc UNIQUE mới trong migration mà chưa viết đặc tả thì test đỏ. `schema/ForeignKeyDeleteRulesTest` làm tương tự cho **12 quy tắc `ON DELETE`**: mỗi quy tắc một ca (xóa dòng cha bằng SQL rồi kiểm dòng con bị xóa theo hay chỉ mất liên kết), một ca dây chuyền (xóa task cha kéo theo subtask và nhắc việc của nó, nhật ký gửi vẫn còn), và một ca so kiểu xóa thật của từng khóa ngoại trong danh mục với bản đã chốt.
 * **Bản một cổng:** `web/SpaFallbackTest` kiểm đường của giao diện trả `index.html` không cần token, file thiếu trả 404 (không phải `index.html`), `/api/...` không token trả 401 và có token trả 404, phương thức khác `GET` ngoài `/api` trả 401, `GET /actuator/health` không token trả 200 chỉ có `status` (có token thấy `db`, `diskSpace`, không có `reminderScheduler` vì test tắt bộ lập lịch), các đường actuator khác trả 401, và header bộ nhớ đệm. `reminder/ReminderSchedulerHealthIndicatorTest` là test thuần của luật 5 phút. Giao diện trong test là file mẫu `src/test/resources/static/` (không vào jar thật). `web/ApiPathConventionTest` giữ quy ước mọi controller nằm dưới `/api`.
 * **Worker AI:** từ thư mục gốc, `docker build --target test worker` (mục [Worker AI](#worker-ai-pis-20)).
-* **Luật của bản thật:** `deploy/ProdComposeTest` đọc `deploy/docker-compose.prod.yml` và giữ các luật không được sai: chỉ `app` mở cổng và chỉ ở `127.0.0.1`, worker không chung mạng với `db` và không đọc `app.env`, `app` không chờ worker.
-* **Backup:** từ thư mục gốc, `docker run --rm -v "${PWD}:/w" -w /w ubuntu:24.04 bash deploy/backup/test/run-tests.sh` (34 kiểm tra) và `.../run-heartbeat-tests.sh` (9); kiểm `app.env` của bản thật: cùng lệnh `docker run` đó với `bash deploy/test/run-app-env-tests.sh` (19). `docker`, `rclone`, `age`, `curl`, `date` là lệnh giả lập trong `deploy/backup/test/stubs/`, không chạm tới B2 hay healthchecks thật; `stubs/rclone` từ chối `copyto` thiếu `--no-check-dest`, giống B2 thật với khóa không có quyền đọc.
+* **Luật của bản thật:** `deploy/ProdComposeTest` đọc `deploy/docker-compose.prod.yml` và giữ các luật không được sai: chỉ `app` mở cổng và chỉ ở `127.0.0.1`, worker không chung mạng với `db` và không đọc `app.env`, chỉ worker đọc `worker.env`, `app` không chờ worker.
+* **Backup:** từ thư mục gốc, `docker run --rm -v "${PWD}:/w" -w /w ubuntu:24.04 bash deploy/backup/test/run-tests.sh` (34 kiểm tra) và `.../run-heartbeat-tests.sh` (9); kiểm `app.env` và `worker.env` của bản thật: cùng lệnh `docker run` đó với `bash deploy/test/run-app-env-tests.sh` (33). `docker`, `rclone`, `age`, `curl`, `date` là lệnh giả lập trong `deploy/backup/test/stubs/`, không chạm tới B2 hay healthchecks thật; `stubs/rclone` từ chối `copyto` thiếu `--no-check-dest`, giống B2 thật với khóa không có quyền đọc.
 * **Phiên bản Java:** `mvnw` chạy bằng JDK khác 21 thì dừng ngay (`maven-enforcer-plugin`). Kiểm tra JDK Maven đang dùng: `.\mvnw.cmd -v`. Đổi `JAVA_HOME` xong phải mở lại terminal (và IntelliJ), vì cửa sổ cũ giữ giá trị cũ.
 * Chạy lệnh trong thư mục `backend/` (nơi có `pom.xml`) để ứng dụng tìm thấy `../.env`.
 * Lệnh test:
@@ -529,6 +576,7 @@ Máy chủ là máy ảo Ubuntu (Hyper-V trên máy bàn), vào bằng `ssh pis`
 | `docker-compose.yml` | Script, mỗi lần phát hành | Chép từ `deploy/docker-compose.prod.yml`. **Không sửa tay** trên máy chủ |
 | `.env` | Script | Chỉ có `PIS_VERSION=...`; Compose tự đọc, nên mọi lệnh `docker compose` gõ tay đều đúng bản đang chạy |
 | `app.env` | **Bạn**, tạo một lần, quyền `600` | Bí mật; script không bao giờ ghi đè. `db` và `app` đọc qua `env_file`; worker không đọc file này |
+| `worker.env` | **Bạn**, chỉ khi dùng nút [Hỏi Claude](#hỏi-claude-pis-20), quyền `600` | Đúng một dòng, khóa Claude. Chỉ worker đọc. Không có file thì worker vẫn chạy |
 | `init/01-init-schemas.sql` | Script | Tạo schema `core`, `ai`, extension `vector` khi volume còn trống (giống CSDL dev; không có `pis_test`) |
 | `backups/` | Script | Bản dump trước mỗi lần phát hành, giữ 10 bản gần nhất; `compose-<bản cũ>.yml` để quay lui |
 | `incoming/` | `release.ps1` | File vừa chép lên; image `.tar` bị xóa sau khi nạp |
@@ -561,7 +609,7 @@ git tag v0.1.2            # HEAD phải có đúng một tag vX.Y.Z
 git push origin v0.1.2
 powershell -ExecutionPolicy Bypass -File .\deploy\release.ps1
 ```
-`release.ps1` từ chối chạy nếu HEAD không có tag hoặc phần đưa vào image (`frontend`, `backend`, `worker`, `deploy`, `db/init`, `Dockerfile`, `.dockerignore`) còn thay đổi chưa commit. Nó chạy `mvnw test`, `npm test`, `npm run lint`, test worker, `docker build` hai image `pis` và `pis-worker` cùng số phiên bản, `docker save -o` (không nối ống: PowerShell 5.1 làm hỏng dữ liệu nhị phân), `scp`, rồi `ssh -t pis` chạy `remote-release.sh`. Trước đó nó kiểm tra `deploy/backup/age-recipient.txt` chỉ chứa khóa công khai. File `.tar` trên laptop luôn được xóa, kể cả khi phát hành hỏng giữa chừng. Trên máy chủ, script: kiểm tra `app.env` (quyền 600, biến bắt buộc qua `check-app-env.sh`) và đồng hồ NTP; **dump CSDL bằng cấu hình cũ** (dump rỗng thì dừng; lần đầu bỏ qua); `docker load`; cất file compose cũ vào `backups/`; cài compose, `init/`, `.env` mới; bật `app` và chờ healthy tối đa 3 phút; bật worker (**hỏng thì chỉ cảnh báo**, phần còn lại vẫn lên bản mới); **cài backup và heartbeat rồi chạy thử một lần backup** (mục [Backup](#backup)); giữ 3 image mới nhất của mỗi loại và bản vừa chạy trước đó. Bạn sẽ được hỏi passphrase SSH ba lần (trừ khi bật `ssh-agent`) và mật khẩu sudo một lần. Chỉ đổi script phát hành cũng cần tag mới (bản vá, ví dụ `v0.1.1`).
+`release.ps1` từ chối chạy nếu HEAD không có tag hoặc phần đưa vào image (`frontend`, `backend`, `worker`, `deploy`, `db/init`, `Dockerfile`, `.dockerignore`) còn thay đổi chưa commit. Nó chạy `mvnw test`, `npm test`, `npm run lint`, test worker, `docker build` hai image `pis` và `pis-worker` cùng số phiên bản, `docker save -o` (không nối ống: PowerShell 5.1 làm hỏng dữ liệu nhị phân), `scp`, rồi `ssh -t pis` chạy `remote-release.sh`. Trước đó nó kiểm tra `deploy/backup/age-recipient.txt` chỉ chứa khóa công khai. File `.tar` trên laptop luôn được xóa, kể cả khi phát hành hỏng giữa chừng. Trên máy chủ, script: kiểm tra `app.env` và `worker.env` (quyền 600, nội dung qua `check-app-env.sh`) và đồng hồ NTP; **dump CSDL bằng cấu hình cũ** (dump rỗng thì dừng; lần đầu bỏ qua); `docker load`; cất file compose cũ vào `backups/`; cài compose, `init/`, `.env` mới; bật `app` và chờ healthy tối đa 3 phút; bật worker (**hỏng thì chỉ cảnh báo**, phần còn lại vẫn lên bản mới); **cài backup và heartbeat rồi chạy thử một lần backup** (mục [Backup](#backup)); giữ 3 image mới nhất của mỗi loại và bản vừa chạy trước đó. Bạn sẽ được hỏi passphrase SSH ba lần (trừ khi bật `ssh-agent`) và mật khẩu sudo một lần. Chỉ đổi script phát hành cũng cần tag mới (bản vá, ví dụ `v0.1.1`).
 
 **Quay lui** (làm tay; script in sẵn các lệnh này kèm tên bản cũ và file dump khi bản mới không healthy). Chỉ đổi image là chưa đủ nếu migration mới đã chạy, nên đường quay lui thật là image cũ, file compose cũ và bản dump ngay trước lần phát hành (dữ liệu nhập sau thời điểm dump sẽ mất). Phải trả lại cả file compose: v0.7.1 trở về trước chưa có worker, dùng compose mới thì Docker đi tìm image `pis-worker:0.7.1` không tồn tại và không bật gì cả:
 ```bash
@@ -586,7 +634,7 @@ sudo docker compose exec -T db rm -f /tmp/check.dump < /dev/null
 ```
 
 ### Worker AI (PIS 2.0)
-Worker là chương trình Python (FastAPI) chuyên gọi mô hình: Ollama, sau này cả Claude. Java gửi sang mọi thứ nó cần, nó trả kết quả và không lưu gì (SRS H10).
+Worker là chương trình Python (FastAPI) chuyên gọi mô hình: Ollama và Claude. Java gửi sang mọi thứ nó cần, nó trả kết quả và không lưu gì (SRS H10).
 
 | Đường dẫn | Việc |
 |---|---|
@@ -594,11 +642,13 @@ Worker là chương trình Python (FastAPI) chuyên gọi mô hình: Ollama, sau
 | `POST /internal/route` | Điền phiếu cho một câu hỏi. 503: không nối được Ollama; 504: quá giờ; 502: Ollama báo lỗi |
 | `POST /internal/embeddings` | Đổi các đoạn chữ thành vector bằng `bge-m3`. Lỗi như trên |
 | `POST /internal/answer` | Trả lời một câu hỏi chỉ bằng các đoạn được đưa (`answer`). Không đoạn nào có điều được hỏi thì `answer` là câu "Không biết: PIS chưa có dữ liệu này". Lỗi như trên |
+| `POST /internal/claude` | Hỏi Claude đúng một lần ([Hỏi Claude](#hỏi-claude-pis-20)). Luôn trả 200: hoặc `answer`, hoặc `failure` kèm lý do |
 
 | Biến | Laptop | Máy chủ |
 |---|---|---|
 | `OLLAMA_URL` | `http://host.docker.internal:11434`: cổng 11434 của chính laptop, nối sang máy bàn bằng đường hầm SSH | `http://10.0.0.1:11434`: gọi thẳng máy bàn qua mạng riêng |
 | `AI_MODEL` | mặc định `qwen3.5:4b`; đổi thì sửa theo `app.ai.min-similarity` | như laptop |
+| `ANTHROPIC_API_KEY` | trong `worker.env`, chỉ khi dùng nút Hỏi Claude | như laptop |
 
 Hai file Compose đã đặt sẵn `OLLAMA_URL`. App tìm worker qua `APP_AI_WORKER_URL`: laptop mặc định `http://127.0.0.1:8000`, máy chủ đặt trong `docker-compose.prod.yml`.
 
@@ -615,7 +665,7 @@ Xong thì `docker compose stop worker` và đóng cửa sổ đường hầm. C�
 
 **Test:** `docker build --target test worker`, chạy trong image bằng đúng các thư viện đã ghim. `release.ps1` tự chạy lệnh này trước khi build.
 
-**Thư viện** ghim cả phiên bản lẫn mã băm, vì worker sẽ giữ khóa Claude: gói tải về khác mã băm đã ghi thì build dừng. Thêm thư viện thì sửa `requirements.in` (chạy thật) hoặc `requirements-dev.in` (chỉ để test), rồi ghim lại:
+**Thư viện** ghim cả phiên bản lẫn mã băm, vì worker giữ khóa Claude: gói tải về khác mã băm đã ghi thì build dừng. Thêm thư viện thì sửa `requirements.in` (chạy thật) hoặc `requirements-dev.in` (chỉ để test), rồi ghim lại:
 ```powershell
 pip install uv
 cd worker
@@ -859,6 +909,6 @@ Các việc đã nhận ra nhưng chủ ý chưa làm, ghi lại để không b�
 * **So phút ước tính và thực tế của task** (SRS S11): chỉ làm khi đã nhập hai ô phút đều đặn; dữ liệu vẫn có trong file xuất.
 * **"Tuần này" trên trang Hôm nay** (số buổi xong trên tổng của một task cha trong tuần): quyết ở buổi xem lại 27/12/2026 (SRS mục T10).
 * **Lịch:** lịch tuần có trục giờ, phát hiện trùng giờ; chuyển sang cột `DATE` cho sự kiện cả ngày khi gặp điều kiện ở luật E7.
-* **Tài liệu tự cập nhật tay:** dán `SRS_A3-A5_cap_nhat.md` (kể cả mục E1 đến E8, T1 đến T11, TG1 đến TG6, QG1 đến QG5, D1 đến D14, S1 đến S11, H1 đến H12) vào `PIS.docx` và file xlsx; cập nhật `PIS_Entities_Attributes.xlsx`; xuất lại ảnh ERD từ DBML.
+* **Tài liệu tự cập nhật tay:** dán `SRS_A3-A5_cap_nhat.md` (kể cả mục E1 đến E8, T1 đến T11, TG1 đến TG7, QG1 đến QG5, D1 đến D14, S1 đến S11, H1 đến H12) vào `PIS.docx` và file xlsx; cập nhật `PIS_Entities_Attributes.xlsx`; xuất lại ảnh ERD từ DBML.
 * **Object Lock cho bucket B2.** Khóa `pis-vm` không xóa hẳn được, nhưng có `writeFiles` nên ẩn được file, và file ẩn bị lifecycle xóa sau 90 ngày. Object Lock (giữ mỗi bản tối thiểu N ngày) chặn cả việc này. Cần xem chi phí lưu trữ tăng thêm và cách nó đi cùng luật lifecycle.
 * **PIS chạy 24/7.** PIS nằm trên máy bàn nên tắt máy là tắt PIS: không vào được app; nhắc việc đến hạn lúc máy tắt chỉ gửi bù nếu trễ không quá 12 giờ (R12); backup 03:15 chạy bù khi bật lại. Muốn liên tục thì cần một máy luôn bật (mini PC, VPS).

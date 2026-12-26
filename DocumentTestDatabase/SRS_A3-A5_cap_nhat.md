@@ -22,6 +22,7 @@ Thay đổi so với bản A1-A6 cũ được đánh dấu **[Mới]**.
 * **[Mới 24/12/2026]** Hai bảng của V10:
   * `ai.memory`: `content` (tối đa 1.000 ký tự), `source` (`MANUAL` nhập tay, `CHAT` nhờ trợ lý nhớ), `created_at`, `updated_at` (ý nghĩa ở H12).
   * `ai.embedding`: vector 1.024 chiều của một task, một sự kiện **hoặc** một Memory, kèm `content_hash` là mã băm của đoạn chữ lúc đổi (H5). Bảng phái sinh: xóa hết rồi tạo lại lúc nào cũng được.
+* **[Mới 26/12/2026]** Bảng `ai.claude_request` (V11): mỗi dòng là một lần Hỏi Claude (ý nghĩa ở H9). Gồm câu hỏi, đúng phần dữ liệu đã gửi (`context`), trạng thái (`DRAFT`, `SENDING`, `DONE`, `FAILED`), câu trả lời, mô hình, số token vào và ra, chi phí, lý do hỏng và các mốc thời gian. Không có khóa ngoại.
 
 ## A3. Quy tắc xóa khóa ngoại (đủ 15)
 
@@ -205,6 +206,7 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
 24. PIS 2.0: sửa luật đọc thời gian (H3): "tới" nghĩa là "đến", tuần và tháng nói một lần cho nhiều mốc, khoảng chỉ nói một đầu; `STATS` không lấy một ngày hay một tháng ở tương lai. Hai người chấm khóa luận đọc lại thêm các bài cả hai cùng ghi Sai (H8) (26/12/2026).
 25. PIS 2.0: có kết quả ba cấu hình của khóa luận (H8) và năm lần đo câu đầu tiên sau lúc nghỉ (H7) (26/12/2026).
 26. PIS 2.0: bot Telegram chuyển câu hỏi của chủ cho AI trong nhà (TG7), trước đây bot trả lời "chưa hiểu". Bot vẫn chỉ đọc (26/12/2026).
+27. PIS 2.0: làm xong nút Hỏi Claude (H9). **Chặt hơn bản chốt ngày 23/12:** không loại dữ liệu nào được gửi sẵn, chủ mở từng loại cho từng lần và bỏ được từng dòng ở màn xem trước. Không gọi Claude thật để thử nghiệm (26/12/2026).
 
 ---
 
@@ -281,11 +283,11 @@ Task `TODO` không có hạn hoặc có hạn sau `today + 7` không hiện (v�
 Hai chức năng trên trang **Dữ liệu**: **Xuất** toàn bộ dữ liệu ra một file JSON (NFR-12, phạm vi 1.0 "Export JSON một chiều") và **Xóa toàn bộ** dữ liệu mà vẫn giữ tài khoản. 1.0 **không có import**: file xuất không nạp ngược vào PIS được; đường lùi duy nhất sau khi xóa là bản `pg_dump` (mục Backup của README). Không có migration.
 
 **D1. Phân loại bảng (một danh sách dùng chung).** Mọi bảng thật (`BASE TABLE`, không tính view) trong schema `core` và `ai` thuộc **đúng một** nhóm:
-* **Dữ liệu** (11 bảng): `goal`, `project`, `task`, `tag`, `task_tag`, `calendar_event`, `reminder`, `notification_log`, `task_reschedule_history`, `ai.ai_log`, `ai.memory`. Được xuất và bị Xóa toàn bộ.
+* **Dữ liệu** (12 bảng): `goal`, `project`, `task`, `tag`, `task_tag`, `calendar_event`, `reminder`, `notification_log`, `task_reschedule_history`, `ai.ai_log`, `ai.memory`, `ai.claude_request`. Được xuất và bị Xóa toàn bộ.
 * **Tài khoản**: `app_user`. Được xuất (trừ cột ở D3), **không** bị xóa.
 * **Hệ thống**: `flyway_schema_history` (nằm ở schema `core`, nên phải xếp sẵn vào nhóm này) và `ai.embedding`. Không xuất, không có lệnh xóa riêng. Phiên bản schema ghi ở đầu file (D2). Vector tạo lại được từ dữ liệu gốc nên không cần xuất, và mất theo khi dòng gốc bị xóa (A3), nên Xóa toàn bộ vẫn không để sót vector nào; có test kiểm.
 
-Danh sách nằm ở **một chỗ** trong mã, theo **thứ tự khóa ngoại**: `app_user`, `goal`, `project`, `task`, `tag`, `task_tag`, `calendar_event`, `reminder`, `notification_log`, `task_reschedule_history`, `ai_log`, `memory`. Xuất, tóm tắt và xóa đều đọc danh sách này. Một test so danh sách với `information_schema`: có bảng mới mà chưa xếp nhóm, hoặc danh sách ghi một bảng không còn tồn tại, thì test đỏ, nên không thể có bảng bị xuất thiếu hoặc xóa sót mà không ai biết. Thêm bảng ở migration sau này thì phải quyết nhóm cho nó cùng lúc.
+Danh sách nằm ở **một chỗ** trong mã, theo **thứ tự khóa ngoại**: `app_user`, `goal`, `project`, `task`, `tag`, `task_tag`, `calendar_event`, `reminder`, `notification_log`, `task_reschedule_history`, `ai_log`, `memory`, `claude_request`. Xuất, tóm tắt và xóa đều đọc danh sách này. Một test so danh sách với `information_schema`: có bảng mới mà chưa xếp nhóm, hoặc danh sách ghi một bảng không còn tồn tại, thì test đỏ, nên không thể có bảng bị xuất thiếu hoặc xóa sót mà không ai biết. Thêm bảng ở migration sau này thì phải quyết nhóm cho nó cùng lúc.
 
 **D2. Định dạng file xuất.** Một đối tượng JSON, UTF-8:
 * Phần đầu: `format` = `"pis-export"`; `formatVersion` (bắt đầu từ `1`); `exportedAt` (thời điểm xuất, UTC); `timezone` (múi giờ tài khoản); `schemaVersion` (phiên bản Flyway mới nhất đã chạy thành công).
@@ -322,7 +324,7 @@ Danh sách nằm ở **một chỗ** trong mã, theo **thứ tự khóa ngoại*
 Gõ tên môi trường thay cho một câu cố định: câu cố định dễ thành phản xạ tay, còn gõ tên buộc người dùng nhìn xem mình đang ở dev hay máy chủ. Giao diện **không** tự so tên: máy chủ so. Không giới hạn số lần thử. Quyết định này dựa trên **hai giả định**, phải xem lại nếu một trong hai thay đổi: (1) app chỉ truy cập được qua mạng riêng Tailscale, không mở ra Internet; (2) Xóa toàn bộ mặc định tắt, và lúc tắt máy chủ dừng ở 409 trước khi kiểm mật khẩu. Bước mật khẩu tồn tại chính để chặn người cầm một token bị lấy cắp (token sống nhiều ngày), nên mỗi lần sai tên môi trường hoặc sai mật khẩu app ghi một dòng `WARN` (không ghi nội dung đã gõ), để các lần thử còn để lại dấu vết.
 
 **D9. Xóa.**
-* Xóa mọi dòng của 10 bảng nhóm Dữ liệu trong **một transaction**, theo thứ tự ngược D1. Lỗi giữa chừng thì không mất dòng nào.
+* Xóa mọi dòng của các bảng nhóm Dữ liệu trong **một transaction**, theo thứ tự ngược D1. Lỗi giữa chừng thì không mất dòng nào.
 * **Giữ** `app_user` (tên đăng nhập, múi giờ; phiên đăng nhập đang dùng vẫn hợp lệ) và `flyway_schema_history`.
 * **Không** đặt lại bộ đếm id: id mới không trùng id trong các file đã xuất, để import sau này không bị đụng.
 * Ghi một dòng log số dòng đã xóa của từng bảng, không ghi nội dung.
@@ -426,7 +428,7 @@ Ba lệnh chỉ đọc của FR-TG-02. Không cần AI, nên vẫn trả lời k
 * Bot vẫn **chỉ đọc**. Tin "nhớ giúp tôi là…" thì bot nhờ chủ làm trên trang Trợ lý, vì Memory chỉ được lưu sau khi chủ xem bản nháp (H12, BR-25).
 * AI nghỉ, quá giờ hoặc báo lỗi (H7) thì bot nói rõ bằng đúng câu của trang Trợ lý, và ba lệnh vẫn chạy.
 * Câu hỏi và câu trả lời ở đây đi qua Telegram. Chuyện riêng thì hỏi trên web.
-* Chưa có nút Hỏi Claude: chờ bước 9.
+* Muốn hỏi Claude thì mở trang Trợ lý (H9), để bản xem trước không đi qua Telegram.
 
 ---
 
@@ -469,7 +471,7 @@ Số việc tính cả việc gắn với một sự kiện hôm nay, vì trang 
 
 Nguyên tắc: Java tính, AI diễn giải, không bịa. Mô hình 4B đọc câu hỏi và điền một **phiếu**; Java kiểm phiếu, chạy và in kết quả.
 
-Đã làm ở bước 6 (24/12/2026): H1 đến H4, H7, H8 (đồng hồ), H10, H11. Ở bước 7: H5, H6, H12 và ba cấu hình của H8. Ở bước 10 (26/12/2026): hỏi qua Telegram (TG7), chưa có nút Hỏi Claude. Bước 9 làm H9.
+Đã làm ở bước 6 (24/12/2026): H1 đến H4, H7, H8 (đồng hồ), H10, H11. Ở bước 7: H5, H6, H12 và ba cấu hình của H8. Ở bước 10 (26/12/2026): hỏi qua Telegram (TG7). Ở bước 9 (26/12/2026): H9.
 
 **H1. Phiếu** (sửa 25/12/2026). 4B trả một phiếu JSON theo khuôn cố định: viết lại điều được hỏi thành một câu ngắn (trường `need`), rồi mới tới một hoặc hai lời gọi (hai lời gọi dành cho câu cần cả dữ liệu công việc lẫn Memory). Mỗi lời gọi có: hàm (H2), Project và từ khóa (tùy chọn). Phiếu **không** có thời gian, Java tự đọc từ câu hỏi (H3). Câu xã giao thì Java trả lời luôn, không hỏi 4B (QG5). Trước khi hỏi 4B, Java viết đủ chữ viết tắt (`k` thành "không", `t2` thành "thứ Hai"). Tên Project chọn từ danh sách Java đưa vào khuôn, không gõ tự do. Java kiểm lại phiếu; sai khuôn thì xử lý như `NONE`. Ví dụ: `{"need":"Tuần này nhà trọ có gì? Bác Sơn thu tiền ngày nào?","calls":[{"fn":"AGENDA","project":"Nhà trọ"},{"fn":"SEARCH","keyword":"bác Sơn thu tiền ngày nào"}]}`.
 * **Vì sao bắt viết lại trước** (25/12/2026): người ta hay kể một tình huống rồi mới hỏi ("mai thi rồi mà hồi hộp quá, có cách nào cho bình tĩnh không"), và 4B hay chọn hàm theo tình huống. Có dòng viết lại, thêm luật và ví dụ về loại câu này, thì số phiếu dùng được của `qwen3.5:4b` từ 463 lên 511 trên 538 lượt luyện. Java không cần dòng đó nên worker bỏ đi.
@@ -552,38 +554,74 @@ Trường mỗi hàm dùng: `STATS` dùng khoảng thời gian; `AGENDA` dùng k
 
 Dữ liệu, câu hỏi và cách chấm nằm trong thư mục `experiment/`, khóa bằng commit trước Spike (bước 3) và không sửa nữa. Tất cả là dữ liệu tự bịa, không bao giờ dùng dữ liệu thật của chủ. Bản chạy thực nghiệm là backend chạy với profile `exp`: database riêng `pis_exp`, không gửi tin cho ai, và đồng hồ đứng yên ở `now` của `experiment/data/work.json` để đáp án không đổi theo ngày chạy. Bản trên máy chủ từ chối khởi động nếu đồng hồ bị đặt đứng yên.
 
-**H9. Nút Hỏi Claude và dữ liệu được gửi** (chốt 23/12/2026; phần mở rộng, không có trong đề cương). Claude chỉ được gọi khi chủ bấm nút, và chỉ nhận đúng bản chủ vừa xem trước rồi đồng ý (BR-24). Bản xem trước quá 15 phút phải tạo lại. Trần: 10 lần gửi mỗi ngày, 8.000 token gửi đi mỗi lần, 5 USD mỗi tháng (đặt ở Claude Console). Không tự thử lại khi lỗi.
+**H9. Nút Hỏi Claude và dữ liệu được gửi** (chốt 23/12/2026, làm xong và sửa 26/12/2026; phần mở rộng, không có trong đề cương). Claude chỉ được gọi khi chủ bấm nút, và chỉ nhận đúng bản chủ vừa xem trước rồi đồng ý (BR-24). Cả nút này mặc định tắt (`APP_CLAUDE_ENABLED`).
+
+**Đường đi.** Nút nằm dưới câu trả lời của AI trong nhà, kể cả khi AI đang nghỉ, và ở phần Claude của trang Trợ lý. Chủ viết điều cần nhờ (tối đa 2.000 ký tự), chọn Claude được xem gì, xem bản sẽ gửi, rồi bấm **Gửi cho Claude** hoặc **Hủy**. Câu trả lời được giữ lại, kèm mô hình, số token, chi phí và nguyên văn bản đã gửi. Claude chỉ gợi ý: đổi hạn hay thêm việc thì chủ tự làm.
+
+**Mặc định đóng hết.** Chủ mở từng loại, cho đúng một lần gửi:
+* Việc chưa xong; việc đã xong trong 60 ngày qua (để hỏi vì sao hay trễ). Của một Project, hoặc của mọi Project; xem mọi Project thì bỏ việc đang mở của Project đã đóng.
+* Lịch sắp tới của mọi Project, vì giờ bận nào cũng ảnh hưởng kế hoạch: từ hôm nay tới hạn xa nhất của các việc được gửi, ít nhất 14 ngày, nhiều nhất 60 ngày.
+* Memory, chọn từng mục.
+* Không mở gì thì Claude chỉ thấy câu hỏi và ngày hôm nay. Chỉ một chỗ được tích sẵn: bấm nút dưới câu trả lời nói về một Project thì việc chưa xong của Project đó.
 
 | Dữ liệu | AI trong nhà | Claude |
 |---|---|---|
-| Task: tiêu đề, trạng thái, tiến độ, ưu tiên, hạn, task cha, task chặn | Có | Gửi |
-| Task: Project, Goal, Tag, phút ước tính, phút thực tế | Có | Gửi |
-| Số lần dời hạn và số liệu Thống kê (gồm nhóm đúng hạn, xong trễ của S7) | Có | Gửi |
-| Sự kiện: tên, ngày, giờ | Có | Gửi |
-| Task: mô tả | Có | Không gửi |
-| Sự kiện: địa điểm, mô tả | Có | Không gửi |
-| Lý do dời hạn | Có | Không gửi |
-| Memory đã duyệt | Có | Không gửi |
+| Task: tiêu đề, trạng thái, tiến độ, ưu tiên, hạn, task cha, task chặn | Có | Khi chủ mở việc |
+| Task: Project, Goal, Tag, phút ước tính, phút thực tế | Có | Khi chủ mở việc |
+| Task: số lần dời hạn, xong đúng hạn hay trễ | Có | Khi chủ mở việc |
+| Sự kiện: tên, ngày, giờ | Có | Khi chủ mở lịch |
+| Task: mô tả; lý do dời hạn | Có | Khi chủ tích thêm |
+| Sự kiện: địa điểm, mô tả | Có | Khi chủ tích thêm |
+| Memory | Có | Từng mục chủ chọn |
+| Mô tả của Project và Goal | Không | Không bao giờ |
 | Tài khoản, mật khẩu băm, `chat_id`, token, nhật ký gửi tin | Không | Không bao giờ |
 
-Dòng "Không gửi" chỉ mở được khi chủ tích chọn thêm ở màn xem trước, cho đúng lần gửi đó. Dòng "Không bao giờ" không mở được. Java lọc ở một chỗ (Context Builder), dùng chung cho nút này và đường MCP (C1). Khóa Claude nằm trong `worker.env`, tách khỏi `app.env`.
+**Màn xem trước.** Mỗi việc, sự kiện, Memory nằm trọn trên một dòng có ô tích. Bỏ một việc thì việc con và mô tả của nó đi theo. Chỉ bỏ bớt được, không thêm được: mọi chữ của phần dữ liệu đều do Java dựng ở một chỗ (Context Builder, `ClaudeContext`), dùng chung với đường MCP sau này (C1). AI trong nhà không chọn và không tóm tắt phần này. Worker chuyển nguyên văn, không thêm lời nhắc nào, đúng như cách đã đo ở bước 3. Tiêu đề có thể chứa chuyện riêng mà máy không nhận ra, nên màn này là chốt chặn cuối.
+
+**Các trần.**
+* Gửi đi tối đa 8.000 token, Claude viết tối đa 8.000 token. Số token ước tính tại máy (1,5 ký tự một token, theo số đo ở bước 3), vì hỏi Claude để đếm cũng là gửi dữ liệu đi.
+* Dài quá thì giữ theo thứ tự: Memory đã chọn, việc quá hạn, việc đến hạn trong 14 ngày, việc đang làm, lịch 14 ngày tới, việc đã xong (mới trước), việc còn lại, lịch còn lại. Bản gửi ghi rõ đã bỏ bao nhiêu việc và sự kiện.
+* 10 lần gửi mỗi ngày, tính cả lần hỏng. Xóa một lần đã gửi thì lần đó không còn được tính.
+* 5 USD mỗi tháng, đặt ở Claude Console. Màn xem trước ghi chi phí cao nhất của lần sắp gửi.
+
+**Mỗi lần bấm chỉ gọi Claude nhiều nhất một lần.** Bấm đúp cũng chỉ gửi một lần. Lỗi thì không tự thử lại, kể cả thư viện của Anthropic (mặc định nó thử lại hai lần). Chỉ giữ một bản xem trước: tạo bản mới thì bản cũ mất, bản quá 15 phút phải tạo lại.
+
+**Khi hỏng**, lần gửi chuyển `FAILED` kèm một lý do, và trang nói rõ phải làm gì:
+
+| Lý do | Khi nào |
+|---|---|
+| `KEY` | Worker chưa có khóa, hoặc Claude không nhận khóa đó |
+| `REJECTED` | Claude từ chối: hết tiền nạp, chạm hạn mức tháng, yêu cầu sai. Trang hiện nguyên lời của Claude |
+| `BUSY` | Claude quá tải |
+| `OFFLINE`, `WORKER_OFF` | Worker không nối được tới Claude; worker đang tắt. Chưa gửi gì |
+| `TIMEOUT` | Quá 3 phút chưa xong. Có thể đã mất tiền |
+| `EMPTY` | Claude dùng hết số token để suy nghĩ, chưa viết được chữ nào. Đã mất tiền |
+| `LOST` | Mất liên lạc giữa chừng, hoặc 5 phút không có kết cục. Không rõ đã mất tiền chưa |
+
+Xin xem trước hay gửi mà không được thì API trả 409 kèm mã: `CLAUDE_DISABLED` (nút đang tắt), `CLAUDE_DAILY_LIMIT` (hết lượt trong ngày), `CLAUDE_PREVIEW_EXPIRED` (bản quá 15 phút).
+
+**Lưu lại** ở `ai.claude_request`, một bảng nhóm Dữ liệu (D1): có trong file xuất, mất khi Xóa toàn bộ, và xóa riêng từng lần được. Khác nhật ký H11, bảng này có nội dung, vì chủ cần đọc lại câu trả lời đã trả tiền và biết chính xác cái gì đã ra khỏi nhà. Log của app và worker thì không có nội dung và không có khóa.
+
+**Khóa Claude** nằm trong `worker.env`, chỉ worker đọc được. Script kiểm lúc phát hành từ chối khi khóa nằm trong `app.env`, hoặc khi nút đã bật mà chưa có khóa.
+
+**Không gọi Claude thật để thử nghiệm** (chủ quyết 26/12/2026). Mọi test dùng một Claude giả; cấu hình test và profile `exp` tắt hẳn nút này. Chất lượng và chi phí lấy từ kết quả bước 3.
 
 **H10. Worker AI** (mới 24/12/2026). Worker là chương trình Python (FastAPI) chuyên gọi mô hình. Java gửi mọi dữ liệu nó cần trong lời gọi, nó trả kết quả và không lưu gì (BR-21).
 * Không mở cổng ra ngoài: trên máy chủ chỉ app gọi được.
-* Không thấy khóa JWT, token Telegram và mật khẩu CSDL của app. File `worker.env` thêm khi có bí mật đầu tiên, tức khóa Claude (H9).
+* Không thấy khóa JWT, token Telegram và mật khẩu CSDL của app. Nó có file riêng `worker.env`, trong đó chỉ có khóa Claude (H9).
 * Tắt hoặc hỏng thì phần còn lại của PIS vẫn chạy: app không chờ worker lúc khởi động, `/actuator/health` không hỏi worker nên heartbeat không báo động, và phát hành chỉ cảnh báo.
 * **Không vào CSDL** (chốt 24/12/2026, thay cho role riêng trên schema `ai` của lộ trình cũ): không có tài khoản, không có thư viện kết nối, và trên máy chủ không chung mạng với Postgres. Java lưu vector, tìm và đọc đoạn chữ (H5, H6); worker chỉ đổi chữ thành vector và viết câu trả lời. `ProdComposeTest` kiểm phần mạng mỗi lần phát hành.
 * **Vì sao vẫn cần worker** khi nó chỉ gọi mô hình: đó là ranh giới an toàn. Thành phần có đường ra Internet và giữ khóa Claude thì không có đường vào CSDL, nên một thư viện bị cài mã độc chỉ thấy phần Java đưa. Prompt và bộ đo thực nghiệm cũng viết bằng Python.
 * Lời nhắc chỉ có một bản, nằm trong worker. Script đo (`experiment/spike.py`, `experiment/rag.py`) gọi thẳng mã của worker, nên cái được đo là cái đang chạy; muốn sửa thì đo lại trước. `WorkerPromptTest` giữ cho lời nhắc khớp với phần Java: câu hỏi trong ví dụ viết đúng như Java gửi, câu từ chối đúng như Java nhận ra.
 
-**H11. Nhật ký hỏi AI** (mới 24/12/2026). Mỗi câu hỏi có gọi AI ghi một dòng vào `ai.ai_log`: lúc hỏi, kết cục (`ANSWERED`, `OFFLINE`, `TIMEOUT`, `FAILED`), các hàm đã chạy, mô hình, số lần gọi 4B (không tính `bge-m3`), số token vào và ra, thời gian. **Không lưu câu hỏi và câu trả lời**, kể cả trong log của app và worker. Lệnh, câu xã giao và lời nhờ ghi nhớ (H12) không qua AI nên không ghi. Dùng để đo tốc độ thật và biết AI hay hỏng vì gì.
+**H11. Nhật ký hỏi AI** (mới 24/12/2026). Mỗi câu hỏi có gọi AI ghi một dòng vào `ai.ai_log`: lúc hỏi, kết cục (`ANSWERED`, `OFFLINE`, `TIMEOUT`, `FAILED`), các hàm đã chạy, mô hình, số lần gọi 4B (không tính `bge-m3`), số token vào và ra, thời gian. **Không lưu câu hỏi và câu trả lời**, kể cả trong log của app và worker. Lệnh, câu xã giao và lời nhờ ghi nhớ (H12) không qua AI nên không ghi. Lần Hỏi Claude ghi ở bảng riêng (H9). Dùng để đo tốc độ thật và biết AI hay hỏng vì gì.
 
 **H12. Memory** (mới 24/12/2026). Những điều chủ muốn trợ lý nhớ lâu dài: lời dặn, thói quen, quy định, cỡ áo của người thân. Mỗi Memory là một đoạn chữ tối đa 1.000 ký tự, kèm ngày lưu và nguồn.
 * **Vào bằng hai đường.** Nhập tay ở phần Memory của trang Trợ lý. Hoặc gõ trong ô chat "nhớ giúp tôi là…", "ghi nhớ:…", "hãy nhớ rằng…" (có dấu hay không dấu): trợ lý hiện lại câu đó trong một ô sửa được, bấm **Lưu** thì mới thành Memory. Java nhận ra lời nhờ bằng luật cố định, không hỏi AI. Có test bảo đảm không câu nào của bộ thực nghiệm bị nhầm thành lời nhờ.
 * **AI chỉ đọc.** Không AI nào tự thêm, sửa hay xóa Memory, nên mọi Memory đều đã được chủ duyệt (BR-25). Vì vậy không có trạng thái chờ duyệt và không có độ tin cậy.
 * **Không chia loại.** Tìm bằng ô tìm (không phân biệt dấu) hoặc hỏi trợ lý.
 * **Sửa, xóa** ở phần Memory. Sửa thì vector làm lại ngay; xóa thì trợ lý quên ngay, vì vector mất trong cùng transaction.
-* Memory có trong file xuất (D1), và không gửi cho Claude trừ khi chủ tích chọn thêm ở màn xem trước (H9).
+* Memory có trong file xuất (D1), và không gửi cho Claude, trừ những mục chủ chọn cho đúng lần gửi đó (H9).
 * Bot Telegram chưa nhận lời nhờ ghi nhớ: mọi đường qua Telegram vẫn chỉ đọc.
 
 ---

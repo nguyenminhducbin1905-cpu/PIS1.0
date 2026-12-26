@@ -84,6 +84,8 @@ class DataWipeControllerTest {
             jdbc.update("insert into ai.embedding (" + key[0] + ", content_hash, embedding)"
                     + " values (?, 'zz', array_fill(0, array[1024])::vector)", Long.valueOf(key[1]));
         }
+        jdbc.update("insert into ai.claude_request (question, context, status, created_at) values ('zz-wipe', 'zz-wipe',"
+                + " 'DRAFT', ?)", Timestamp.from(AT));
     }
 
     @Test

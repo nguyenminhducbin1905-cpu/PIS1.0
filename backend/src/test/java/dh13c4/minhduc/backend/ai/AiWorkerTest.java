@@ -3,6 +3,7 @@ package dh13c4.minhduc.backend.ai;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import dh13c4.minhduc.backend.ai.AiWorker.Consulted;
 import dh13c4.minhduc.backend.ai.AiWorker.Routed;
 import dh13c4.minhduc.backend.ai.AiWorker.RoutedCall;
 import dh13c4.minhduc.backend.ai.AiWorker.Written;
@@ -69,6 +70,30 @@ class AiWorkerTest {
         assertThat(vectors.get(1)).startsWith(0f, 1f);
         assertThat(server.asked()).containsExactly(new FakeWorker.Asked(
                 "/internal/embeddings", null, List.of("gần", "xa"), null, 5.0, null));
+    }
+
+    @Test
+    void claudeGetsTheApprovedTextAndNothingElse() {
+        server.claude("""
+                {"answer":"Làm A trước.","answerCut":true,"tokensIn":12,"tokensOut":34,"failure":null,"detail":null}""");
+
+        Consulted reply = worker.claude("Hôm nay: …\n\nNên làm gì trước?", "claude-zz", 8000, WITHIN);
+
+        assertThat(reply).isEqualTo(new Consulted("Làm A trước.", true, 12, 34, null, null));
+        assertThat(server.consulted()).containsExactly(
+                new FakeWorker.Consulted("Hôm nay: …\n\nNên làm gì trước?", "claude-zz", 8000, 5.0));
+        assertThat(server.asked()).isEmpty();
+    }
+
+    /** Khac voi worker dang tat: da noi duoc roi moi dut, nen viec do co the da ton tien (SRS H9). */
+    @Test
+    void aWorkerThatDiesHalfwayIsAFailureNotOffline() {
+        server.claude(null);
+
+        AiUnavailableException failure = catchThrowableOfType(
+                AiUnavailableException.class, () -> worker.claude("zz", "claude-zz", 8000, WITHIN));
+
+        assertThat(failure.outcome()).isEqualTo(AiOutcome.FAILED);
     }
 
     @ParameterizedTest
