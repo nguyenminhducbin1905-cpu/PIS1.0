@@ -100,7 +100,7 @@ final class ButlerMessages {
     }
 
     private static String commands() {
-        List<String> lines = new ArrayList<>(List.of("Cậu cần xem gì thì gọi:"));
+        List<String> lines = new ArrayList<>(List.of("Cậu cứ hỏi tôi bằng câu bình thường, hoặc gọi:"));
         for (TelegramCommand command : TelegramCommand.values()) {
             lines.add("/" + command.keyword() + ": " + command.description());
         }

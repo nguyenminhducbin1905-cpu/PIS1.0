@@ -19,13 +19,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /**
- * Telegram gia tren localhost cho cac test nhan lenh (SRS TG2 den TG6): getUpdates tra lan luot cac phan hoi da xep
+ * Telegram gia tren localhost cho cac test nhan tin (SRS TG2 den TG7): getUpdates tra lan luot cac phan hoi da xep
  * san, het thi giu cau hoi toi da longPoll roi tra danh sach rong; moi loi goi deu duoc ghi lai. Khong can mang that.
  */
-final class FakeTelegram implements AutoCloseable {
+public final class FakeTelegram implements AutoCloseable {
 
-    static final String TOKEN = "123456789:AAHsecretTOKEN_value-xyz";
-    static final String OWNER = "987654";
+    public static final String TOKEN = "123456789:AAHsecretTOKEN_value-xyz";
+    public static final String OWNER = "987654";
 
     record Call(String method, Map<String, String> params) {
     }
@@ -41,7 +41,7 @@ final class FakeTelegram implements AutoCloseable {
     private final List<Call> calls = new CopyOnWriteArrayList<>();
     private final Duration longPoll;
 
-    FakeTelegram(Duration longPoll) throws IOException {
+    public FakeTelegram(Duration longPoll) throws IOException {
         this.longPoll = longPoll;
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.setExecutor(executor);
@@ -49,12 +49,12 @@ final class FakeTelegram implements AutoCloseable {
         server.start();
     }
 
-    String baseUrl() {
+    public String baseUrl() {
         return "http://127.0.0.1:" + server.getAddress().getPort();
     }
 
     /** Xep san mot loat tin; moi tin la chatId va chu. updateId tang dan tu firstUpdateId. */
-    void receive(long firstUpdateId, String... chatIdsAndTexts) {
+    public void receive(long firstUpdateId, String... chatIdsAndTexts) {
         StringBuilder items = new StringBuilder();
         for (int i = 0; i < chatIdsAndTexts.length; i += 2) {
             items.append(i == 0 ? "" : ",").append("""
@@ -69,12 +69,12 @@ final class FakeTelegram implements AutoCloseable {
         updates.add(new Answer(status, body));
     }
 
-    List<Map<String, String>> calls(String method) {
+    public List<Map<String, String>> calls(String method) {
         return calls.stream().filter(call -> call.method().equals(method)).map(Call::params).toList();
     }
 
     /** Chu cua cac tin bot da gui, kem chat_id nguoi nhan: "987654: ...". */
-    List<String> sent() {
+    public List<String> sent() {
         return calls("sendMessage").stream().map(params -> params.get("chat_id") + ": " + params.get("text")).toList();
     }
 

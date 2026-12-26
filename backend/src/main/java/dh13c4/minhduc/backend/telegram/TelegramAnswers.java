@@ -44,8 +44,10 @@ public class TelegramAnswers {
         this.clock = clock;
     }
 
-    String answer(TelegramAsk ask) {
-        return asOwner(() -> reply(ask)).orElseGet(ButlerMessages::notUnderstood);
+    /** @param questions truyen vao chu khong tiem: no dung lai chinh lop nay (QG5), tiem vao thi thanh vong */
+    String answer(TelegramAsk ask, QuestionAnswers questions) {
+        return asOwner(() -> reply(ask).or(() -> Optional.ofNullable(ask.question()).map(questions::answer)))
+                .orElseGet(ButlerMessages::notUnderstood);
     }
 
     /**

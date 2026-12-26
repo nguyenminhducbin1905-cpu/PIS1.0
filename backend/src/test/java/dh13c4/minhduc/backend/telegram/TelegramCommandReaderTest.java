@@ -9,7 +9,9 @@ import dh13c4.minhduc.backend.reminder.TelegramApi;
 import dh13c4.minhduc.backend.reminder.TelegramNotificationSender;
 import java.io.IOException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
@@ -20,7 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
-/** Vong doc lenh Telegram (SRS TG2 den TG6) qua Telegram gia tren localhost: ai duoc tra loi, tin nao, va khi loi. */
+/** Vong doc tin Telegram (SRS TG2 den TG7) qua Telegram gia tren localhost: ai duoc tra loi, tin nao, va khi loi. */
 @ExtendWith(OutputCaptureExtension.class)
 class TelegramCommandReaderTest {
 
@@ -77,12 +79,39 @@ class TelegramCommandReaderTest {
     }
 
     @Test
-    void smallTalkAndUnknownWordsAreAnsweredToo() {
+    void smallTalkQuestionsAndMistypedCommandsAreAnsweredToo() {
         telegram.receive(10, OWNER, "Chào PIS", OWNER, "/homnay mai", OWNER, "thời tiết sao");
 
         reader().poll();
 
-        assertThat(telegram.sent()).containsExactly(OWNER + ": du lieu GREETING", OWNER + ": du lieu (khong hieu)");
+        assertThat(telegram.sent()).containsExactly(
+                OWNER + ": du lieu GREETING", OWNER + ": du lieu (khong hieu)", OWNER + ": du lieu (cau hoi)");
+    }
+
+    @Test
+    void onlyAQuestionShowsThatTheBotIsTyping() {
+        List<Integer> typingBeforeEachAnswer = new ArrayList<>();
+        TelegramCommandReader reader = reader(() -> OWNER, ask -> {
+            typingBeforeEachAnswer.add(telegram.calls("sendChatAction").size());
+            return "du lieu";
+        });
+        telegram.receive(10, OWNER, "/homnay", OWNER, "chào", OWNER, "/tuna", OWNER, "mai có gì không");
+
+        reader.poll();
+
+        assertThat(typingBeforeEachAnswer).containsExactly(0, 0, 0, 1);
+        assertThat(telegram.calls("sendChatAction")).containsExactly(Map.of("chat_id", OWNER, "action", "typing"));
+    }
+
+    @Test
+    void everyDifferentQuestionIsAnsweredAndNoneReachesTheLog(CapturedOutput output) {
+        TelegramCommandReader reader = reader(() -> OWNER, TelegramAsk::question);
+        telegram.receive(10, OWNER, "mat khau wifi la gi", OWNER, "mai co gi", OWNER, " mat khau wifi la gi ");
+
+        reader.poll();
+
+        assertThat(telegram.sent()).containsExactly(OWNER + ": mat khau wifi la gi", OWNER + ": mai co gi");
+        assertThat(output).contains("Da tra loi tin Telegram (cau hoi)").doesNotContain("wifi").doesNotContain("mai co");
     }
 
     @Test

@@ -172,7 +172,30 @@ class TelegramAnswersTest {
                 .contains("\nTiếp theo cậu có zz-hop-nhom lúc 14:00.\n")
                 .endsWith("\nCó " + late + " việc đang trễ, khi nào rảnh cậu xem /tre.");
         assertThat(answer("ngủ ngon")).isEqualTo("Chúc cậu ngủ ngon. Sáng mai cậu có zz-chay-bo lúc 05:30.");
-        assertThat(answer("thời tiết sao")).startsWith("Thưa cậu, câu này tôi chưa hiểu.");
+    }
+
+    @Test
+    void anythingElseTheOwnerWritesIsAskedToTheAiAsTheOwner() {
+        SecurityContextHolder.clearContext();
+        List<String> askedAs = new ArrayList<>();
+        QuestionAnswers ai = question -> {
+            askedAs.add(SecurityContextHolder.getContext().getAuthentication().getName() + ": " + question);
+            return "AI trả lời";
+        };
+
+        assertThat(answers.answer(TelegramAsk.of(" chào, mai có gì không "), ai)).isEqualTo("AI trả lời");
+        assertThat(answers.answer(TelegramAsk.of("/homnay"), ai)).startsWith("Hôm nay: ");
+        assertThat(answers.answer(TelegramAsk.of("cảm ơn"), ai)).contains("cậu");
+
+        assertThat(askedAs).containsExactly(adminUsername + ": chào, mai có gì không");
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+    }
+
+    @Test
+    void aPictureOrAMistypedCommandIsNotAskedToTheAi() {
+        for (String text : new String[] {null, "  ", "/homnay mai", "/tuna"}) {
+            assertThat(answer(text)).as("%s", text).startsWith("Thưa cậu, câu này tôi chưa hiểu.").contains("\n/tre: ");
+        }
     }
 
     @Test
@@ -200,7 +223,9 @@ class TelegramAnswersTest {
     // ---- Doc tin ----
 
     private String answer(String text) {
-        return answers.answer(TelegramAsk.of(text));
+        return answers.answer(TelegramAsk.of(text), question -> {
+            throw new AssertionError("Khong duoc hoi AI cau nay: " + question);
+        });
     }
 
     /** Viec qua han cua ca trang Hom nay: muc Qua han va viec qua han nam trong dong su kien (T6). */

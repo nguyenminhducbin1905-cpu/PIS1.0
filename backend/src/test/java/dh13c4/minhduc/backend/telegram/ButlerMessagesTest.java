@@ -129,12 +129,12 @@ class ButlerMessagesTest {
                 + "Qua tin nhắn tôi chưa ghi sổ được, cậu đánh dấu xong ở trang Hôm nay giúp tôi.");
         assertThat(reply(SmallTalk.INTRODUCE, FREE)).isEqualTo("""
                 Tôi là PIS, quản gia của cậu. Tôi giữ lịch và sổ việc, việc nào sắp đến hạn tôi nhắc trước 1 giờ. \
-                Cậu cần xem gì thì gọi:
+                Cậu cứ hỏi tôi bằng câu bình thường, hoặc gọi:
                 /homnay: Sự kiện và việc của hôm nay
                 /tre: Việc quá hạn
                 /tuan: Sự kiện và việc có hạn trong 7 ngày tới""");
         assertThat(ButlerMessages.notUnderstood()).isEqualTo("""
-                Thưa cậu, câu này tôi chưa hiểu. Cậu cần xem gì thì gọi:
+                Thưa cậu, câu này tôi chưa hiểu. Cậu cứ hỏi tôi bằng câu bình thường, hoặc gọi:
                 /homnay: Sự kiện và việc của hôm nay
                 /tre: Việc quá hạn
                 /tuan: Sự kiện và việc có hạn trong 7 ngày tới""");

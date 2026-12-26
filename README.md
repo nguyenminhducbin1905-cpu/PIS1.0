@@ -61,7 +61,7 @@ Quy tắc xóa khóa ngoại (đủ 15 khóa, xem bảng trong `DocumentTestData
   * `ai/`: trang Trợ lý: đọc câu hỏi, tìm kiếm, trả lời (xem mục [API Trợ lý](#api-trợ-lý-pis-20)); `memory/`: thêm, sửa, xóa Memory.
   * `event/`: Calendar Event (`CalendarEvent`, `EventService`, `EventController`, `EventRequest`, `EventResponse`, các `Agenda*Response`), `EventTimes` (nơi **duy nhất** quy đổi giờ địa phương và trải sự kiện ra từng ngày, lớp thuần).
   * `tag/`: CRUD Tag (`Tag`, `TagRepository`, `TagService`, `TagController`, `TagRequest`, `TagResponse`).
-  * `telegram/`: bot Telegram: ba lệnh `/homnay`, `/tre`, `/tuan`, câu xã giao và tin buổi sáng (xem mục [Lệnh Telegram](#lệnh-telegram)).
+  * `telegram/`: bot Telegram: ba lệnh `/homnay`, `/tre`, `/tuan`, câu xã giao, tin buổi sáng, và chuyển câu hỏi cho AI (xem mục [Lệnh Telegram](#lệnh-telegram)).
   * `goal/`, `project/`: CRUD Goal và Project, có hành động trạng thái (`complete`, `archive`, `restore`, `reopen`) và tiến độ.
   * `task/`: CRUD Task (`Task`, `TaskService`, `TaskController`, các `Task*Request`/`TaskResponse`), `TaskStateRules` (luật status/progress của task lá và cách suy task cha, lớp thuần), `ProgressCalculator` (công thức tiến độ Goal/Project/task cha, lớp thuần), `ProgressService`.
   * `work/`: `WorkStatus` và `WorkStatusRules` (luật chuyển trạng thái Goal, Project, lớp thuần); `common/TimeConfig.java`: bean `Clock` dùng chung.
@@ -334,7 +334,7 @@ Nút **Danh sách / Tháng** đổi sang **lịch tháng lớn** (`month-view.ts
 **Giao diện của trang Lịch** (21/12/2026; pha 3 của đợt làm lại giao diện): cả hai lịch đều **tiếng Việt, giờ 24h, tuần bắt đầu thứ Hai** (thay cho bản tiếng Anh, AM/PM, tuần từ Chủ nhật của lịch tháng lớn làm sáng cùng ngày), nên chỉ còn một lưới `monthGrid(month)` dùng chung để vẽ và tải dữ liệu; nhãn thứ và số ngày ở `month-labels.ts` (có test), ngày 1 ghi kèm tháng ("1/9"). Màu sự kiện (xanh lá) và hạn task (cam) là biến `--event`, `--task-due` trong `index.css`, dùng chung cho lịch nhỏ, lịch tháng và chú thích (`calendar-legend.tsx`); cả hai đạt tỷ lệ 3:1 của thành phần đồ họa trên nền trắng. Đầu trang có nút chuyển **Danh sách / Tháng** dạng viên thuốc; "Thêm sự kiện" dùng khung gập chung `CreatePanel` (chế độ điều khiển, vì mỗi lúc chỉ mở một khung thêm hoặc sửa). Chế độ Danh sách chia hai cột trên màn hình rộng: lịch nhỏ và chú thích bên trái, mỗi ngày một thẻ bên phải (hôm nay có viền xanh); điện thoại xếp một cột, giờ của sự kiện nằm trên tên. Lịch tháng có sự kiện có giờ và hạn task là vạch màu bên trái kèm giờ và tên, sự kiện cả ngày là viên màu, cột cuối tuần nền nhạt, hôm nay khoanh tròn. Bấm ô, "+N nữa", chấm trên điện thoại giữ như cũ.
 
 ### Lệnh Telegram
-Nhắn cho bot một trong ba lệnh, hoặc bấm nút **Menu** cạnh ô gõ tin. Chỉ đọc, không cần AI. Luật ở mục **TG1 đến TG6** (lệnh) và **QG1 đến QG5** (quản gia) của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`.
+Nhắn cho bot một trong ba lệnh, bấm nút **Menu** cạnh ô gõ tin, hoặc hỏi bằng câu bình thường. Bot chỉ đọc; ba lệnh không cần AI. Luật ở mục **TG1 đến TG7** (lệnh và câu hỏi) và **QG1 đến QG5** (quản gia) của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`.
 
 | Lệnh | Trả về | Nguồn |
 |---|---|---|
@@ -344,19 +344,21 @@ Nhắn cho bot một trong ba lệnh, hoặc bấm nút **Menu** cạnh ô gõ t
 
 Tin từ `chat_id` lạ không có trả lời; log ghi `Bo qua tin Telegram tu chat_id la`.
 
-**Câu xã giao.** Bot nói giọng quản gia, xưng "tôi" và gọi "cậu chủ". Nhắn "chào", "cảm ơn", "ngủ ngon", "khỏe không", "mệt quá", "xong rồi"... thì Java trả lời bằng câu soạn sẵn kèm số liệu thật, không có AI. Cả tin phải là câu xã giao: "chào, mai có gì không" là câu hỏi, bot nói chưa hiểu và đưa ba lệnh. Thêm câu để nhận ở `SmallTalk`, sửa câu trả lời ở `ButlerMessages`, rồi thêm ví dụ vào hai test cùng tên.
+**Câu xã giao.** Bot nói giọng quản gia, xưng "tôi" và gọi "cậu chủ". Nhắn "chào", "cảm ơn", "ngủ ngon", "khỏe không", "mệt quá", "xong rồi"... thì Java trả lời bằng câu soạn sẵn kèm số liệu thật, không có AI. Cả tin phải là câu xã giao: "chào, mai có gì không" là câu hỏi, bot chuyển cho AI. Thêm câu để nhận ở `SmallTalk`, sửa câu trả lời ở `ButlerMessages`, rồi thêm ví dụ vào hai test cùng tên.
+
+**Hỏi AI.** Câu bình thường, như "mai có gì không" hay "gửi xe công ty tầng nào", thì `ai/TelegramQuestions` hỏi đúng `ChatService` của trang Trợ lý rồi viết thành một tin: cùng luật, cùng giới hạn, cùng nhật ký. Mục "Dựa vào" chép nguyên văn Memory, còn task và sự kiện chỉ ghi tên, vì tin nằm trên máy chủ của Telegram. "Nhớ giúp tôi là…" thì bot nhờ làm trên trang Trợ lý. AI nghỉ thì bot nói rõ, ba lệnh vẫn chạy. Lệnh gõ sai và ảnh thì bot nói chưa hiểu.
 
 **Tin buổi sáng.** Mỗi ngày lúc 07:00 bot tự gửi sự kiện, việc đến hạn, việc đang làm và số việc trễ. Máy bật muộn thì gửi bù tới trước 12:00; gửi lỗi thì 15 phút sau thử lại. Đổi giờ: thêm `APP_DAILY_BRIEF_AT=06:30` vào `app.env` rồi khởi động lại app. Tắt: `APP_DAILY_BRIEF_AT=` (để trống). `DailyBriefScheduler` chạy cùng bộ lập lịch nhắc việc và gọi `DailyBrief` mỗi phút; mỗi lần thử ghi một dòng `notification_log` loại `DAILY_BRIEF`.
 
-**Cách chạy** (gói `telegram/`): `TelegramCommandListener` bật một luồng khi app sẵn sàng; `TelegramCommandReader` hỏi `getUpdates` kiểu long polling (máy chủ chỉ gọi ra, không mở cổng); `TelegramAnswers` gọi service của web; `TelegramMessages` ghép chữ cho ba lệnh, `ButlerMessages` cho câu xã giao và tin buổi sáng. Chạy khi `app.notify.sender` là `telegram`, log khởi động phải có `Nhan lenh Telegram: bat`. **Bản thật không phải sửa `app.env`.** Muốn tắt riêng phần nhận lệnh thì thêm `APP_TELEGRAM_COMMANDS_ENABLED=false` rồi khởi động lại app; nhắc việc vẫn gửi. Máy chủ tắt thì Telegram giữ tin tối đa 24 giờ, bật lại bot trả lời bằng số liệu lúc đó.
+**Cách chạy** (gói `telegram/`): `TelegramCommandListener` bật một luồng khi app sẵn sàng; `TelegramCommandReader` hỏi `getUpdates` kiểu long polling (máy chủ chỉ gọi ra, không mở cổng); `TelegramAnswers` gọi service của web; `TelegramMessages` ghép chữ cho ba lệnh, `ButlerMessages` cho câu xã giao và tin buổi sáng; câu hỏi đi qua giao diện `QuestionAnswers` sang gói `ai/`. Chạy khi `app.notify.sender` là `telegram`, log khởi động phải có `Nhan lenh Telegram: bat`. **Bản thật không phải sửa `app.env`.** Muốn tắt riêng phần nhận lệnh thì thêm `APP_TELEGRAM_COMMANDS_ENABLED=false` rồi khởi động lại app; nhắc việc vẫn gửi. Máy chủ tắt thì Telegram giữ tin tối đa 24 giờ, bật lại bot trả lời bằng số liệu lúc đó.
 
 **Dev dùng bot riêng.** Một bot chỉ được có một nơi đọc lệnh. Dev dùng chung token với máy chủ thì Telegram báo 409, và lệnh bạn nhắn có thể được máy dev trả lời bằng dữ liệu dev. Dấu hiệu: bot báo khác trang web, và tin mở đầu bằng `[dev]` (mục [Tên môi trường](#tên-môi-trường)). Cách sửa: đặt `APP_NOTIFY_SENDER=log` trong `.env` trên laptop rồi khởi động lại backend dev; máy chủ đọc `app.env` riêng nên vẫn nhắn bình thường.
 1. Trong Telegram, nhắn `/newbot` cho BotFather, đặt tên như `PIS dev`, lấy token. Mở bot vừa tạo và bấm **Start**.
 2. Sửa `.env` ở thư mục gốc: `APP_NOTIFY_SENDER=telegram`, `APP_TELEGRAM_BOT_TOKEN=<token của bot dev>`, `APP_TELEGRAM_CHAT_ID=<số như trên máy chủ>`. `chat_id` là số tài khoản Telegram của bạn nên giống nhau ở mọi bot.
-3. Chạy backend, nhắn ba lệnh cho bot dev rồi so với trang Hôm nay và trang Lịch của bản dev.
+3. Chạy backend, nhắn ba lệnh cho bot dev rồi so với trang Hôm nay và trang Lịch của bản dev. Muốn thử câu hỏi thì chạy thêm worker, rồi hỏi cùng một câu trên trang Trợ lý và so hai câu trả lời.
 4. Thử xong thì trả về `APP_NOTIFY_SENDER=log`, để dev không nhắn vào điện thoại nữa.
 
-**Test:** `TelegramAnswersTest` so từng dòng tin với API của web trên `pis_test`; các test khác của gói `telegram` dùng Telegram giả trên localhost (`FakeTelegram`), không cần mạng.
+**Test:** `TelegramAnswersTest` so từng dòng tin với API của web trên `pis_test`; `TelegramQuestionsEndToEndTest` chạy trọn từ tin nhắn tới câu trả lời với worker giả; các test khác của gói `telegram` dùng Telegram giả trên localhost (`FakeTelegram`), không cần mạng.
 
 ### API Thống kê (bước 8, đang làm)
 Cần token. Luật ở mục **S1 đến S11** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`; mọi phép tính nằm ở `dashboard/DashboardRules.java` (lớp thuần, test `DashboardRulesTest`). Không có migration. Kế hoạch: 8.1 backend (**xong**), 8.2 trang **Thống kê** (**xong**), 8.3 phát hành.
@@ -401,7 +403,7 @@ Hỏi bằng câu bình thường về việc, lịch, số liệu và những �
 | `POST` | `/api/ai/embeddings/rebuild` | Bỏ hết vector, làm lại ở nền. 202 |
 
 **Một câu hỏi đi qua** (gói `ai/`):
-1. `ChatService`: ba lệnh và câu xã giao thì trả lời luôn bằng `TelegramAnswers`, như bot Telegram; "nhớ giúp tôi là…" thì `RememberRequest` tách ra điều cần nhớ. Cả hai không cần AI.
+1. `ChatService`, dùng chung cho trang Trợ lý và bot Telegram (`TelegramQuestions`): ba lệnh và câu xã giao thì trả lời luôn bằng `TelegramAnswers`; "nhớ giúp tôi là…" thì `RememberRequest` tách ra điều cần nhớ. Cả hai không cần AI.
 2. `QuestionReader` viết đủ chữ viết tắt, cắt câu hai ý và đọc ngày. Đây là bản Java của `experiment/reader.py`: `QuestionReaderTest` chạy đúng các bài trong `experiment/reader.json`, nên sửa luật đọc thì sửa cả hai nơi.
 3. `SlipFiller` nhờ worker (`AiWorker`) hỏi 4B chọn hàm và Project, kiểm lại phiếu rồi điền ngày. 4B viết lại điều được hỏi trước khi chọn, worker bỏ dòng đó.
 4. `WorkAnswers` lấy số liệu và ghép câu trả lời. Cách ghi từng dòng (`today/WorkText`) dùng chung với bot Telegram.

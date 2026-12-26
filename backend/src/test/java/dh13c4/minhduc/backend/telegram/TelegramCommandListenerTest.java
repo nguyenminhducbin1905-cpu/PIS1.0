@@ -20,11 +20,12 @@ class TelegramCommandListenerTest {
 
     private final OwnerAccount owner = mock(OwnerAccount.class);
     private final TelegramAnswers answers = mock(TelegramAnswers.class);
+    private final QuestionAnswers questions = question -> "khong hoi toi";
 
     @Test
     void logModeReadsNothing() throws InterruptedException {
         TelegramCommandListener listener =
-                new TelegramCommandListener(text -> SendResult.delivered(), owner, answers);
+                new TelegramCommandListener(text -> SendResult.delivered(), owner, answers, questions);
 
         listener.start();
 
@@ -35,11 +36,13 @@ class TelegramCommandListenerTest {
     @Test
     void telegramModeAnswersAndStopsWhileWaitingForMessages() throws Exception {
         when(owner.telegramChatId()).thenReturn(OWNER);
-        when(answers.answer(new TelegramAsk(TelegramCommand.TODAY, null))).thenReturn("du lieu hom nay");
+        when(answers.answer(new TelegramAsk(TelegramCommand.TODAY, null, null), questions))
+                .thenReturn("du lieu hom nay");
         try (FakeTelegram telegram = new FakeTelegram(Duration.ofSeconds(20))) {
             TelegramApi api = new TelegramApi(telegram.baseUrl(), FakeTelegram.TOKEN);
             TelegramCommandListener listener = new TelegramCommandListener(
-                    new TelegramNotificationSender(api, () -> OWNER, new InstanceName("server")), owner, answers);
+                    new TelegramNotificationSender(api, () -> OWNER, new InstanceName("server")), owner, answers,
+                    questions);
 
             listener.start();
             telegram.receive(1, OWNER, "/homnay");

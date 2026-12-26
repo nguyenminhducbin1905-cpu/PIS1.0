@@ -15,7 +15,7 @@ import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Doc tin gui cho bot bang long polling va tra loi chu (SRS TG2 den TG6, QG2). Mot luong, mot vong lap: hoi
+ * Doc tin gui cho bot bang long polling va tra loi chu (SRS TG2 den TG7, QG2). Mot luong, mot vong lap: hoi
  * getUpdates, Telegram giu cau hoi toi khi co tin hoac het {@link #POLL_TIMEOUT}, tra loi xong moi hoi tiep.
  *
  * <p>Cau tra loi di qua {@link NotificationSender}, tuc la luon toi chat_id cua chu: ke ca khi doc nham nguoi gui thi
@@ -118,10 +118,14 @@ final class TelegramCommandReader implements Runnable {
         if (!strangers.isEmpty()) {
             log.warn("Bo qua tin Telegram tu chat_id la: {}", strangers);
         }
-        asked.forEach(this::reply);
+        asked.forEach(ask -> reply(ask, owner));
     }
 
-    private void reply(TelegramAsk ask) {
+    private void reply(TelegramAsk ask, String owner) {
+        if (ask.question() != null) {
+            // Hoi AI mat vai giay: hien "dang go" trong khung chat. Telegram tu tat sau 5 giay hoac khi co tin.
+            api.call("sendChatAction", Map.of("chat_id", owner, "action", "typing"), ANSWER_TIMEOUT);
+        }
         SendResult sent = sender.send(textFor(ask));
         if (sent.isDelivered()) {
             log.info("Da tra loi tin Telegram {}", ask.name());

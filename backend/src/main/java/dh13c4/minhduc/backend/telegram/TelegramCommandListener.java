@@ -25,12 +25,15 @@ class TelegramCommandListener {
     private final NotificationSender sender;
     private final OwnerAccount owner;
     private final TelegramAnswers answers;
+    private final QuestionAnswers questions;
     private Thread reader;
 
-    TelegramCommandListener(NotificationSender sender, OwnerAccount owner, TelegramAnswers answers) {
+    TelegramCommandListener(
+            NotificationSender sender, OwnerAccount owner, TelegramAnswers answers, QuestionAnswers questions) {
         this.sender = sender;
         this.owner = owner;
         this.answers = answers;
+        this.questions = questions;
     }
 
     /** Doi app san sang: luc do AdminSeeder da dong bo chat_id cua chu tu .env. */
@@ -43,7 +46,8 @@ class TelegramCommandListener {
         reader = Thread.ofPlatform()
                 .name("telegram-commands")
                 .daemon()
-                .start(new TelegramCommandReader(telegram.api(), sender, owner::telegramChatId, answers::answer));
+                .start(new TelegramCommandReader(
+                        telegram.api(), sender, owner::telegramChatId, ask -> answers.answer(ask, questions)));
         log.info("Nhan lenh Telegram: bat");
     }
 

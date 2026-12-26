@@ -203,6 +203,8 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
 22. PIS 2.0: làm Memory và tìm kiếm (H5, H6, H12). **Khác bảng yêu cầu** (FR-MEM-01, BR-25 và bảng `MEMORY`): không chia năm loại, không có trạng thái duyệt và độ tin cậy. Hai đường vào đều do chủ tự bấm lưu nên cái gì đã nằm trong bảng là đã duyệt. Khi nào AI được tự đề xuất Memory thì thêm trạng thái chờ duyệt bằng một migration. Tìm theo chữ dùng BM25 trong Java thay cho full-text của PostgreSQL; đoạn chữ của sự kiện có thêm địa điểm (24/12/2026).
 23. PIS 2.0: đổi sang `qwen3.5:4b` và bắt 4B viết lại điều được hỏi trước khi chọn hàm (H1, H6, H7). Chốt cách chấm ba cấu hình của khóa luận: hai người chấm mù (H8) (25/12/2026).
 24. PIS 2.0: sửa luật đọc thời gian (H3): "tới" nghĩa là "đến", tuần và tháng nói một lần cho nhiều mốc, khoảng chỉ nói một đầu; `STATS` không lấy một ngày hay một tháng ở tương lai. Hai người chấm khóa luận đọc lại thêm các bài cả hai cùng ghi Sai (H8) (26/12/2026).
+25. PIS 2.0: có kết quả ba cấu hình của khóa luận (H8) và năm lần đo câu đầu tiên sau lúc nghỉ (H7) (26/12/2026).
+26. PIS 2.0: bot Telegram chuyển câu hỏi của chủ cho AI trong nhà (TG7), trước đây bot trả lời "chưa hiểu". Bot vẫn chỉ đọc (26/12/2026).
 
 ---
 
@@ -386,7 +388,7 @@ Task đã xong được tính **dù hạn chưa tới** (kết quả đã biết
 
 ## A5 bổ sung: Lệnh Telegram (bước 4 của PIS 2.0) **[Mới 23/12/2026]**
 
-Ba lệnh chỉ đọc của FR-TG-02. Không cần AI, nên vẫn trả lời khi AI nghỉ. Không có migration.
+Ba lệnh chỉ đọc của FR-TG-02. Không cần AI, nên vẫn trả lời khi AI nghỉ. Không có migration. Từ 26/12/2026 bot nhận thêm câu hỏi và chuyển cho AI trong nhà (TG7).
 
 **TG1. Ba lệnh.** Dữ liệu lấy từ đúng service của web; phần Telegram chỉ ghép chữ, không tự phân loại.
 
@@ -400,7 +402,7 @@ Ba lệnh chỉ đọc của FR-TG-02. Không cần AI, nên vẫn trả lời k
 
 **TG2. Ai được ra lệnh** (BR-15). Chỉ tin có `chat.id` bằng `app_user.telegram_chat_id`. Tin từ nơi khác: không trả lời, ghi log `chat_id`, không ghi nội dung tin. Câu trả lời đi qua kênh gửi của R12 nên luôn tới `chat_id` của chủ. Trong lúc trả lời, luồng nhận lệnh chạy với tư cách chủ đang đăng nhập, để dùng chung service với web.
 
-**TG3. Cú pháp.** Cả tin phải đúng là một lệnh, không phân biệt hoa thường; chấp nhận dạng `/homnay@TenBot`. Lệnh không nhận tham số: `/homnay mai` là sai cú pháp, để chủ không tưởng bot đã hiểu chữ "mai". Mọi tin khác của chủ theo mục Quản gia (QG2, QG3).
+**TG3. Cú pháp.** Cả tin phải đúng là một lệnh, không phân biệt hoa thường; chấp nhận dạng `/homnay@TenBot`. Lệnh không nhận tham số: `/homnay mai` là sai cú pháp, để chủ không tưởng bot đã hiểu chữ "mai". Tin khác của chủ: câu xã giao theo mục Quản gia (QG2, QG3), câu hỏi theo TG7. Tin mở đầu bằng "/" mà không phải lệnh thì là gõ sai, không đưa cho AI.
 
 **TG4. Nhận tin.**
 * Long polling `getUpdates` trên một luồng riêng: Telegram giữ câu hỏi tối đa 30 giây, chỉ nhận loại `message`. Máy chủ chỉ gọi ra, không mở cổng nào.
@@ -410,12 +412,21 @@ Ba lệnh chỉ đọc của FR-TG-02. Không cần AI, nên vẫn trả lời k
 * Trả lời xong mới xác nhận đã đọc. App sập giữa chừng thì lệnh được trả lời lại: thà trùng còn hơn mất, như R12.
 * App tự đặt menu ba lệnh (`setMyCommands`), chỉ cho cuộc trò chuyện với chủ; người lạ mở bot không thấy.
 
-**TG5. Dạng tin.** Chữ thường như R12. Chỉ có tên, giờ, trạng thái, ưu tiên cao, task cha và task chặn. **Không** có mô tả và địa điểm, vì tin nằm trên máy chủ của Telegram. Dài quá 4.096 ký tự (giới hạn của Telegram) thì cắt theo dòng thành nhiều tin, không bỏ dòng nào; tin nào cũng có nhãn môi trường (D7).
+**TG5. Dạng tin.** Chữ thường như R12. Ba lệnh và tin buổi sáng chỉ có tên, giờ, trạng thái, ưu tiên cao, task cha và task chặn. **Không** có mô tả và địa điểm, vì tin nằm trên máy chủ của Telegram. Dài quá 4.096 ký tự (giới hạn của Telegram) thì cắt theo dòng thành nhiều tin, không bỏ dòng nào; tin nào cũng có nhãn môi trường (D7).
 
 **TG6. Khi lỗi.**
 * Không đọc được tin (mất mạng, 409, 429, 5xx): chờ 5 giây rồi thử lại, gấp đôi sau mỗi lần lỗi liên tiếp, tối đa 5 phút; với 429 chờ ít nhất `retry_after`. Chỉ ghi log khi lỗi khác lần trước và khi đọc lại được.
 * Đọc dữ liệu lỗi: nhắn cho chủ là PIS gặp lỗi. Gửi câu trả lời lỗi: ghi log, không thử lại, chủ gửi lại lệnh.
 * Không đưa vào `/actuator/health`: bot im lặng thì chủ thấy ngay, khác với một lời nhắc không tới (R12).
+
+**TG7. Hỏi AI qua Telegram** (mới 26/12/2026, bước 10 của PIS 2.0).
+* Tin có chữ, không phải lệnh và không phải câu xã giao, thì đi đúng đường của trang Trợ lý (H1 đến H8): cùng luật, cùng giới hạn 500 ký tự và 20 giây, cùng nhật ký (H11). Trong lúc chờ, khung chat hiện "đang gõ".
+* Câu trả lời như trên web: "Tôi hiểu: …", nội dung, rồi "Dựa vào". Vì tin nằm trên máy chủ của Telegram, mục "Dựa vào" chép nguyên văn Memory, còn task và sự kiện chỉ ghi tên, không chép mô tả và địa điểm. Câu hỏi về lịch thì có địa điểm trong câu trả lời, vì chủ đang hỏi đúng chuyện đó.
+* Chép nguyên văn Memory là để chủ tự đối chiếu (BR-23). Trong thực nghiệm (H8), lỗi hay gặp nhất của câu không dấu là trả lời thiếu ý, và đọc đoạn gốc thì thấy ngay phần thiếu.
+* Bot vẫn **chỉ đọc**. Tin "nhớ giúp tôi là…" thì bot nhờ chủ làm trên trang Trợ lý, vì Memory chỉ được lưu sau khi chủ xem bản nháp (H12, BR-25).
+* AI nghỉ, quá giờ hoặc báo lỗi (H7) thì bot nói rõ bằng đúng câu của trang Trợ lý, và ba lệnh vẫn chạy.
+* Câu hỏi và câu trả lời ở đây đi qua Telegram. Chuyện riêng thì hỏi trên web.
+* Chưa có nút Hỏi Claude: chờ bước 9.
 
 ---
 
@@ -436,8 +447,9 @@ Bot nói như một quản gia thân quen. Java ghép mọi câu từ câu soạ
 | "khỏe không", "mệt quá" | Một câu, kèm số việc đang trễ hoặc việc còn lại hôm nay |
 | "cảm ơn", "ok", lời khen, lời chúc, "tạm biệt" | Một câu ngắn. "Cảm ơn", "ok" và lời khen có vài câu thay nhau |
 | "xong rồi" | Khen, và nói rõ qua tin nhắn thì bot **chưa** ghi sổ được, nhờ chủ đánh dấu xong ở trang Hôm nay |
-| "bạn là ai", `/start`, `/help` | Giới thiệu và ba lệnh |
-| Tin khác, kể cả ảnh | Câu này chưa hiểu, kèm ba lệnh |
+| "bạn là ai", `/start`, `/help` | Giới thiệu, nói là hỏi được bằng câu bình thường, và ba lệnh |
+| Câu khác có chữ | Hỏi AI (TG7) |
+| Lệnh gõ sai, ảnh, nhãn dán | Câu này chưa hiểu, kèm ba lệnh |
 
 Số việc tính cả việc gắn với một sự kiện hôm nay, vì trang Hôm nay hiện việc đó trong dòng sự kiện (T6).
 
@@ -449,7 +461,7 @@ Số việc tính cả việc gắn với một sự kiện hôm nay, vì trang 
 * Đúng BR-27: mỗi ngày một tin, sau giờ yên tĩnh, tắt riêng được bằng cách để trống `APP_DAILY_BRIEF_AT`. Giờ sai dạng `HH:mm` hoặc từ 12:00 trở đi thì app không khởi động.
 * Dùng chung bộ lập lịch một luồng với nhắc việc, nên tắt bộ lập lịch là tắt cả hai. Tin buổi sáng gửi qua kênh của R12, kể cả khi phần nhận lệnh (TG4) tắt.
 
-**QG5. Khi có AI** (sửa 24/12/2026). Trang Trợ lý xét ba lệnh (TG1) và câu xã giao (QG2) **trước** khi hỏi 4B. Trúng thì trả lời y như bot Telegram, không gọi 4B, nên vẫn dùng được khi AI nghỉ. Câu còn lại thì hỏi 4B (H1), không trả lời "chưa hiểu" như bot. Giọng quản gia không đưa vào lời nhắc của 4B trước khi đo xong bước 8, vì đổi lời nhắc là đổi thứ đang đo.
+**QG5. Khi có AI** (sửa 24/12/2026). Trang Trợ lý xét ba lệnh (TG1) và câu xã giao (QG2) **trước** khi hỏi 4B. Trúng thì trả lời y như bot Telegram, không gọi 4B, nên vẫn dùng được khi AI nghỉ. Câu còn lại thì hỏi 4B (H1). Bot Telegram cũng làm như vậy từ 26/12/2026 (TG7). Giọng quản gia không đưa vào lời nhắc của 4B trước khi đo xong bước 8, vì đổi lời nhắc là đổi thứ đang đo.
 
 ---
 
@@ -457,7 +469,7 @@ Số việc tính cả việc gắn với một sự kiện hôm nay, vì trang 
 
 Nguyên tắc: Java tính, AI diễn giải, không bịa. Mô hình 4B đọc câu hỏi và điền một **phiếu**; Java kiểm phiếu, chạy và in kết quả.
 
-Đã làm ở bước 6 (24/12/2026): H1 đến H4, H7, H8 (đồng hồ), H10, H11. Ở bước 7: H5, H6, H12 và ba cấu hình của H8. Bước 9 làm H9.
+Đã làm ở bước 6 (24/12/2026): H1 đến H4, H7, H8 (đồng hồ), H10, H11. Ở bước 7: H5, H6, H12 và ba cấu hình của H8. Ở bước 10 (26/12/2026): hỏi qua Telegram (TG7), chưa có nút Hỏi Claude. Bước 9 làm H9.
 
 **H1. Phiếu** (sửa 25/12/2026). 4B trả một phiếu JSON theo khuôn cố định: viết lại điều được hỏi thành một câu ngắn (trường `need`), rồi mới tới một hoặc hai lời gọi (hai lời gọi dành cho câu cần cả dữ liệu công việc lẫn Memory). Mỗi lời gọi có: hàm (H2), Project và từ khóa (tùy chọn). Phiếu **không** có thời gian, Java tự đọc từ câu hỏi (H3). Câu xã giao thì Java trả lời luôn, không hỏi 4B (QG5). Trước khi hỏi 4B, Java viết đủ chữ viết tắt (`k` thành "không", `t2` thành "thứ Hai"). Tên Project chọn từ danh sách Java đưa vào khuôn, không gõ tự do. Java kiểm lại phiếu; sai khuôn thì xử lý như `NONE`. Ví dụ: `{"need":"Tuần này nhà trọ có gì? Bác Sơn thu tiền ngày nào?","calls":[{"fn":"AGENDA","project":"Nhà trọ"},{"fn":"SEARCH","keyword":"bác Sơn thu tiền ngày nào"}]}`.
 * **Vì sao bắt viết lại trước** (25/12/2026): người ta hay kể một tình huống rồi mới hỏi ("mai thi rồi mà hồi hộp quá, có cách nào cho bình tĩnh không"), và 4B hay chọn hàm theo tình huống. Có dòng viết lại, thêm luật và ví dụ về loại câu này, thì số phiếu dùng được của `qwen3.5:4b` từ 463 lên 511 trên 538 lượt luyện. Java không cần dòng đó nên worker bỏ đi.
@@ -521,7 +533,7 @@ Trường mỗi hàm dùng: `STATS` dùng khoảng thời gian; `AGENDA` dùng k
 * Phiếu không có `SEARCH` thì Java **không** tự tìm thêm trong Memory. Đã thử hai lần trên câu luyện, lần sau với cách trả lời mới: được 6 lượt mà hỏng 22 lượt, vì câu trả lời bằng số liệu bị chèn thêm một điều không ai hỏi.
 
 **H7. Gọi Ollama.** Đặt `num_ctx` rõ ràng và gửi `truncate: false`, để ngữ cảnh quá dài thì báo lỗi. Mặc định Ollama lặng lẽ bỏ phần đầu, đúng chỗ ghi luật "không biết thì nói không biết". Java bỏ bớt dữ liệu theo thứ tự ưu tiên trước khi gửi và ghi đã bỏ bao nhiêu mục. `keep_alive` của 4B là 1 phút, vì một câu `SEARCH` gọi 4B hai lần. Riêng khi đổi chữ thành vector thì gửi `truncate: true`: bớt phần cuối của một đoạn quá dài thì vector vẫn dùng được, còn báo lỗi thì hỏng cả mẻ. `bge-m3` chạy bằng CPU (`num_gpu` 0) và luôn nằm sẵn trong RAM (`keep_alive` -1), tốn 1,2 GB khi Ollama đang bật (sửa 23/12/2026 theo Spike). Nhờ vậy câu đầu tiên sau khi nghỉ vẫn bắt đầu trả lời trong 10 giây (NFR-02): đo với `qwen3.5:4b` được 8,7 giây, để `bge-m3` trên card thì 11,4 giây. Giữ nguyên phiên bản Ollama và mô hình từ Spike tới khi xong thực nghiệm.
-* **Mô hình đang dùng: `qwen3.5:4b`** (25/12/2026; trước đó là `qwen3:4b-instruct`). Chọn bằng luật viết trước khi đo, trên 269 câu luyện, mỗi mô hình dùng cách tốt nhất của nó: 449 so với 427 trên 538 lượt. Kiểm lại một lần trên tin nhắn của một người viết khác: 34 trên 46 lượt, cách dùng trước đó 29. Mức chênh này là dấu hiệu tốt, chưa phải bằng chứng chắc (`experiment/README.md`, mục "Vòng luyện cuối"). Câu đầu tiên sau lúc nghỉ trả lời xong trong 8,5 giây. Cổng của bước 7 đạt ở lần hỏi thứ hai (25/12/2026), vừa đúng mốc: 25 trên 30 câu có dấu, 9 trên 10 câu bẫy.
+* **Mô hình đang dùng: `qwen3.5:4b`** (25/12/2026; trước đó là `qwen3:4b-instruct`). Chọn bằng luật viết trước khi đo, trên 269 câu luyện, mỗi mô hình dùng cách tốt nhất của nó: 449 so với 427 trên 538 lượt. Kiểm lại một lần trên tin nhắn của một người viết khác: 34 trên 46 lượt, cách dùng trước đó 29. Mức chênh này là dấu hiệu tốt, chưa phải bằng chứng chắc (`experiment/README.md`, mục "Vòng luyện cuối"). Câu đầu tiên sau lúc nghỉ trả lời xong trong 8,5 giây; đo lại năm lần ở bước 8 (25/12/2026) thì ở giữa là 8,9 giây, một lần mất 12,5 giây. Cổng của bước 7 đạt ở lần hỏi thứ hai (25/12/2026), vừa đúng mốc: 25 trên 30 câu có dấu, 9 trên 10 câu bẫy.
 * **Đổi mô hình** (`AI_MODEL` của worker) thì đổi theo ngưỡng (`app.ai.min-similarity`, H6), vì mỗi mô hình viết từ khóa một kiểu.
 * **Giờ hạn** (24/12/2026). Mỗi câu hỏi có 20 giây, tính chung cho mọi lần gọi 4B của câu đó. Quá giờ thì dừng, và Ollama cũng ngừng viết để trả card. Không nối được trong 3 giây thì coi là AI đang nghỉ.
 * **Khi hỏng**, API trả 503 kèm một trong ba mã, trang Trợ lý có câu báo riêng cho từng mã: `AI_OFFLINE` (không nối được worker hoặc Ollama), `AI_TIMEOUT` (quá giờ hạn), `AI_FAILED` (worker hoặc Ollama báo lỗi).
@@ -534,7 +546,9 @@ Trường mỗi hàm dùng: `STATS` dùng khoảng thời gian; `AGENDA` dùng k
 
 `SEARCH` nhận danh sách nguồn được phép (`app.ai.search-in`), nên C2 và C3 chạy trên cùng một mã.
 
-**Cách chấm** (chốt 25/12/2026, trước khi C1 và C2 trả lời câu nào). Mỗi câu hỏi ba lần trên từng cấu hình. Hai người chấm riêng mà không biết câu trả lời nào của cấu hình nào: chủ, và một người không biết PIS làm việc ra sao. Bài nào hai người khác nhau thì cùng đọc lại rồi mới chốt. Từ 26/12/2026 đọc lại thêm các bài cả hai cùng ghi Sai ở câu có đáp án, vì cả hai đã ghi Sai cho câu nói không biết. So sánh chính là C2 với C3 trên câu có dấu. Luật đầy đủ ở mục "Ba cấu hình của khóa luận" của `experiment/README.md`.
+**Cách chấm** (chốt 25/12/2026, trước khi C1 và C2 trả lời câu nào). Mỗi câu hỏi ba lần trên từng cấu hình. Hai người chấm riêng mà không biết câu trả lời nào của cấu hình nào: chủ, và một người không biết PIS làm việc ra sao. Bài nào hai người khác nhau thì đọc lại rồi mới chốt; ngày 26/12/2026 đọc lại thêm các bài cả hai cùng ghi Sai ở câu có đáp án, vì cả hai đã ghi Sai cho câu nói không biết. Người đọc lại là một người bạn của chủ. So sánh chính là C2 với C3 trên câu có dấu. Luật đầy đủ ở mục "Ba cấu hình của khóa luận" của `experiment/README.md`.
+
+**Kết quả** (mở ngày 26/12/2026). Câu có dấu: C1 đạt 10, C2 đạt 17, C3 đạt 28 trên 30. Thêm Memory được 11 câu, không mất câu nào (McNemar chính xác, p = 0,001). Câu không dấu: 10, 17 và 22; C3 hơn C2 nhưng chưa đủ chắc để kết luận (p = 0,13). Chủ giữ nguyên ba bài câu bẫy được chốt là đạt dù không hề nói không biết; tính theo đúng chữ của luật chấm thì C3 còn 27 và 20, và kết luận không đổi. Ở giữa, C2 và C3 trả lời xong trong 3,6 giây. Bảng đầy đủ nằm cùng chỗ với luật.
 
 Dữ liệu, câu hỏi và cách chấm nằm trong thư mục `experiment/`, khóa bằng commit trước Spike (bước 3) và không sửa nữa. Tất cả là dữ liệu tự bịa, không bao giờ dùng dữ liệu thật của chủ. Bản chạy thực nghiệm là backend chạy với profile `exp`: database riêng `pis_exp`, không gửi tin cho ai, và đồng hồ đứng yên ở `now` của `experiment/data/work.json` để đáp án không đổi theo ngày chạy. Bản trên máy chủ từ chối khởi động nếu đồng hồ bị đặt đứng yên.
 
