@@ -6,7 +6,7 @@ import { CreatePanel } from "@/components/ui/create-panel"
 import { Input } from "@/components/ui/input"
 import { describeApiError } from "@/lib/api/errors"
 import { formatInstantDate } from "@/lib/format"
-import { matchesSearch } from "./assistant-view"
+import { matchesSearch } from "@/lib/search"
 import {
   useCreateMemory,
   useDeleteMemory,

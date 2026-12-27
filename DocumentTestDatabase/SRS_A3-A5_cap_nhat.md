@@ -176,6 +176,15 @@ Chỉ hành động **Mở lại** mới đưa về TODO/0 một cách vô đi�
 * "Bị chặn" chỉ là **nhãn**, tính khi đọc: task còn mở và task nó chờ cũng còn mở. Không đổi trạng thái, không khóa nút Xong (T3, T9).
 * Xóa task được chờ thì các task đang chờ tự hết bị chặn (A3).
 
+**R15. Tìm và lọc trên trang Task** **[Mới 27/12/2026]**. Trang lọc ngay trên danh sách đã tải (theo ô Xem), nên gõ tới đâu ra kết quả tới đó và không cần API mới. Có ô tìm và bốn ô lọc; mọi điều kiện phải thỏa **cùng lúc**.
+* **Ô tìm:** mọi chữ đang gõ đều có trong tiêu đề hoặc mô tả, không phân biệt hoa thường, dấu và thứ tự, như ô tìm Memory (H12).
+* **Trạng thái:** mặc định là "Đang mở", tức các khối có task gốc còn mở, kể cả subtask đã xong bên trong. Chọn một trạng thái thì xét từng việc; "Mọi trạng thái" thì hiện hết.
+* **Hạn:** "Quá hạn", "Hạn hôm nay", "Hạn 7 ngày tới" lấy từ chính dữ liệu của trang Hôm nay (T3 đến T6), kể cả việc gắn với một sự kiện hôm nay, nên luôn ra đúng những việc như trang đó và lệnh `/tre` (TG1). "Không có hạn" là việc lá đang mở mà cả nó lẫn task cha đều không có hạn (T4).
+* **Ưu tiên, Tag và chữ của task cha tính cho cả các subtask của nó.** Ví dụ lọc Tag "KLTN" cùng "Hạn 7 ngày tới" thì ra các subtask sắp tới hạn của khối có Tag đó, dù subtask không gắn Tag.
+* **Hiển thị:** subtask khớp thì task cha hiện theo để biết nó thuộc việc nào; subtask không khớp thì ẩn, và thẻ ghi đang ẩn bao nhiêu. Dòng kết quả đếm subtask, thẻ không có subtask đếm là một. Đang xem việc mở mà có việc khớp đã đóng thì dòng này nói ra, để khỏi tưởng là mất việc.
+* Việc đang mở khung sửa và việc vừa thêm luôn hiện, dù không khớp.
+* Bốn ô lọc nằm trên URL như ô Xem, tải lại trang vẫn giữ. Chữ trong ô tìm thì chỉ giữ trong trang.
+
 ## Bảo mật API **[Mới]**
 
 Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (thiếu, sai, hết hạn token) là **401**; **403 không áp dụng trong 1.0** (CSRF tắt vì dùng bearer token, không có luật theo vai trò, không cấu hình CORS). Bản chạy một cổng chỉ mở thêm đường dẫn file tĩnh; mọi đường dưới `/api` (kể cả đường không tồn tại) vẫn trả 401 khi không có token, không bao giờ rơi về `index.html`. Swagger (`/v3/api-docs`, `/swagger-ui`) chỉ có ở profile `dev`.
@@ -226,6 +235,7 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
     * **Làm khác:** xóa mềm và thùng rác 30 ngày thành Hủy và Xóa vĩnh viễn (R11); đổi mật khẩu và nối Telegram thì khai trong file cấu hình, không có màn hình và mã xác nhận; một JWT 30 ngày thay cho token 60 phút kèm refresh token; không khóa tài khoản sau 5 lần sai; tên Project được trùng; tên Tag phân biệt hoa thường.
     * **Làm một phần:** trang Task mới lọc theo Project và trạng thái, chưa có ô tìm và lọc theo Tag, hạn, ưu tiên (FR-TASK-05, OI-08); lịch chưa có dạng tuần (FR-CAL-02); Telegram chưa xóa và chưa đánh dấu xong được (FR-TG-02).
     * **Thêm vào bảng 12 yêu cầu đã làm mà bảng còn thiếu:** Goal và tiến độ, subtask và việc chờ nhau, dời hạn, trang Hôm nay, thống kê, nhắc trước hạn, lời dặn, báo nhắc hỏng, xuất dữ liệu, xóa toàn bộ, giám sát, quản gia.
+32. Làm xong ô tìm và bốn ô lọc của trang Task (R15), nên FR-TASK-05 đủ như bảng yêu cầu bản đầu (OI-08). Chốt hai việc còn treo: nhật ký thay đổi (FR-SYS-01, OI-07) là **hướng phát triển**, vì PIS chỉ có một người dùng mà làm thì phải sửa mọi chỗ ghi dữ liệu; mục "Tuần này" (T10) để sau khi nộp khóa luận (27/12/2026).
 
 ---
 
@@ -286,7 +296,7 @@ Task `TODO` không có hạn hoặc có hạn sau `today + 7` không hiện (v�
 * Subtask hiện kèm tên task cha. Banner nhắc việc (R12) giữ nguyên, trang không lặp lại.
 
 **T10. Để sau, ghi lại để không bỏ sót.**
-* **"Tuần này"** (số buổi xong trên tổng trong tuần của một task cha, ví dụ thể dục 2/5): cần luật mới (tuần bắt đầu thứ mấy, đếm theo hạn hay theo ngày xong, có tính subtask đã hủy không). Quyết ở buổi xem lại 27/12/2026 khi có dữ liệu dùng thật. Dữ liệu thật ngày 20/12/2026: 23 subtask, 18 có hạn riêng, 5 không có hạn.
+* **"Tuần này"** (số buổi xong trên tổng trong tuần của một task cha, ví dụ thể dục 2/5): cần luật mới (tuần bắt đầu thứ mấy, đếm theo hạn hay theo ngày xong, có tính subtask đã hủy không). **Quyết ngày 27/12/2026: để sau khi nộp khóa luận,** vì mới dùng thật một tuần, chưa đủ để biết nên đếm theo hạn hay theo ngày xong. Dữ liệu thật ngày 20/12/2026: 23 subtask, 18 có hạn riêng, 5 không có hạn.
 * **Thống kê** (T1): đã làm ở bước 8 (S1 đến S11).
 
 **T11. Hạn task trên Lịch (bước 6b.1) [Mới 20/12/2026].** Mỗi ngày của agenda (E6) có thêm danh sách task có hạn trong ngày đó, tính ở máy chủ bằng đúng luật của trang Hôm nay:
@@ -404,7 +414,7 @@ Task đã xong được tính **dù hạn chưa tới** (kết quả đã biết
 
 **S10. Hiển thị tỷ lệ.** Luôn hiện tử số và mẫu số ("12/18"). Phần trăm chỉ có khi mẫu số **từ 10**; dưới 10 máy chủ trả tỷ lệ rỗng và giao diện ghi "chưa đủ dữ liệu" (cùng nguyên tắc "chưa có tiến độ" của R9). Ngưỡng đặt ở máy chủ, một chỗ, để mọi nơi dùng chung. Biểu đồ là cột CSS đơn giản, không thêm thư viện.
 
-**S11. Để sau.** So phút ước tính và thực tế (chỉ làm khi có dữ liệu nhập đều); chia theo Goal; lịch sử theo thời gian thật (cần bảng nhật ký sự kiện, có thể ở L2B); mục "Tuần này" (T10, quyết ở buổi xem lại 27/12/2026).
+**S11. Để sau.** So phút ước tính và thực tế (chỉ làm khi có dữ liệu nhập đều); chia theo Goal; lịch sử theo thời gian thật (cần bảng nhật ký sự kiện, có thể ở L2B); mục "Tuần này" (T10, để sau khi nộp khóa luận).
 
 ---
 
@@ -602,7 +612,7 @@ Trường mỗi hàm dùng: `STATS` dùng khoảng thời gian; `AGENDA` dùng k
 * Khoảng dài hơn 366 ngày thì cắt cho vừa (E6, S1): lịch giữ phần đầu, thống kê giữ phần cuối. Dòng "Tôi hiểu" ghi khoảng đã thật sự xem.
 * `SEARCH`: câu trả lời do 4B viết, kèm mục **"Dựa vào"** ghi nguyên văn từng đoạn mà câu trả lời dựa vào và loại của đoạn đó (Memory, Task, Lịch) để chủ tự đối chiếu (BR-23). Ngoài phần trò chuyện (QG6), đây là chỗ duy nhất 4B viết ra chữ cho chủ đọc.
 * `NONE`, hoặc `SEARCH` dưới ngưỡng (H6): Java trả lời "Không biết: PIS chưa có dữ liệu này" và **không gọi 4B lần nữa**. Có test đếm số lần gọi. 4B đọc các đoạn rồi thấy không đoạn nào có điều được hỏi thì cũng ra đúng câu đó. Từ 27/12/2026, trừ ở bản thực nghiệm, 4B được hỏi thêm một lần xem chủ có đang trò chuyện không (QG6).
-* **Trang Trợ lý** (`/assistant`): hai phần, Hỏi đáp và Memory (H12). Câu hỏi dài tối đa 500 ký tự; dưới mỗi câu trả lời có link tới trang có cùng số liệu. Cuộc trò chuyện chỉ nằm trong trình duyệt: đổi trang vẫn còn; tải lại trang, đăng xuất hoặc Xóa toàn bộ thì hết. Máy chủ chỉ nhớ mấy câu gần nhất trong 30 phút (QG7).
+* **Trang Trợ lý** (`/assistant`): ba phần, Hỏi đáp, Claude (H9) và Memory (H12). Câu hỏi dài tối đa 500 ký tự; dưới mỗi câu trả lời có link tới trang có cùng số liệu. Cuộc trò chuyện chỉ nằm trong trình duyệt: đổi trang vẫn còn; tải lại trang, đăng xuất hoặc Xóa toàn bộ thì hết. Máy chủ chỉ nhớ mấy câu gần nhất trong 30 phút (QG7).
 
 **H5. Nguồn để tìm** (sửa 25/12/2026). Mỗi nguồn là một đoạn chữ: nội dung của Memory; tiêu đề và mô tả của task; tên, địa điểm và mô tả của sự kiện. Mô tả dài thì chỉ lấy 1.000 ký tự đầu. Bảng `ai.embedding` có ba khóa ngoại `task_id`, `event_id`, `memory_id` (đúng một cột có giá trị, cùng kiểu với bảng `reminder`) và `content_hash`. Java lưu vector và tìm, worker chỉ đổi chữ thành vector (H10). Đoạn chữ đưa cho 4B luôn đọc từ bảng gốc, không đọc từ bảng vector.
 * **Xóa nguồn thì xóa vector** (BR-22): ba khóa ngoại đều `ON DELETE CASCADE`, nên PostgreSQL xóa vector ngay trong transaction xóa nguồn, kể cả của subtask bị xóa theo task cha.
@@ -711,7 +721,7 @@ Xin xem trước hay gửi mà không được thì API trả 409 kèm mã: `CLA
 * **Không chia loại.** Tìm bằng ô tìm (không phân biệt dấu) hoặc hỏi trợ lý.
 * **Sửa, xóa** ở phần Memory. Sửa thì vector làm lại ngay; xóa thì trợ lý quên ngay, vì vector mất trong cùng transaction.
 * Memory có trong file xuất (D1), và không gửi cho Claude, trừ những mục chủ chọn cho đúng lần gửi đó (H9).
-* Bot Telegram chưa nhận lời nhờ ghi nhớ: mọi đường qua Telegram vẫn chỉ đọc.
+* Bot Telegram chưa nhận lời nhờ ghi nhớ: thêm Memory thì làm ở trang Trợ lý (TG7). Qua Telegram chỉ thêm, dời và dặn được việc và lịch (TG9).
 
 ---
 

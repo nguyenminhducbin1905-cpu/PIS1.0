@@ -31,31 +31,49 @@ export function parseIdFilter(
   return null
 }
 
-/**
- * Mot tham so URL: [gia tri, ham dat]. Dat null thi bo tham so. Thay URL hien tai (replace), khong chong them lich su
- * moi lan doi bo loc; cac tham so khac giu nguyen.
- */
-export function useUrlParam(
-  key: string
-): [string | null, (value: string | null) => void] {
-  const [params, setParams] = useSearchParams()
+/** Gia tri bo loc chon trong mot danh sach co dinh; thieu tham so hay chuoi la tra null. */
+export function parseChoice<T extends string>(
+  raw: string | null,
+  choices: readonly T[]
+): T | null {
+  return choices.find((choice) => choice === raw) ?? null
+}
 
-  function set(value: string | null) {
+/**
+ * Dat nhieu tham so URL trong mot lan (null thi bo tham so). Thay URL hien tai (replace), khong chong them lich su moi
+ * lan doi bo loc; cac tham so khac giu nguyen. Goi nhieu lan lien tiep trong mot lan bam thi lan sau de len lan truoc,
+ * nen nut bo nhieu bo loc phai gom vao mot lan goi.
+ */
+export function useSetUrlParams(): (
+  values: Record<string, string | null>
+) => void {
+  const [, setParams] = useSearchParams()
+
+  return (values) =>
     setParams(
       (current) => {
         const next = new URLSearchParams(current)
-        if (value === null) {
-          next.delete(key)
-        } else {
-          next.set(key, value)
+        for (const [key, value] of Object.entries(values)) {
+          if (value === null) {
+            next.delete(key)
+          } else {
+            next.set(key, value)
+          }
         }
         return next
       },
       { replace: true }
     )
-  }
+}
 
-  return [params.get(key), set]
+/** Mot tham so URL: [gia tri, ham dat]. Dat null thi bo tham so. */
+export function useUrlParam(
+  key: string
+): [string | null, (value: string | null) => void] {
+  const [params] = useSearchParams()
+  const setParams = useSetUrlParams()
+
+  return [params.get(key), (value) => setParams({ [key]: value })]
 }
 
 /**

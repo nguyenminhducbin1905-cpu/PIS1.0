@@ -2,7 +2,6 @@ import { useState } from "react"
 
 import { Card } from "@/components/ui/card"
 import { CreatePanel } from "@/components/ui/create-panel"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
 import { useEvents } from "@/features/event/event-api"
@@ -17,6 +16,7 @@ import { ReminderManager } from "@/features/reminder/reminder-manager"
 import { taskPresets } from "@/features/reminder/reminder-presets"
 import { ReminderRetryNotice } from "@/features/reminder/reminder-retry-notice"
 import { useTags } from "@/features/tag/tag-api"
+import { useToday } from "@/features/today/today-api"
 import { describeApiError } from "@/lib/api/errors"
 import {
   parseIdFilter,
@@ -35,6 +35,8 @@ import {
   type TaskCommand,
   type TaskScope,
 } from "./task-api"
+import { filterCards, filterSummary, isFiltering, toCards } from "./task-filter"
+import { TaskFilterBar } from "./task-filter-bar"
 import {
   TaskForm,
   type BlockerOption,
@@ -44,6 +46,7 @@ import {
 } from "./task-form"
 import { TaskItem } from "./task-item"
 import { isOpenStatus } from "./task-labels"
+import { useTaskFilter } from "./use-task-filter"
 
 const FORM_ERRORS = {
   400: "Dữ liệu không hợp lệ (tiêu đề tối đa 255 ký tự, số phút không âm, Tag, Project hoặc task cha không tồn tại).",
@@ -97,8 +100,9 @@ export function TaskPage() {
   const [projectParam, setProjectParam] = useUrlParam("project")
   // Den tu menu "Tạo mới" cua trang Hom nay (?create=1): mo san khung Them task.
   const createOnArrival = useCreateOnArrival()
-  const [showClosed, setShowClosed] = useState(false)
   const [panel, setPanel] = useState<Panel | null>(null)
+  // Viec vua them luon hien, du khong khop bo loc dang chon; doi bo loc thi thoi.
+  const [createdId, setCreatedId] = useState<number>()
   // Doi key de form them duoc dat lai tu dau sau khi them thanh cong hoac doi pham vi xem.
   const [createFormKey, setCreateFormKey] = useState(0)
   // Moc "bay gio" lay mot lan khi mo trang de danh dau qua han on dinh.
@@ -116,12 +120,17 @@ export function TaskPage() {
       ? scopeValue
       : Number(scopeValue)
 
-  const { data: tasks, isPending, isError, error } = useTasks(scope)
+  const { data: tasks, error } = useTasks(scope)
   // Danh sach day du de chon task chan (cho phep chan xuyen Project, Inbox) va dem task dang cho khi xoa.
   const { data: allTasks } = useTasks("all")
   // Dem su kien se mat lien ket khi xoa task (SRS E5).
   const { data: events } = useEvents()
   const { data: tags } = useTags()
+  const { filter, setSearch, choose } = useTaskFilter(
+    tags?.map((tag) => tag.id)
+  )
+  const byToday = filter.due !== null && filter.due !== "none"
+  const today = useToday(byToday)
   const createTask = useCreateTask()
   const updateTask = useUpdateTask()
   const deleteTask = useDeleteTask()
@@ -145,29 +154,19 @@ export function TaskPage() {
   }))
   const tagsById = new Map(tagOptions.map((tag) => [tag.id, tag]))
 
-  // Gom subtask theo cha; task nao co cha khong nam trong danh sach thi coi nhu task thuong.
-  const list = tasks ?? []
-  const ids = new Set(list.map((task) => task.id))
-  const childrenOf = new Map<number, Task[]>()
-  for (const task of list) {
-    if (task.parentTaskId !== undefined && ids.has(task.parentTaskId)) {
-      childrenOf.set(task.parentTaskId, [
-        ...(childrenOf.get(task.parentTaskId) ?? []),
-        task,
-      ])
-    }
-  }
-  const roots = list.filter(
-    (task) => task.parentTaskId === undefined || !ids.has(task.parentTaskId)
-  )
-  const visibleRoots = roots.filter(
-    (task) => showClosed || isOpenStatus(task.status)
-  )
-  const hiddenCount = roots.length - visibleRoots.length
+  const cards = toCards(tasks ?? [])
+  const subtasksOf = new Map(cards.map((card) => [card.task.id, card.subtasks]))
+  // Loc theo moc gio thi phai doi ca du lieu trang Hom nay, neu khong se bao nham la khong co viec nao.
+  const ready = tasks !== undefined && (!byToday || today.data !== undefined)
+  const loadError = error ?? (byToday ? today.error : null)
+  const shownCards = ready
+    ? filterCards(cards, filter, today.data, [panel?.taskId, createdId])
+    : []
 
   /** Task thuong co the lam cha; khong tinh task da huy (tru cha hien tai) va chinh no. */
   function parentOptionsFor(task?: Task): ParentOption[] {
-    return roots
+    return cards
+      .map((card) => card.task)
       .filter(
         (root) =>
           root.id !== task?.id &&
@@ -219,7 +218,7 @@ export function TaskPage() {
   }
 
   function handleCancel(task: Task) {
-    const openSubtasks = (childrenOf.get(task.id) ?? []).filter((child) =>
+    const openSubtasks = (subtasksOf.get(task.id) ?? []).filter((child) =>
       isOpenStatus(child.status)
     ).length
     if (openSubtasks > 0) {
@@ -255,7 +254,7 @@ export function TaskPage() {
   }
 
   async function handleDelete(task: Task) {
-    const subtasks = childrenOf.get(task.id)?.length ?? 0
+    const subtasks = subtasksOf.get(task.id)?.length ?? 0
     const waiting = (allTasks ?? []).filter(
       (other) => other.blockedByTaskId === task.id
     ).length
@@ -405,6 +404,7 @@ export function TaskPage() {
               {
                 onSuccess: (created) => {
                   closePanel()
+                  setCreatedId(created.id)
                   addReminders(created, reminders)
                 },
               }
@@ -416,8 +416,10 @@ export function TaskPage() {
     )
   }
 
-  function renderTask(task: Task, isSubtask: boolean) {
-    const subtasks = childrenOf.get(task.id) ?? []
+  /** shown: cac subtask khop bo loc, hien trong the cua task cha. */
+  function renderTask(task: Task, isSubtask: boolean, shown: Task[] = []) {
+    const subtaskCount = subtasksOf.get(task.id)?.length ?? 0
+    const hiddenSubtasks = subtaskCount - shown.length
 
     return (
       <TaskItem
@@ -449,13 +451,18 @@ export function TaskPage() {
         onAddSubtask={() => openPanel("subtask", task.id)}
         onDelete={() => void handleDelete(task)}
       >
-        {renderPanel(task, subtasks.length)}
-        {subtasks.length > 0 && (
+        {renderPanel(task, subtaskCount)}
+        {shown.length > 0 && (
           <ul className="ml-3 flex flex-col gap-4 border-l pl-3">
-            {subtasks.map((subtask) => (
+            {shown.map((subtask) => (
               <li key={subtask.id}>{renderTask(subtask, true)}</li>
             ))}
           </ul>
+        )}
+        {hiddenSubtasks > 0 && (
+          <p className="text-xs text-muted-foreground">
+            Đang ẩn {hiddenSubtasks} subtask không khớp bộ lọc.
+          </p>
         )}
       </TaskItem>
     )
@@ -503,6 +510,7 @@ export function TaskPage() {
             createTask.mutate(values, {
               onSuccess: (created) => {
                 setCreateFormKey((key) => key + 1)
+                setCreatedId(created.id)
                 addReminders(created, reminders)
               },
             })
@@ -510,12 +518,24 @@ export function TaskPage() {
         />
       </CreatePanel>
 
-      <div className="flex flex-wrap items-center gap-4">
-        <div className="flex items-center gap-2">
+      <TaskFilterBar
+        filter={filter}
+        tags={tagOptions}
+        summary={ready ? filterSummary(cards, filter, today.data) : ""}
+        onSearch={(search) => {
+          setCreatedId(undefined)
+          setSearch(search)
+        }}
+        onChoose={(patch) => {
+          setCreatedId(undefined)
+          choose(patch)
+        }}
+      >
+        <div className="col-span-2 flex items-center gap-2">
           <Label htmlFor="task-scope">Xem</Label>
           <NativeSelect
             id="task-scope"
-            className="w-56"
+            className="sm:w-56"
             value={scopeValue}
             onChange={(event) => {
               setPanel(null)
@@ -533,18 +553,7 @@ export function TaskPage() {
             ))}
           </NativeSelect>
         </div>
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id="show-closed-tasks"
-            checked={showClosed}
-            onChange={(event) => setShowClosed(event.target.checked)}
-          />
-          <Label htmlFor="show-closed-tasks">
-            Hiện việc đã xong và đã hủy
-            {hiddenCount > 0 && !showClosed ? ` (${hiddenCount})` : ""}
-          </Label>
-        </div>
-      </div>
+      </TaskFilterBar>
 
       {pageCommandError && (
         <p role="alert" className="text-sm text-destructive">
@@ -557,26 +566,26 @@ export function TaskPage() {
         </p>
       )}
 
-      {isPending && (
+      {!ready && !loadError && (
         <p className="text-sm text-muted-foreground">Đang tải...</p>
       )}
-      {isError && (
+      {loadError && (
         <p role="alert" className="text-sm text-destructive">
-          {describeApiError(error)}
+          {describeApiError(loadError)}
         </p>
       )}
 
-      {tasks && visibleRoots.length === 0 && (
+      {ready && shownCards.length === 0 && !isFiltering(filter) && (
         <p className="text-sm text-muted-foreground">
           Không có task nào để hiển thị.
         </p>
       )}
 
-      {visibleRoots.length > 0 && (
+      {shownCards.length > 0 && (
         <ul className="flex flex-col gap-3">
-          {visibleRoots.map((task) => (
+          {shownCards.map(({ task, subtasks }) => (
             <li key={task.id}>
-              <Card>{renderTask(task, false)}</Card>
+              <Card>{renderTask(task, false, subtasks)}</Card>
             </li>
           ))}
         </ul>
