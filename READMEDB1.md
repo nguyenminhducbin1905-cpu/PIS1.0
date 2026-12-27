@@ -1,25 +1,30 @@
-# 🗂️ PIS 1.0 - Personal Intelligence System (Database Design)
+# 🗂️ PIS - Thiết kế cơ sở dữ liệu
 
-Hệ thống quản lý thông tin cá nhân, công việc, thói quen và lịch trình tích hợp trợ lý AI.
+Bản tóm tắt riêng cho phần cơ sở dữ liệu, khớp migration V12 (27/12/2026). Vai trò từng bảng, cách dựng và cách chạy: xem [README.md](./README.md).
 
-## 🛠️ Công nghệ & Công cụ
-* **Hệ quản trị CSDL:** PostgreSQL 16
-* **Quản trị & Triển khai:** pgAdmin 4
+## 🛠️ Công nghệ
+* **Hệ quản trị CSDL:** PostgreSQL 16 kèm pgvector, chạy bằng Docker Compose
+* **Quản lý phiên bản CSDL:** Flyway, tự chạy khi backend khởi động
 * **Thiết kế sơ đồ:** dbdiagram.io (DBML) & draw.io
 
-## 🗺️ Kiến trúc miền nghiệp vụ (Domain Map)
-Hệ thống được chia thành 4 phân hệ cốt lõi: Quản lý công việc (`core_work`), Lịch & Nhắc nhở (`calendar_reminder`), Theo dõi thói quen (`habit_tracking`) và Nhật ký hệ thống (`system_log`).
+## 🗺️ Các nhóm bảng
+14 bảng, 118 cột, 15 khóa ngoại, chia thành 3 nhóm:
 
-## 📊 Sơ đồ quan hệ thực thể (Physical ERD)g
-Dưới đây là cấu trúc 13 bảng dữ liệu đạt chuẩn 3NF, đầy đủ khóa chính, khóa ngoại, quy tắc xóa (`CASCADE`, `SET NULL`) và chỉ mục tối ưu truy vấn:
+| Nhóm | Schema | Bảng |
+|---|---|---|
+| Quản lý công việc (`core_work`) | `core` | `app_user`, `goal`, `project`, `task`, `task_reschedule_history`, `tag`, `task_tag` |
+| Lịch & Nhắc nhở (`calendar_reminder`) | `core` | `calendar_event`, `reminder`, `notification_log` |
+| Trợ lý AI (`ai_assistant`) | `ai` | `ai_log`, `memory`, `embedding`, `claude_request` |
 
-![Sơ đồ ERD PIS 1.0](./DocumentTestDatabase/erd-diagram.png)
+## 📊 Sơ đồ quan hệ thực thể (Physical ERD)
+![Sơ đồ ERD của PIS](./DocumentTestDatabase/ERDdbdiagramPIS.png)
 
-## 📂 Cấu trúc thư mục
-* `DocumentTestDatabase/schema.dbml`: Mã nguồn thiết kế chuẩn DBML dùng trên dbdiagram.io.
-* `DocumentTestDatabase/init.sql`: Mã lệnh SQL khởi tạo bảng trên PostgreSQL 18.
+## 📂 Tài liệu
+* `backend/src/main/resources/db/migration/`: **nguồn chuẩn** của cấu trúc CSDL (V1 đến V12).
+* `DocumentTestDatabase/PIS_Logical_ERD.dbml`: mã nguồn sơ đồ, mở bằng dbdiagram.io.
+* `DocumentTestDatabase/PIS_Conceptual_ERD.drawio`: ERD khái niệm.
+* `DocumentTestDatabase/PIS_Entities_Attributes.xlsx`: từng thực thể, thuộc tính và quan hệ.
+* `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`: luật nghiệp vụ và quy tắc xóa của từng khóa ngoại.
 
-## 🚀 Hướng dẫn dựng Database
-1. Mở **pgAdmin 4** và kết nối tới máy chủ **PostgreSQL 18**.
-2. Tạo một Database mới tên là `pis_db`.
-3. Mở công cụ **Query Tool**, nạp tệp `init.sql` và nhấn **Execute (F5)** để tạo toàn bộ bảng.
+## 🚀 Dựng CSDL
+Không chạy file SQL nào bằng tay. Docker tạo database, còn Flyway tạo bảng khi backend khởi động. Các bước ở [README.md](./README.md#-hướng-dẫn-dựng-database-và-chạy-backend).

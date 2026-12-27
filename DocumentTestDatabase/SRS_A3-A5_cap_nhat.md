@@ -1,6 +1,6 @@
 # Cập nhật SRS: A2, A3, A4, A5 (luật Task, Goal, Project)
 
-Bản chữ để dán vào `PIS.docx` và `PIS_Requirement_Analysis.xlsx`. Khi sửa luật: sửa file này (hoặc SRS) **trước**, rồi mới sửa bảng test và mã.
+Nơi ghi **đủ** luật của PIS. `PIS_Requirement_Analysis.xlsx` chỉ tóm tắt từng yêu cầu và trỏ về mã luật ở đây (R1, H9, TG9…). Khi sửa luật: sửa file này **trước**, rồi mới sửa bảng yêu cầu, bảng test và mã.
 Thay đổi so với bản A1-A6 cũ được đánh dấu **[Mới]**.
 
 ---
@@ -170,6 +170,12 @@ Chỉ hành động **Mở lại** mới đưa về TODO/0 một cách vô đi�
 * Tách khỏi Mô tả vì tin nhắc nằm trên máy chủ của Telegram: Mô tả không bao giờ rời PIS theo đường nhắc, còn lời dặn là câu chủ cố ý cho gửi. Ô trên web nói rõ điều này.
 * AI không viết lại lời dặn. Lời dặn không đưa vào vector tìm kiếm (H5) và không có trong bản gửi Claude (H9).
 
+**R14. Việc phải chờ nhau** **[Ghi lại 27/12/2026, mã có từ lát C]**. Một task phải chờ tối đa **một** task khác (`blocked_by_task_id`); nhiều task có thể cùng chờ một task, kể cả khác Project hay ở Inbox.
+* Không nhận quan hệ tạo ra vòng chờ nhau (409): vòng thẳng (A chờ B, B chờ A), vòng dài, và vòng ngầm qua task cha, vì task cha vốn đã chờ các subtask (R4).
+* Task cha và subtask của nó không chờ nhau (409). Tự chờ chính mình, hoặc chờ một task không tồn tại, là 400.
+* "Bị chặn" chỉ là **nhãn**, tính khi đọc: task còn mở và task nó chờ cũng còn mở. Không đổi trạng thái, không khóa nút Xong (T3, T9).
+* Xóa task được chờ thì các task đang chờ tự hết bị chặn (A3).
+
 ## Bảo mật API **[Mới]**
 
 Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (thiếu, sai, hết hạn token) là **401**; **403 không áp dụng trong 1.0** (CSRF tắt vì dùng bearer token, không có luật theo vai trò, không cấu hình CORS). Bản chạy một cổng chỉ mở thêm đường dẫn file tĩnh; mọi đường dưới `/api` (kể cả đường không tồn tại) vẫn trả 401 khi không có token, không bao giờ rơi về `index.html`. Swagger (`/v3/api-docs`, `/swagger-ui`) chỉ có ở profile `dev`.
@@ -215,6 +221,11 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
 28. PIS 2.0: hỏi Claude được ngay trong một nhóm Telegram có bot Claude (TG8): PIS đăng bản xem trước, chủ đồng ý, bot Claude trả lời dưới câu hỏi. **Đổi so với bản viết trước đó trong ngày:** bản xem trước không còn chỉ nằm trên web. Mô tả, lý do dời hạn, địa điểm và Memory thì vẫn chỉ mở được trên web (26/12/2026).
 29. PIS 2.0: thêm, dời và dặn qua tin nhắn (TG9), lời dặn trong tin nhắc (R13), gọi Claude bằng lời (TG10), và bot đáp khi được gọi (QG2, QG3). **Đổi so với TG7:** bot không còn chỉ đọc, nhưng chỉ ghi sau khi chủ bấm Lưu. Memory vẫn chỉ lưu trên web (27/12/2026).
 30. PIS 2.0: bot biết mình là ai (QG2, QG3), trò chuyện được bằng AI trong nhà (QG6) và nhớ mấy câu vừa nói (QG7). **Đổi so với H4:** khi sổ không có gì, 4B được hỏi thêm một lần xem chủ có đang trò chuyện không. Bản thực nghiệm tắt phần này, nên số đã đo ở H8 không đổi (27/12/2026).
+31. Tài liệu thiết kế sửa cho khớp bản v0.10.0: bảng yêu cầu, bảng thực thể và thuộc tính, ERD khái niệm, bản đồ miền, ảnh ERD. Không đổi mã. So với bảng yêu cầu bản đầu (27/12/2026):
+    * **Chuyển sang hướng phát triển:** Note (FR-NOTE-01), tìm toàn văn (FR-NOTE-03), Import (FR-IMP-01 đến 03), việc lặp lại (FR-TASK-06), nhật ký thay đổi (FR-SYS-01), MCP (FR-MCP-01). Riêng nhật ký thay đổi thì chưa có quyết định bỏ, còn chờ chủ xác nhận (OI-07).
+    * **Làm khác:** xóa mềm và thùng rác 30 ngày thành Hủy và Xóa vĩnh viễn (R11); đổi mật khẩu và nối Telegram thì khai trong file cấu hình, không có màn hình và mã xác nhận; một JWT 30 ngày thay cho token 60 phút kèm refresh token; không khóa tài khoản sau 5 lần sai; tên Project được trùng; tên Tag phân biệt hoa thường.
+    * **Làm một phần:** trang Task mới lọc theo Project và trạng thái, chưa có ô tìm và lọc theo Tag, hạn, ưu tiên (FR-TASK-05, OI-08); lịch chưa có dạng tuần (FR-CAL-02); Telegram chưa xóa và chưa đánh dấu xong được (FR-TG-02).
+    * **Thêm vào bảng 12 yêu cầu đã làm mà bảng còn thiếu:** Goal và tiến độ, subtask và việc chờ nhau, dời hạn, trang Hôm nay, thống kê, nhắc trước hạn, lời dặn, báo nhắc hỏng, xuất dữ liệu, xóa toàn bộ, giám sát, quản gia.
 
 ---
 
@@ -276,7 +287,7 @@ Task `TODO` không có hạn hoặc có hạn sau `today + 7` không hiện (v�
 
 **T10. Để sau, ghi lại để không bỏ sót.**
 * **"Tuần này"** (số buổi xong trên tổng trong tuần của một task cha, ví dụ thể dục 2/5): cần luật mới (tuần bắt đầu thứ mấy, đếm theo hạn hay theo ngày xong, có tính subtask đã hủy không). Quyết ở buổi xem lại 27/12/2026 khi có dữ liệu dùng thật. Dữ liệu thật ngày 20/12/2026: 23 subtask, 18 có hạn riêng, 5 không có hạn.
-* **Thống kê** (T1).
+* **Thống kê** (T1): đã làm ở bước 8 (S1 đến S11).
 
 **T11. Hạn task trên Lịch (bước 6b.1) [Mới 20/12/2026].** Mỗi ngày của agenda (E6) có thêm danh sách task có hạn trong ngày đó, tính ở máy chủ bằng đúng luật của trang Hôm nay:
 * Task được xét như T3 (lá đang mở, không trong khối đã đóng); `DONE`, `CANCELLED` không lên Lịch. Lịch để nhìn trước; việc đã làm thuộc phần thống kê.

@@ -1,5 +1,5 @@
 // PIS - Logical ERD (dán vào https://dbdiagram.io/d)
-// Quy ước tên bảng: snake_case chữ thường, khớp với các migration trong backend/src/main/resources/db/migration (V1 đến V10)
+// Quy ước tên bảng: snake_case chữ thường, khớp với các migration trong backend/src/main/resources/db/migration (V1 đến V12)
 // (migration là nguồn chuẩn của CSDL; file này là bản thiết kế/sơ đồ để vẽ ERD).
 // Các ghi chú 'CHECK ...' ở đây là ràng buộc THẬT trong migration (DBML chỉ ghi chú, không sinh CHECK).
 // Luật nghiệp vụ đi kèm: DocumentTestDatabase/SRS_A3-A5_cap_nhat.md.
@@ -58,7 +58,7 @@ Table task {
   blocked_by_task_id bigint [note: 'Phụ thuộc 1-1: bị chặn bởi task nào. CHECK blocked_by_task_id <> task_id']
   title varchar(255) [not null]
   description text
-  reminder_note varchar(500) [note: 'loi dan, hien trong tin nhac (R13)']
+  reminder_note varchar(500) [note: 'Lời dặn, hiện nguyên văn trong tin nhắc (V12, SRS R13)']
   status varchar(20) [not null, default: 'TODO', note: 'CHECK IN (TODO, IN_PROGRESS, DONE, CANCELLED)']
   priority smallint [not null, default: 2, note: 'CHECK IN (1,2,3)']
   progress smallint [not null, default: 0, note: 'CHECK BETWEEN 0 AND 100; DONE thì 100; TODO thì 0; progress 100 thì phải DONE (V2)']
@@ -112,11 +112,11 @@ Table calendar_event {
   task_id bigint [note: 'null = sự kiện độc lập; có giá trị = khung giờ của task']
   title varchar(255) [not null]
   description text
-  reminder_note varchar(500) [note: 'loi dan, hien trong tin nhac (R13)']
+  reminder_note varchar(500) [note: 'Lời dặn, hiện nguyên văn trong tin nhắc (V12, SRS R13)']
   location varchar(255)
-  start_at timestamptz [not null, note: 'Ca ngay: 00:00 ngay dau theo app_user.timezone (luat E2)']
-  end_at timestamptz [not null, note: 'CHECK end_at >= start_at; ca ngay: 00:00 ngay sau ngay cuoi (loai tru), V5: CHECK end_at > start_at khi ca ngay']
-  is_all_day boolean [not null, default: false, note: 'Quy doi gio dia phuong o dung mot lop EventTimes (luat E2, E7)']
+  start_at timestamptz [not null, note: 'Cả ngày: 00:00 ngày đầu theo app_user.timezone (luật E2)']
+  end_at timestamptz [not null, note: 'CHECK end_at >= start_at. Cả ngày: 00:00 ngày sau ngày cuối (loại trừ), CHECK end_at > start_at (V5)']
+  is_all_day boolean [not null, default: false, note: 'Quy đổi giờ địa phương ở đúng một lớp EventTimes (luật E2, E7)']
   indexes {
     project_id [name: 'idx_event_project']
     task_id [name: 'idx_event_task']

@@ -1,6 +1,6 @@
-# 🗂️ PIS 1.0 - Personal Intelligence System
+# 🗂️ PIS - Personal Intelligence System
 
-Hệ thống quản lý mục tiêu, dự án, công việc và lịch trình cá nhân (PIS 1.0, chưa có AI). Các bản sau (2.0, 3.0) thêm trợ lý AI và AI chủ động.
+Hệ thống quản lý mục tiêu, dự án, công việc và lịch trình cá nhân (PIS 1.0), có trợ lý AI chạy trong nhà, Memory và Telegram (PIS 2.0). PIS 3.0 (AI chủ động) chưa làm.
 
 ## 🛠️ Công nghệ & Công cụ
 * **Hệ quản trị CSDL:** PostgreSQL 16 (image `pgvector/pgvector:pg16`) chạy bằng **Docker Compose**
@@ -8,7 +8,7 @@ Hệ thống quản lý mục tiêu, dự án, công việc và lịch trình c�
 * **Quản lý phiên bản CSDL:** Flyway (migration tự chạy khi ứng dụng khởi động)
 * **Xác thực:** Spring Security + JWT ký HS256, dùng module OAuth2 Resource Server của Spring (không thêm thư viện JWT riêng)
 * **Tài liệu API:** springdoc-openapi (Swagger UI), chỉ bật khi chạy profile `dev`
-* **Frontend:** React 19, TypeScript, Vite 8, Tailwind 4, shadcn/ui; React Router 8 và TanStack Query 5 (đã cài, sẽ nối vào giao diện ở bước sau); kiểu dữ liệu API sinh bằng `openapi-typescript`
+* **Frontend:** React 19, TypeScript, Vite 8, Tailwind 4, shadcn/ui; React Router 8 và TanStack Query 5; kiểu dữ liệu API sinh bằng `openapi-typescript`
 * **AI worker (PIS 2.0):** Python 3.14, FastAPI, thư viện `anthropic` để gọi Claude, chạy trong container riêng (xem mục [Worker AI](#worker-ai-pis-20))
 * **Bản chạy thật:** một cổng, Spring Boot trả luôn giao diện React; đóng gói bằng `Dockerfile` nhiều tầng (Node 24.11.0, JDK 21, JRE 21)
 * **Sao lưu:** `pg_dump` hằng đêm, mã hóa bằng age (khóa hậu lượng tử), lưu lên Backblaze B2 bằng rclone; healthchecks.io theo dõi backup và máy chủ, báo qua Telegram (xem mục [Backup](#backup))
@@ -21,8 +21,13 @@ Hệ thống quản lý mục tiêu, dự án, công việc và lịch trình c�
 * **Xóa dữ liệu:** xóa thật (hard delete). Việc bỏ dở chuyển sang trạng thái `CANCELLED`, không dùng `deleted_at`.
 * **Đã bỏ khỏi 1.0 (hướng phát triển):** Note (`note`, `note_tag`), Habit (`habit`, `habit_log`), Import (`import_job`).
 
+## 🎯 Phạm vi PIS 2.0
+* **Có:** hỏi đáp trên dữ liệu công việc, lịch và Memory bằng AI chạy trong nhà (trang Trợ lý và Telegram); trò chuyện; thêm, dời, dặn lịch qua tin nhắn; nhắc trước hạn 1 giờ; tin buổi sáng; nút Hỏi Claude (mặc định tắt).
+* **Để sau khi nộp khóa luận:** Claude nối vào PIS qua MCP; xóa và đánh dấu xong qua Telegram.
+* Danh sách đủ, kèm việc nào đã làm, làm một phần hay hoãn: `DocumentTestDatabase/PIS_Requirement_Analysis.xlsx`.
+
 ## 🗺️ Kiến trúc miền nghiệp vụ (Domain Map)
-Hệ thống chia thành 2 phân hệ: Quản lý công việc (`core_work`) và Lịch & Nhắc nhở (`calendar_reminder`).
+Các bảng chia thành 3 nhóm: Quản lý công việc (`core_work`), Lịch & Nhắc nhở (`calendar_reminder`) và Trợ lý AI (`ai_assistant`). Bản đồ miền đầy đủ, gồm cả phần không có bảng riêng và phần PIS 3.0 chưa làm: `DocumentTestDatabase/PIS_Domain_Discovery.drawio`.
 
 CSDL có hai schema: `core` (10 bảng của PIS 1.0) và `ai` (4 bảng của PIS 2.0, SRS mục H):
 
@@ -34,11 +39,11 @@ CSDL có hai schema: `core` (10 bảng của PIS 1.0) và `ai` (4 bảng của P
 | `claude_request` | Mỗi dòng là một lần Hỏi Claude: câu hỏi, đúng phần đã gửi, câu trả lời, số token và chi phí, hoặc lý do hỏng (H9) |
 
 ## 📊 Sơ đồ quan hệ thực thể (Physical ERD)
-Cấu trúc 10 bảng dữ liệu, đầy đủ khóa chính, khóa ngoại, quy tắc xóa (`CASCADE`, `SET NULL`), ràng buộc `CHECK` và chỉ mục:
+Cấu trúc 14 bảng dữ liệu (10 bảng ở schema `core`, 4 bảng ở schema `ai`), đầy đủ khóa chính, khóa ngoại, quy tắc xóa (`CASCADE`, `SET NULL`), ràng buộc `CHECK` và chỉ mục:
 
-![Sơ đồ ERD PIS 1.0](./DocumentTestDatabase/ERDdbdiagramPIS.png)
+![Sơ đồ ERD của PIS](./DocumentTestDatabase/ERDdbdiagramPIS.png)
 
-> **Lưu ý:** hình ERD trên được xuất từ bản thiết kế cũ (13 bảng, tên bảng viết hoa như `User`, `TaskTag`...), chưa có `goal` và `task_reschedule_history`, còn có các bảng đã bỏ. Cần xuất lại hình từ `PIS_Logical_ERD.dbml`, rồi xóa ghi chú này.
+Hình khớp migration V12 (27/12/2026). Đổi CSDL thì sửa `PIS_Logical_ERD.dbml` rồi xuất lại hình.
 
 | Bảng (schema `core`) | Vai trò |
 |---|---|
@@ -88,7 +93,11 @@ Quy tắc xóa khóa ngoại (đủ 15 khóa, xem bảng trong `DocumentTestData
 * `worker.env.example`: mẫu file khóa Claude; sao chép thành `worker.env` khi muốn dùng nút [Hỏi Claude](#hỏi-claude-pis-20) (file `worker.env` không được commit).
 * `DocumentTestDatabase/`: tài liệu thiết kế.
   * `PIS_Logical_ERD.dbml`: mã nguồn sơ đồ DBML dùng trên dbdiagram.io (schema `core` và `ai`, khớp các migration V1 đến V12).
-  * `SRS_A3-A5_cap_nhat.md`: bản chữ cập nhật SRS (A2 đến A5): quy tắc xóa đủ 12 khóa ngoại, Inbox, luật trạng thái, tiến độ, dời hạn (R1 đến R12) để dán vào `PIS.docx` và file xlsx.
+  * `SRS_A3-A5_cap_nhat.md`: nơi ghi đủ luật: quy tắc xóa 15 khóa ngoại, task và tiến độ (R1 đến R14), lịch (E), trang Hôm nay (T), dữ liệu (D), thống kê (S), Telegram (TG), quản gia (QG), AI (H), Claude qua MCP (C), và danh sách thay đổi phạm vi.
+  * `PIS_Requirement_Analysis.xlsx`: bảng yêu cầu chức năng kèm trạng thái, quy tắc nghiệp vụ, từ điển dữ liệu, yêu cầu phi chức năng kèm kết quả đo, ma trận truy vết, vấn đề còn mở.
+  * `PIS_Entities_Attributes.xlsx`: 14 thực thể, 118 thuộc tính, khớp từng cột với CSDL.
+  * `PIS_Conceptual_ERD.drawio`, `PIS_Domain_Discovery.drawio`: ERD khái niệm và bản đồ miền (mở bằng draw.io). `ERDdbdiagramPIS.png`: ảnh ERD mức vật lý.
+  * `PIS.docx`: ghi chú ý tưởng ban đầu, giữ làm tư liệu, không cập nhật.
   * `Init.sql`: bản SQL xuất ban đầu từ dbdiagram.io (thiết kế cũ, 13 bảng, tên bảng viết hoa, chưa tách schema). Đã ghi chú lỗi thời ở đầu file; chỉ để tham khảo, **không chạy tay**.
 * `experiment/`: dữ liệu tự bịa, câu hỏi, cách chấm và script đo cho thực nghiệm PIS 2.0 (xem `experiment/README.md`). Không chứa dữ liệu thật, không nằm trong image.
 
@@ -106,7 +115,7 @@ Các lệnh dưới đây dùng PowerShell trên Windows. Cần cài sẵn Docke
    docker ps
    ```
    Đợi container `pis_postgres` hiện `(healthy)`. Lần đầu tiên, Docker tự tạo database `pis_db`, schema `core`, `ai` và extension `vector`.
-3. **Chạy backend** (Flyway tự chạy các migration `V1` đến `V9` khi khởi động; nếu CSDL đã có dữ liệu thì xem mục [Áp dụng migration có CHECK mới](#áp-dụng-migration-có-check-mới) trước):
+3. **Chạy backend** (Flyway tự chạy các migration `V1` đến `V12` khi khởi động; nếu CSDL đã có dữ liệu thì xem mục [Áp dụng migration có CHECK mới](#áp-dụng-migration-có-check-mới) trước):
    ```powershell
    cd backend
    .\mvnw.cmd spring-boot:run
@@ -369,8 +378,8 @@ Tin từ `chat_id` lạ không có trả lời; log ghi `Bo qua tin Telegram tu 
 
 **Test:** `TelegramAnswersTest` so từng dòng tin với API của web trên `pis_test`; `TelegramQuestionsEndToEndTest` chạy trọn từ tin nhắn tới câu trả lời với worker giả; các test khác của gói `telegram` dùng Telegram giả trên localhost (`FakeTelegram`), không cần mạng.
 
-### API Thống kê (bước 8, đang làm)
-Cần token. Luật ở mục **S1 đến S11** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`; mọi phép tính nằm ở `dashboard/DashboardRules.java` (lớp thuần, test `DashboardRulesTest`). Không có migration. Kế hoạch: 8.1 backend (**xong**), 8.2 trang **Thống kê** (**xong**), 8.3 phát hành.
+### API Thống kê (bước 8)
+Cần token. Luật ở mục **S1 đến S11** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`; mọi phép tính nằm ở `dashboard/DashboardRules.java` (lớp thuần, test `DashboardRulesTest`). Không có migration. Phát hành trong `v0.6.0` (21/12/2026).
 
 | Method | Đường dẫn | Kết quả |
 |---|---|---|
@@ -526,7 +535,7 @@ npm run dev
 * **Quy ước hợp đồng API:** trường trả về luôn có thì đánh dấu `@NotNull` (jakarta.validation) ở backend (xem `TagResponse`, `GoalResponse`), nếu không kiểu sinh ra sẽ có dấu `?` và frontend phải kiểm tra thừa. Trường tùy chọn (như `color`) để trống thì không xuất hiện trong JSON.
 
 ### Giao diện chung
-Đợt làm lại giao diện (từ 21/12/2026, phong cách Bento, tối giản) **chỉ đổi phần hiển thị**: không đổi API, route, xác thực hay luật nghiệp vụ. Làm theo pha: pha 1 là bộ màu, khung trang và component dùng chung (**xong**); pha 2 trang Hôm nay (**xong**, xem mục [API Trang Hôm nay](#api-trang-hôm-nay)); pha 3 trang Task (**xong**: mỗi task gốc một thẻ, cột tiến độ bên phải trên màn hình rộng, nhãn Tag và nhãn chặn dùng `Pill`) và trang Lịch (**xong**, đoạn "Giao diện của trang Lịch" trong mục [API Trang Hôm nay](#api-trang-hôm-nay)); pha 4 trang Thống kê (**xong**, xem mục [API Thống kê](#api-thống-kê-bước-8-đang-làm)); pha 5 (**xong**): Goal và Project mỗi mục một thẻ, Tag là một thẻ danh sách, Dữ liệu chia ba thẻ (thẻ Xóa toàn bộ viền đỏ), trang Đăng nhập là thẻ trắng trên nền dải xanh; các khung báo (nhắc việc lỗi, nhắc tạo lỗi) và khung sửa trong thẻ bo góc như nhau. Đợt làm lại giao diện **xong** ngày 21/12/2026. Pha 7 (đánh bóng sau góp ý, `v0.6.2`): menu thả xuống (`menu.tsx`) tự đóng khi bấm ra ngoài, nhấn Esc (trả con trỏ về nút mở) hoặc chọn một mục; menu "Tạo mới" của trang Hôm nay mở trang đích với `?create=1` để khung Thêm mở sẵn và con trỏ ở ô đầu tiên (`useCreateOnArrival` trong `lib/url-filter.ts`, tham số tự bỏ khỏi URL sau khi đọc); Xóa vĩnh viễn của Goal và Project chuyển vào menu "Thêm ▾" như Task; Tag hiện chấm màu (`color-dot.tsx`) trên task và trong form; task Xong chỉ làm dịu màu, task Đã hủy mới gạch ngang; thẻ Việc tiếp theo thêm "Đang làm X%" và nhãn bị chặn; thẻ tiến độ chia Goal và Project, mỗi loại tối đa 3 dòng; trên điện thoại trang Hôm nay xếp Việc tiếp theo, Việc cần làm, Sắp diễn ra trước tiến độ và việc trong tuần (lớp `order`); màn hình cảm ứng (`pointer-coarse`) có nút cao tối thiểu 44px, ô nhập và ô chọn 44px, ô ngày của lịch nhỏ 40px, ô tick 20px (`checkbox.tsx` dùng chung). Kiểu ô nhập trên máy tính giữ nguyên.
+Đợt làm lại giao diện (từ 21/12/2026, phong cách Bento, tối giản) **chỉ đổi phần hiển thị**: không đổi API, route, xác thực hay luật nghiệp vụ. Làm theo pha: pha 1 là bộ màu, khung trang và component dùng chung (**xong**); pha 2 trang Hôm nay (**xong**, xem mục [API Trang Hôm nay](#api-trang-hôm-nay)); pha 3 trang Task (**xong**: mỗi task gốc một thẻ, cột tiến độ bên phải trên màn hình rộng, nhãn Tag và nhãn chặn dùng `Pill`) và trang Lịch (**xong**, đoạn "Giao diện của trang Lịch" trong mục [API Trang Hôm nay](#api-trang-hôm-nay)); pha 4 trang Thống kê (**xong**, xem mục [API Thống kê](#api-thống-kê-bước-8)); pha 5 (**xong**): Goal và Project mỗi mục một thẻ, Tag là một thẻ danh sách, Dữ liệu chia ba thẻ (thẻ Xóa toàn bộ viền đỏ), trang Đăng nhập là thẻ trắng trên nền dải xanh; các khung báo (nhắc việc lỗi, nhắc tạo lỗi) và khung sửa trong thẻ bo góc như nhau. Đợt làm lại giao diện **xong** ngày 21/12/2026. Pha 7 (đánh bóng sau góp ý, `v0.6.2`): menu thả xuống (`menu.tsx`) tự đóng khi bấm ra ngoài, nhấn Esc (trả con trỏ về nút mở) hoặc chọn một mục; menu "Tạo mới" của trang Hôm nay mở trang đích với `?create=1` để khung Thêm mở sẵn và con trỏ ở ô đầu tiên (`useCreateOnArrival` trong `lib/url-filter.ts`, tham số tự bỏ khỏi URL sau khi đọc); Xóa vĩnh viễn của Goal và Project chuyển vào menu "Thêm ▾" như Task; Tag hiện chấm màu (`color-dot.tsx`) trên task và trong form; task Xong chỉ làm dịu màu, task Đã hủy mới gạch ngang; thẻ Việc tiếp theo thêm "Đang làm X%" và nhãn bị chặn; thẻ tiến độ chia Goal và Project, mỗi loại tối đa 3 dòng; trên điện thoại trang Hôm nay xếp Việc tiếp theo, Việc cần làm, Sắp diễn ra trước tiến độ và việc trong tuần (lớp `order`); màn hình cảm ứng (`pointer-coarse`) có nút cao tối thiểu 44px, ô nhập và ô chọn 44px, ô ngày của lịch nhỏ 40px, ô tick 20px (`checkbox.tsx` dùng chung). Kiểu ô nhập trên máy tính giữ nguyên.
 
 * **Bộ màu** ở `frontend/src/index.css` (biến CSS của shadcn): nền trang `#F4F4F2`, thẻ trắng, nút chính xanh rêu `#0B1F0A`, header là dải màu `#0B1F0A` sang `#2E6B0F`, điểm nhấn `#A8D05A` (luôn đi với chữ tối), thẻ nổi bật `#111111`. Các màu thương hiệu dùng qua lớp Tailwind `brand-950`, `brand-700`, `brand-300`, `surface-strong`. **Chỉ có giao diện sáng**: bỏ `ThemeProvider` (trước đây tự theo chế độ tối của máy và phím `d`), vì bộ màu mới chưa có bản tối.
 * **Khung trang** (`components/layout/app-layout.tsx`): header xanh, cạnh chữ PIS có nhãn [tên môi trường](#tên-môi-trường) khi không phải máy chủ (`features/instance/instance-pill.tsx`), menu dạng viên thuốc theo thứ tự dùng nhiều (Hôm nay, Trợ lý, Task, Lịch, Thống kê, Goal, Project, Tag, Dữ liệu); trên điện thoại menu cuộn ngang và tự đưa tab đang chọn vào giữa. Header rộng `6xl` ở mọi trang, để đủ chỗ cho chín tab và tab không nhảy chỗ khi đổi trang. Phần nội dung có hai cỡ: **rộng** `6xl` cho Hôm nay, Task, Lịch, Thống kê; **hẹp** `3xl` cho Trợ lý, Goal, Project, Tag, Dữ liệu (danh sách và form dễ đọc hơn khi không quá dài dòng).
@@ -927,19 +936,19 @@ Bản thật trên máy chủ kiểm cùng câu đó trước lần phát hành 
 docker exec -it pis_postgres psql -U pis_user -d pis_db -c "select count(*) as auto_reminder from core.reminder where minutes_before_due is not null;"
 ```
 
-`V8` (loại tin trong nhật ký gửi) chỉ thêm một cột có giá trị mặc định nên không cần kiểm trước. `V9` chỉ tạo bảng mới.
+`V8` (loại tin trong nhật ký gửi) chỉ thêm một cột có giá trị mặc định nên không cần kiểm trước. `V9` đến `V12` chỉ thêm bảng hoặc cột mới nên cũng không cần kiểm trước.
 
 Sau khi backend chạy, xác nhận:
 ```powershell
 docker exec -it pis_postgres psql -U pis_user -d pis_db -c "select version, description, success from core.flyway_schema_history order by installed_rank;"
 ```
-Phải thấy tám dòng (1 đến 8), cột `success` đều là `t`.
+Phải thấy 12 dòng (1 đến 12), cột `success` đều là `t`.
 
 ### Quy tắc khi thay đổi CSDL
 * `V1__init.sql` đã được làm lại một lần (từ 13 bảng xuống 10 bảng) khi chưa có dữ liệu thật. Từ khi có dữ liệu cần giữ thì **không sửa V1 nữa**, vì Flyway lưu checksum và sẽ báo lỗi `Migration checksum mismatch`.
 * Mọi thay đổi mới (thêm cột, thêm bảng...) viết thành file migration mới trong cùng thư mục: `V2__...sql`, `V3__...sql`... (tên theo dạng `V<số>__<mô_tả>.sql`, **hai** dấu gạch dưới). Mỗi migration làm một việc.
 * Các giá trị trong `CHECK ... IN (...)` phải khớp từng chữ với enum trong mã Java.
-* Thứ tự đồng bộ khi đổi thiết kế: SRS/Entities → Conceptual ERD → `PIS_Logical_ERD.dbml` → `V1__init.sql` hoặc migration mới → README và ERD png.
+* Thứ tự đồng bộ khi đổi thiết kế: SRS → bảng yêu cầu và bảng thực thể (xlsx) → Conceptual ERD → `PIS_Logical_ERD.dbml` → migration mới → README và ERD png.
 
 ## 📝 Việc để sau (backlog)
 Các việc đã nhận ra nhưng chủ ý chưa làm, ghi lại để không bị bỏ sót:
@@ -947,10 +956,10 @@ Các việc đã nhận ra nhưng chủ ý chưa làm, ghi lại để không b�
 * **Tag trùng tên chỉ khác hoa thường** (ví dụ "học" và "Học"): tên Tag hiện phân biệt hoa thường. Muốn coi là một thì cần migration chỉ mục duy nhất trên `lower(name)`, sau khi gộp hoặc xóa các Tag trùng.
 * **"Hủy N việc còn mở rồi hoàn thành" cho Project:** cần một thao tác nguyên tử ở backend.
 * **Swagger chưa ghi tài liệu phản hồi 409** (`ProblemDetail` kèm `code`): thêm `@ResponseStatus(HttpStatus.CONFLICT)` vào `ApiExceptionHandler` nếu muốn có kiểu trong `schema.d.ts`.
-* **Thống kê** (trong phạm vi 1.0, **đang làm ở bước 8**): luật đã chốt ở SRS mục S1 đến S11 (trang `/dashboard`, ba khối: dòng chảy công việc, kết quả của các hạn kèm bảng theo Project, dời hạn). Trang "Hôm nay" (bước 6a) **không** phải phần này (SRS mục T1).
+* **Tìm và lọc trên trang Task:** mới lọc theo Project và trạng thái; chưa có ô tìm và lọc theo Tag, hạn, ưu tiên (FR-TASK-05 trong bảng yêu cầu, OI-08).
+* **Nhật ký thay đổi (audit log):** chưa có. Hiện chỉ ghi lịch sử dời hạn, nhật ký gửi tin, nhật ký hỏi AI và các lần Hỏi Claude (FR-SYS-01, OI-07).
 * **So phút ước tính và thực tế của task** (SRS S11): chỉ làm khi đã nhập hai ô phút đều đặn; dữ liệu vẫn có trong file xuất.
 * **"Tuần này" trên trang Hôm nay** (số buổi xong trên tổng của một task cha trong tuần): quyết ở buổi xem lại 27/12/2026 (SRS mục T10).
 * **Lịch:** lịch tuần có trục giờ, phát hiện trùng giờ; chuyển sang cột `DATE` cho sự kiện cả ngày khi gặp điều kiện ở luật E7.
-* **Tài liệu tự cập nhật tay:** dán `SRS_A3-A5_cap_nhat.md` (kể cả mục E1 đến E8, T1 đến T11, TG1 đến TG10, QG1 đến QG7, D1 đến D14, S1 đến S11, H1 đến H12) vào `PIS.docx` và file xlsx; cập nhật `PIS_Entities_Attributes.xlsx`; xuất lại ảnh ERD từ DBML.
 * **Object Lock cho bucket B2.** Khóa `pis-vm` không xóa hẳn được, nhưng có `writeFiles` nên ẩn được file, và file ẩn bị lifecycle xóa sau 90 ngày. Object Lock (giữ mỗi bản tối thiểu N ngày) chặn cả việc này. Cần xem chi phí lưu trữ tăng thêm và cách nó đi cùng luật lifecycle.
 * **PIS chạy 24/7.** PIS nằm trên máy bàn nên tắt máy là tắt PIS: không vào được app; nhắc việc đến hạn lúc máy tắt chỉ gửi bù nếu trễ không quá 12 giờ (R12); backup 03:15 chạy bù khi bật lại. Muốn liên tục thì cần một máy luôn bật (mini PC, VPS).
