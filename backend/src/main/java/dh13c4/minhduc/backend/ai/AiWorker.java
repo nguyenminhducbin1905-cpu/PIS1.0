@@ -1,5 +1,6 @@
 package dh13c4.minhduc.backend.ai;
 
+import dh13c4.minhduc.backend.telegram.RecentTalk;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.net.URI;
@@ -26,11 +27,15 @@ class AiWorker {
     record RoutedCall(String fn, String project, String keyword) {
     }
 
-    /** calls rong khi 4B tra loi sai khuon. */
-    record Routed(List<RoutedCall> calls, String model, int tokensIn, int tokensOut) {
+    /** calls rong khi 4B tra loi sai khuon. need: dieu duoc hoi 4B viet lai co dau. */
+    record Routed(List<RoutedCall> calls, String need, String model, int tokensIn, int tokensOut) {
     }
 
     record Written(String answer, String model, int tokensIn, int tokensOut) {
+    }
+
+    /** kind: TALK, GENERAL, REQUEST hoac UNKNOWN; reply chi dung duoc voi hai loai dau. */
+    record Talked(String kind, String reply, String model, int tokensIn, int tokensOut) {
     }
 
     /**
@@ -50,6 +55,10 @@ class AiWorker {
     }
 
     private record AnswerRequest(String question, List<String> passages, String today, double timeoutSeconds) {
+    }
+
+    private record TalkRequest(
+            String message, String accented, List<RecentTalk.Turn> turns, String now, double timeoutSeconds) {
     }
 
     private record EmbedRequest(List<String> texts, double timeoutSeconds) {
@@ -83,6 +92,16 @@ class AiWorker {
     Written answer(String question, List<String> passages, String today, Duration within) {
         return post("/internal/answer", new AnswerRequest(question, passages, today, seconds(within)), within,
                 Written.class);
+    }
+
+    /**
+     * Nho 4B doc lai mot tin ma so khong co gi, va dap neu chu dang tro chuyen (SRS QG6). Khong dua dieu gi tu so.
+     *
+     * @param accented ban co dau cua tin, chi khi chu nhan khong dau; khong thi null
+     */
+    Talked talk(String message, String accented, List<RecentTalk.Turn> turns, String now, Duration within) {
+        return post("/internal/talk", new TalkRequest(message, accented, turns, now, seconds(within)), within,
+                Talked.class);
     }
 
     /** Doi tung doan chu thanh vector (SRS H5), theo dung thu tu. */

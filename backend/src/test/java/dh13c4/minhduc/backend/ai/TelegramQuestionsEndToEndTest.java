@@ -10,6 +10,7 @@ import dh13c4.minhduc.backend.memory.MemoryResponse;
 import dh13c4.minhduc.backend.memory.MemoryService;
 import dh13c4.minhduc.backend.memory.MemorySource;
 import dh13c4.minhduc.backend.telegram.FakeTelegram;
+import dh13c4.minhduc.backend.telegram.RecentTalk;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
@@ -60,6 +61,9 @@ class TelegramQuestionsEndToEndTest {
     private MemoryService memories;
 
     @Autowired
+    private RecentTalk recentTalk;
+
+    @Autowired
     private AiLogRepository logs;
 
     @Autowired
@@ -72,6 +76,7 @@ class TelegramQuestionsEndToEndTest {
     void prepare() {
         telegram.forget();
         worker.reset();
+        recentTalk.clear();
         memory = memories.create(new MemoryCreateRequest(CONTENT, MemorySource.MANUAL));
         lastLog = jdbc.queryForObject("select coalesce(max(ai_log_id), 0) from ai.ai_log", Long.class);
     }
@@ -103,6 +108,25 @@ class TelegramQuestionsEndToEndTest {
         assertThat(jdbc.queryForObject("select count(*) from core.task where title = 'Mua mực in'", Integer.class))
                 .isEqualTo(1);
         assertThat(worker.questions()).as("khong hoi AI").isEmpty();
+    }
+
+    /** QG6, QG7: tro chuyen tren Telegram, 4B noi tiep duoc cau truoc; nguoi la thi khong ai dap. */
+    @Test
+    void theOwnerCanTalkInTelegram() {
+        worker.talk("nay đi làm về trời mưa ướt hết", "TALK", "Cậu thay đồ khô trước đã.");
+        worker.talk("tắm rồi mà vẫn lạnh", "TALK", "Vậy cậu uống cốc nước gừng nhé.");
+
+        telegram.receive(30, "111222333", "nay đi làm về trời mưa ướt hết");
+        telegram.receive(31, OWNER, "nay đi làm về trời mưa ướt hết");
+        await().atMost(Duration.ofSeconds(20)).until(() -> telegram.sent().size() == 1);
+        telegram.receive(32, OWNER, "tắm rồi mà vẫn lạnh");
+        await().atMost(Duration.ofSeconds(20)).until(() -> telegram.sent().size() == 2);
+
+        assertThat(telegram.sent()).containsExactly(
+                OWNER + ": [test] Cậu thay đồ khô trước đã.", OWNER + ": [test] Vậy cậu uống cốc nước gừng nhé.");
+        assertThat(worker.talked()).hasSize(2);
+        assertThat(worker.talked().getLast().turns())
+                .containsExactly(new RecentTalk.Turn("nay đi làm về trời mưa ướt hết", "Cậu thay đồ khô trước đã."));
     }
 
     @Test

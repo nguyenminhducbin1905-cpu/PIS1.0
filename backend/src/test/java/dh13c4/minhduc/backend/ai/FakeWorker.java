@@ -2,6 +2,7 @@ package dh13c4.minhduc.backend.ai;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import dh13c4.minhduc.backend.telegram.RecentTalk;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
@@ -19,7 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Worker gia tren localhost (SRS H10): tra phieu va cau tra loi da xep san theo tung cau hoi, va ghi lai moi loi goi,
- * de dem so lan hoi 4B. Cau chua xep thi tra phieu NONE, va cau tra loi la khong biet.
+ * de dem so lan hoi 4B. Cau chua xep thi tra phieu NONE, va cau tra loi hay loi tro chuyen la khong biet.
  */
 final class FakeWorker implements AutoCloseable {
 
@@ -29,6 +30,10 @@ final class FakeWorker implements AutoCloseable {
      */
     record Asked(
             String path, String question, List<String> sent, String today, double timeoutSeconds, String upgrade) {
+    }
+
+    /** Mot lan 4B duoc hoi xem chu co dang tro chuyen khong (SRS QG6). */
+    record Talked(String message, String accented, List<RecentTalk.Turn> turns, String now) {
     }
 
     /** Mot lan worker duoc giao gui cho Claude (SRS H9). content: dung doan chu Claude se nhan. */
@@ -41,6 +46,10 @@ final class FakeWorker implements AutoCloseable {
             List<String> passages,
             List<String> texts,
             String today,
+            String message,
+            String accented,
+            List<RecentTalk.Turn> turns,
+            String now,
             String content,
             String model,
             Integer maxTokens,
@@ -53,6 +62,7 @@ final class FakeWorker implements AutoCloseable {
 
     static final String ROUTE = "/internal/route";
     static final String ANSWER = "/internal/answer";
+    static final String TALK = "/internal/talk";
     static final String EMBEDDINGS = "/internal/embeddings";
     static final String CLAUDE = "/internal/claude";
 
@@ -65,9 +75,12 @@ final class FakeWorker implements AutoCloseable {
     private final HttpServer server;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     private final Map<String, String> slips = new ConcurrentHashMap<>();
+    private final Map<String, String> needs = new ConcurrentHashMap<>();
     private final Map<String, String> answers = new ConcurrentHashMap<>();
+    private final Map<String, String> talks = new ConcurrentHashMap<>();
     private final Map<String, Double> similarities = new ConcurrentHashMap<>();
     private final List<Asked> asked = new CopyOnWriteArrayList<>();
+    private final List<Talked> talked = new CopyOnWriteArrayList<>();
     private final List<Consulted> consulted = new CopyOnWriteArrayList<>();
     private volatile String claude = CLAUDE_ANSWER;
     private volatile int status = 200;
@@ -88,6 +101,16 @@ final class FakeWorker implements AutoCloseable {
     /** Cau hoi (da viet du chu viet tat) va mang calls 4B se tra, vi du [{"fn":"AGENDA","project":null}]. */
     void slip(String question, String calls) {
         slips.put(question, calls);
+    }
+
+    /** Dieu duoc hoi 4B viet lai co dau trong phieu cua mot cau. */
+    void need(String question, String need) {
+        needs.put(question, need);
+    }
+
+    /** Loai va loi dap khi 4B duoc hoi mot tin co phai tro chuyen khong. Chua xep thi la UNKNOWN. */
+    void talk(String message, String kind, String reply) {
+        talks.put(message, "{\"kind\":\"" + kind + "\",\"reply\":\"" + reply + "\"");
     }
 
     /** Cau tra loi 4B se viet cho mot cau hoi. */
@@ -112,7 +135,7 @@ final class FakeWorker implements AutoCloseable {
         status = newStatus;
     }
 
-    /** Chi hong luc viet cau tra loi: phieu va vector van xong. */
+    /** Chi hong luc viet cau tra loi hay loi tro chuyen: phieu va vector van xong. */
     void failAnswersWith(int newStatus) {
         answerStatus = newStatus;
     }
@@ -124,6 +147,7 @@ final class FakeWorker implements AutoCloseable {
     /** Quen cac loi goi cu, giu cac cau da xep. */
     void forgetCalls() {
         asked.clear();
+        talked.clear();
     }
 
     /** Quen het cac cau da xep, loi va loi goi cu. */
@@ -131,7 +155,10 @@ final class FakeWorker implements AutoCloseable {
         consulted.clear();
         claude = CLAUDE_ANSWER;
         slips.clear();
+        needs.clear();
         answers.clear();
+        talks.clear();
+        talked.clear();
         similarities.clear();
         asked.clear();
         status = 200;
@@ -141,6 +168,10 @@ final class FakeWorker implements AutoCloseable {
 
     List<Asked> asked() {
         return List.copyOf(asked);
+    }
+
+    List<Talked> talked() {
+        return List.copyOf(talked);
     }
 
     List<Consulted> consulted() {
@@ -164,6 +195,9 @@ final class FakeWorker implements AutoCloseable {
         } else {
             asked.add(new Asked(path, body.question(), body.sent(), body.today(), body.timeoutSeconds(),
                     exchange.getRequestHeaders().getFirst("Upgrade")));
+            if (path.equals(TALK)) {
+                talked.add(new Talked(body.message(), body.accented(), body.turns(), body.now()));
+            }
         }
         try {
             Thread.sleep(delay);
@@ -174,7 +208,7 @@ final class FakeWorker implements AutoCloseable {
             exchange.close();
             return;
         }
-        int code = path.equals(ANSWER) && status == 200 ? answerStatus : status;
+        int code = (path.equals(ANSWER) || path.equals(TALK)) && status == 200 ? answerStatus : status;
         String reply = code == 200 ? reply(path, body) : "{\"detail\":\"loi gia\"}";
         byte[] bytes = reply.getBytes(StandardCharsets.UTF_8);
         exchange.sendResponseHeaders(code, bytes.length);
@@ -186,9 +220,11 @@ final class FakeWorker implements AutoCloseable {
     private String reply(String path, Body body) {
         String cost = ",\"model\":\"mo-hinh-gia\",\"tokensIn\":1000,\"tokensOut\":20}";
         return switch (path) {
-            case ROUTE -> "{\"calls\":" + slips.getOrDefault(body.question(), "[{\"fn\":\"NONE\"}]") + cost;
+            case ROUTE -> "{\"calls\":" + slips.getOrDefault(body.question(), "[{\"fn\":\"NONE\"}]") + ",\"need\":"
+                    + JSON.writeValueAsString(needs.get(body.question())) + cost;
             case ANSWER -> "{\"answer\":\"" + answers.getOrDefault(body.question(), WorkAnswers.UNKNOWN) + "\""
                     + cost;
+            case TALK -> talks.getOrDefault(body.message(), "{\"kind\":\"UNKNOWN\",\"reply\":\"\"") + cost;
             case EMBEDDINGS -> "{\"vectors\":"
                     + body.texts().stream().map(this::vector).collect(Collectors.joining(",", "[", "]")) + "}";
             case CLAUDE -> claude;

@@ -2,6 +2,7 @@ package dh13c4.minhduc.backend.data;
 
 import dh13c4.minhduc.backend.data.DataTables.Table;
 import dh13c4.minhduc.backend.reminder.TelegramNotificationSender;
+import dh13c4.minhduc.backend.telegram.RecentTalk;
 import dh13c4.minhduc.backend.user.AppUser;
 import dh13c4.minhduc.backend.user.AppUserRepository;
 import java.time.Duration;
@@ -32,13 +33,15 @@ public class DataWipeService {
     private final AppUserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final JdbcTemplate jdbc;
+    private final RecentTalk recentTalk;
 
     public DataWipeService(DataWipeSettings settings, AppUserRepository users, PasswordEncoder passwordEncoder,
-            JdbcTemplate jdbc) {
+            JdbcTemplate jdbc, RecentTalk recentTalk) {
         this.settings = settings;
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.jdbc = jdbc;
+        this.recentTalk = recentTalk;
     }
 
     @Transactional
@@ -61,6 +64,7 @@ public class DataWipeService {
         for (Table table : tables.reversed()) {
             removed.put(table.name(), jdbc.update("delete from " + table.qualifiedName()));
         }
+        recentTalk.clear();
         List<TableCount> deleted = tables.stream()
                 .map(table -> new TableCount(table.name(), table.group(), removed.get(table.name())))
                 .toList();

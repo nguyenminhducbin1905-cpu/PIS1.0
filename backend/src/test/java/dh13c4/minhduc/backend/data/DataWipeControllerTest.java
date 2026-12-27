@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import dh13c4.minhduc.backend.data.DataTables.Table;
 import dh13c4.minhduc.backend.support.ApiCalls;
+import dh13c4.minhduc.backend.telegram.RecentTalk;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -42,6 +43,9 @@ class DataWipeControllerTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private RecentTalk recentTalk;
 
     @Value("${app.auth.admin-username}")
     private String adminUsername;
@@ -92,6 +96,7 @@ class DataWipeControllerTest {
     void wipeEmptiesEveryDataTableAndKeepsTheAccount() throws Exception {
         Map<String, Integer> before = countsOf(DataTables.ALL);
         int migrations = count("core.flyway_schema_history");
+        recentTalk.add("zz-wipe", "zz-wipe");
 
         String body = api.post("/api/data/wipe", request(adminPassword, "test"))
                 .andExpect(status().isOk())
@@ -110,6 +115,7 @@ class DataWipeControllerTest {
         assertThat(count("core.app_user")).isEqualTo(before.get("core.app_user")).isPositive();
         assertThat(count("core.flyway_schema_history")).isEqualTo(migrations);
         assertThat(count("ai.embedding")).as("vector mat theo du lieu goc").isZero();
+        assertThat(recentTalk.turns()).as("quen ca may cau vua noi (QG7)").isEmpty();
         assertThat(JsonPath.<Integer>read(body, "$.recheckAfterSeconds")).isEqualTo(DataWipeService.recheckAfterSeconds());
 
         // Tai khoan giu nguyen nen phien dang nhap van dung duoc.

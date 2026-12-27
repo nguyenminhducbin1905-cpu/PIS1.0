@@ -20,7 +20,8 @@ Dùng cho Spike (bước 3), kiểm sau khi làm chat và Memory (bước 6, 7) 
 | `asks/confirm.json` | 24 tin nhắn viết từ tình huống cho sẵn, dùng một lần để kiểm lại cách trả lời được chọn. Đã dùng xong, từ nay chỉ để luyện |
 | `asks/mixed.json` | 60 câu luyện đủ loại như bộ chấm, soạn cho [vòng luyện cuối](#vòng-luyện-cuối). **Không dùng để chấm** |
 | `asks/confirm2.json` | 24 tin nhắn của người viết thứ hai, tình huống và đáp án viết trước, dùng một lần để kiểm lại cách được chọn ở vòng luyện cuối. Đã dùng xong, từ nay chỉ để luyện |
-| `../worker/app/prompts/` | Lời nhắc điền phiếu và lời nhắc trả lời của PIS. Script ở đây gọi thẳng mã của worker, nên không có bản chép nào |
+| `asks/talk.json` | 234 tin để thử phần [trò chuyện](#trò-chuyện). Không thuộc số đo của khóa luận. **Không dùng để chấm** |
+| `../worker/app/prompts/` | Lời nhắc điền phiếu, lời nhắc trả lời và lời nhắc trò chuyện của PIS. Script ở đây gọi thẳng mã của worker, nên không có bản chép nào |
 | `ranking.json` | Bài kiểm của cách tìm trong `rag.py`. Lớp Java `PassageRanking` cũng phải qua đúng các bài này |
 | `reader.py` | Phần Java làm trước khi hỏi 4B: viết đủ chữ viết tắt, đọc khoảng thời gian và đếm số ý được hỏi (SRS H3) |
 | `reader.json` | Bài kiểm của `reader.py`. Lớp Java `QuestionReader` cũng phải qua đúng các bài này |
@@ -31,6 +32,7 @@ Dùng cho Spike (bước 3), kiểm sau khi làm chat và Memory (bước 6, 7) 
 | `seed.py` | Nạp `work.json` và `memories.json` vào database riêng `pis_exp`. Phần nào đã có thì giữ nguyên |
 | `rag.py` | Đo cách tìm và cách trả lời của hàm `SEARCH` trên các bộ câu luyện. Xem hai mục [Chọn cách tìm và cách trả lời](#chọn-cách-tìm-và-cách-trả-lời) và [Vòng luyện cuối](#vòng-luyện-cuối) |
 | `lab.py` | Để mở một cửa sổ cho Claude tự thử các cách hỏi 4B: đọc việc trong `lab/`, hỏi Ollama, ghi kết quả, không làm gì khác. Chỉ để dò; số đưa vào khóa luận do `rag.py` và `chat.py` đo |
+| `talk.py` | Thử phần trò chuyện: 4B xếp đúng loại tin không, và đáp ra sao. Xem mục [Trò chuyện](#trò-chuyện) |
 | `chat.py` | Hỏi thẳng trợ lý của PIS đang chạy 30 câu chấm điểm: cổng của bước 6 và 7. Xem mục [Nạp vào PIS](#nạp-vào-pis) |
 | `compare.py` | Bước 8: hỏi ba cấu hình của khóa luận, làm trang chấm mù và tính bảng số liệu. Xem mục [Ba cấu hình của khóa luận](#ba-cấu-hình-của-khóa-luận) |
 | `grading.html` | Khuôn của trang chấm. `compare.py` điền câu hỏi, đáp án và câu trả lời vào, không ghi cấu hình |
@@ -696,3 +698,39 @@ cd backend
 
 * **Đứt giữa chừng** (mất mạng, máy ngủ, Ctrl+C) thì chạy lại lệnh 1: nó làm tiếp từ câu còn thiếu.
 * **Chưa chấm xong thì đừng mở `compare-answers.jsonl`,** vì trong đó có cấu hình của từng câu trả lời.
+
+## Trò chuyện
+
+Phần trò chuyện của PIS (SRS QG6) **không thuộc số đo của khóa luận**: bản thực nghiệm tắt nó, và lời nhắc của phiếu với lời nhắc trả lời không đổi một chữ. Mục này ghi lại cách chọn lời nhắc, để lần sau đổi mô hình thì không phải dò lại từ đầu.
+
+**Cách thử** (27/12/2026). Tin tự bịa, nằm ở `asks/talk.json`, hỏi `qwen3.5:4b` qua `lab.py`. Lời 4B viết ra được ghi lại rồi chạy qua đúng luật của Java. Muốn thử lại: `python experiment/talk.py` (khoảng 6 phút), đếm số tin được xếp đúng loại và ghi cả lời đáp. Máy chỉ đếm được loại, còn lời đáp thì phải đọc.
+
+**Các lời nhắc đã thử**, trên 96 tin luyện và 18 câu bẫy gần:
+
+| Cách | Kết quả |
+|---|---|
+| Chỉ có lời dặn | Nói lại chính lời dặn, hứa những việc không làm được, từ chối cả kiến thức phổ thông |
+| Ví dụ nằm trong lời dặn | 16 trên 114 tin đúng khuôn, hay bịa chuyện về chủ |
+| Hai dòng (loại, trả lời), ví dụ là các lượt hỏi đáp | 114 trên 114 đúng khuôn, 18 trên 18 câu bẫy; nhưng "gọi tôi dậy lúc 6h" được đáp là đã thêm vào sổ |
+| Khuôn JSON | Nhanh hơn một chút, nhưng xếp loại kém hơn, chép nguyên câu ví dụ, và một lần chen chữ Hán |
+| **Ba dòng (nghĩ, loại, trả lời), bốn loại, lượt mẫu và lượt thật mang nhãn riêng** | Đang dùng. Không có nhãn thì nó kể chuyện trong lượt mẫu như chuyện của chủ |
+
+**Kết quả của lời nhắc đang dùng**, coi như sổ không có gì về tin đó:
+
+| Loại tin | 4B xếp đúng loại | Chủ thấy gì, sau luật Java |
+|---|---|---|
+| Tâm sự, kể chuyện | 93 trên 103 | 89 lời đáp riêng, 4 lời đáp như câu hỏi chung, 8 lần chỉ nói là đang nghe, 2 lần "Không biết" |
+| Hỏi chung, xin lời khuyên | 39 trên 39 | 36 câu trả lời; 3 tin không dấu được mời nhắn lại có dấu |
+| Nói tiếp câu trước | 12 trên 12 | 11 lời đáp, 1 lần chỉ nói là đang nghe |
+| Nhờ việc PIS không làm được | 13 trên 13 | 13 lần nói rõ là chưa làm được |
+| Điều riêng PIS không có | 40 trên 41 | 40 lần "Không biết"; tin còn lại không bị bịa điều gì |
+| Đòi xem việc, lịch | 22 trên 26 | Phiếu ra danh sách nên giữ danh sách, xem đoạn dưới |
+
+**Không làm hỏng phần tra sổ.** 75 câu hỏi về việc, lịch, số liệu trong các bộ câu luyện và 24 lời đòi xem gọn ("tóm tắt tuần này", "ngày mai"), mỗi tin thử hai lần: đang trò chuyện và không. Cả 198 lượt vẫn ra danh sách mà phiếu chọn. Mười câu bẫy của bộ chấm: bản có dấu đủ mười câu "Không biết", bản không dấu chín câu, câu còn lại được mời nhắn lại có dấu.
+
+**Vì sao phải có luật Java.** Không có luật thì 54 trên 155 câu hỏi về sổ, hỏi giữa lúc trò chuyện, bị 4B coi là chuyện phiếm. Nó đáp "chưa thấy việc nào quá hạn, cậu yên tâm" dù không hề được xem sổ. Hai lần nó còn nhắc chủ uống thuốc, là chuyện trong một lượt mẫu.
+
+**Chỗ yếu đã biết:**
+* 4B hay coi lời kể là lời nhờ ("tối nay tôi ngủ sớm"). Java thấy tin không có chữ nào nhờ vả thì chỉ đáp là đang nghe.
+* Trong một cuộc dài nó hay lặp lại lời khuyên của chính nó: 17 trên 226 câu. Java bỏ câu lặp khi còn câu khác.
+* Kiến thức chung có thể sai, và "mk wifi là gì" được giải nghĩa chữ "mk". Câu trả lời loại này luôn mở bằng dòng nói rõ là không lấy từ sổ.

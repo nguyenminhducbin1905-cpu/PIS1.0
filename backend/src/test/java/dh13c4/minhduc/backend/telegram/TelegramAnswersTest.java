@@ -70,6 +70,9 @@ class TelegramAnswersTest {
     private ProjectRepository projects;
 
     @Autowired
+    private RecentTalk recentTalk;
+
+    @Autowired
     private OwnerAccount owner;
 
     @Value("${app.auth.admin-username}")
@@ -168,10 +171,30 @@ class TelegramAnswersTest {
         int due = titles(page, "$.dueToday[*].task.title").size();
         int late = overdueTitles(page).size();
 
-        assertThat(answer("chào")).startsWith("Chào buổi sáng, cậu chủ. Hôm nay cậu còn " + due + " việc, gần nhất là ")
+        assertThat(answer("chào")).startsWith("Chào buổi sáng, cậu chủ.\nHôm nay cậu còn " + due + " việc, gần nhất là ")
                 .contains("\nTiếp theo cậu có zz-hop-nhom lúc 14:00.\n")
                 .endsWith("\nCó " + late + " việc đang trễ, khi nào rảnh cậu xem /tre.");
-        assertThat(answer("ngủ ngon")).isEqualTo("Chúc cậu ngủ ngon. Sáng mai cậu có zz-chay-bo lúc 05:30.");
+        assertThat(answer("ngủ ngon")).isEqualTo("Chúc cậu ngủ ngon.\nSáng mai cậu có zz-chay-bo lúc 05:30.");
+    }
+
+    /** QG7: nho loi noi cua hai ben de AI noi tiep duoc, khong nho so lieu vua doc tu so. */
+    @Test
+    void smallTalkIsRememberedWithoutTheNumbers() {
+        recentTalk.clear();
+
+        answer("chào");
+        answer("/homnay");
+        answer("ngủ ngon");
+
+        assertThat(recentTalk.turns()).containsExactly(
+                new RecentTalk.Turn("chào", "Chào buổi sáng, cậu chủ."),
+                new RecentTalk.Turn("ngủ ngon", "Chúc cậu ngủ ngon."));
+    }
+
+    @Test
+    void theNextJokeIsAnotherOne() {
+        assertThat(List.of(answer("kể chuyện cười đi"), answer("kể nữa đi"), answer("kể nữa đi")))
+                .doesNotHaveDuplicates();
     }
 
     @Test

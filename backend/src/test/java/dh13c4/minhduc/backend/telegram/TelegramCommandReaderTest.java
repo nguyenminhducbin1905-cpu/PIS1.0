@@ -119,7 +119,7 @@ class TelegramCommandReaderTest {
 
     @Test
     void everyDifferentQuestionIsAnsweredAndNoneReachesTheLog(CapturedOutput output) {
-        TelegramCommandReader reader = reader(() -> OWNER, TelegramAsk::question);
+        TelegramCommandReader reader = reader(() -> OWNER, TelegramAsk::text);
         telegram.receive(10, OWNER, "mat khau wifi la gi", OWNER, "mai co gi", OWNER, " mat khau wifi la gi ");
 
         reader.poll();

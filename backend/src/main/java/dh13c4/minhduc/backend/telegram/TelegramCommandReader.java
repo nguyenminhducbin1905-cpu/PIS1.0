@@ -60,7 +60,7 @@ final class TelegramCommandReader implements Runnable {
     }
 
     /** Mot dieu chu hoi, o khung chat rieng hay trong nhom. */
-    private record Asked(TelegramAsk ask, boolean inGroup) {
+    private record Asked(Object topic, boolean inGroup) {
     }
 
     private final TelegramApi api;
@@ -155,7 +155,8 @@ final class TelegramCommandReader implements Runnable {
             } else if (!inGroup || incoming.text() != null) {
                 // Trong nhom, tin khong co chu thuong la cua chinh Telegram, vi du "da them bot vao nhom".
                 TelegramAsk ask = TelegramAsk.of(incoming.text());
-                work.put(new Asked(ask, inGroup), () -> reply(ask, inGroup ? group.id() : owner, incoming.messageId()));
+                work.put(new Asked(ask.topic(), inGroup),
+                        () -> reply(ask, inGroup ? group.id() : owner, incoming.messageId()));
             }
         }
         if (!strangers.isEmpty()) {
@@ -199,7 +200,7 @@ final class TelegramCommandReader implements Runnable {
     }
 
     private void reply(TelegramAsk ask, String chat, long messageId) {
-        if (ask.question() != null) {
+        if (ask.takesAWhile()) {
             // Hoi AI mat vai giay: hien "dang go" trong khung chat. Telegram tu tat sau 5 giay hoac khi co tin.
             api.call("sendChatAction", Map.of("chat_id", chat, "action", "typing"), ANSWER_TIMEOUT);
         }
@@ -217,7 +218,7 @@ final class TelegramCommandReader implements Runnable {
         }
         SendResult sent = inGroup
                 ? group.say(messageId, answer.text(),
-                        Stream.concat(answer.buttons().stream(), desk.under(ask.question(), answer).stream()).toList())
+                        Stream.concat(answer.buttons().stream(), desk.under(ask.text(), answer).stream()).toList())
                 : sender.send(chat, answer.text(), Map.of(), markup(answer.buttons()));
         if (sent.isDelivered()) {
             log.info("Da tra loi tin Telegram {}", ask.name());

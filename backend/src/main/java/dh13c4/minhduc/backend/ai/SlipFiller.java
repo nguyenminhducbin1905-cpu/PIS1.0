@@ -27,23 +27,23 @@ class SlipFiller {
     }
 
     /** Mot hoac hai loi goi; 4B tra loi sai khuon thi la {@link SlipCall#NONE}. */
-    List<SlipCall> fill(String question, List<String> projects, LocalDate today, AiRun run) {
+    Slip fill(String question, List<String> projects, LocalDate today, AiRun run) {
         String expanded = QuestionReader.expand(question);
         List<String> parts = QuestionReader.parts(expanded);
         if (parts.size() > 1) {
             List<SlipCall> each = parts.stream()
-                    .flatMap(part -> route(part, projects, today, run).stream())
+                    .flatMap(part -> route(part, projects, today, run).calls().stream())
                     .toList();
             if (joinable(each)) {
-                return each;
+                return new Slip(each, null);
             }
         }
-        List<SlipCall> whole = route(expanded, projects, today, run);
-        if (whole.size() > 1) {
+        Slip whole = route(expanded, projects, today, run);
+        if (whole.calls().size() > 1) {
             // Hai y ma Java khong cat duoc: dua ca cau cho 4B viet cau tra loi thi no hay lan sang y kia.
-            return whole.stream().map(SlipCall::askedByKeyword).toList();
+            return new Slip(whole.calls().stream().map(SlipCall::askedByKeyword).toList(), whole.need());
         }
-        return whole.isEmpty() ? List.of(SlipCall.NONE) : whole;
+        return whole.calls().isEmpty() ? new Slip(List.of(SlipCall.NONE), whole.need()) : whole;
     }
 
     /** Chi ghep khi mot y ra SEARCH va y kia ra du lieu cong viec; con lai dung phieu cua ca cau. */
@@ -53,10 +53,10 @@ class SlipFiller {
                 && calls.stream().noneMatch(call -> call.fn() == AiFunction.NONE);
     }
 
-    private List<SlipCall> route(String question, List<String> projects, LocalDate today, AiRun run) {
+    private Slip route(String question, List<String> projects, LocalDate today, AiRun run) {
         Routed reply = worker.route(question, projects, run.remaining());
         run.add(reply.model(), reply.tokensIn(), reply.tokensOut());
-        return withTime(checked(reply.calls(), projects, question), question, today);
+        return new Slip(withTime(checked(reply.calls(), projects, question), question, today), reply.need());
     }
 
     /** Phieu sai khuon o mot cho la bo ca phieu, khong doan phan con lai. */

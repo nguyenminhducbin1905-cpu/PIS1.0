@@ -11,6 +11,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
@@ -28,26 +29,32 @@ public class TelegramAnswers {
     private final TodayService todayService;
     private final EventService eventService;
     private final AgendaTasks agendaTasks;
+    private final RecentTalk recentTalk;
     private final OwnerAccount owner;
     private final Clock clock;
+    /** De ke chuyen cuoi va cau do lan luot. Bat dau tu mot so bat ky, nen khoi dong lai khong nghe lai chuyen cu. */
+    private final AtomicInteger told;
 
     TelegramAnswers(
             TodayService todayService,
             EventService eventService,
             AgendaTasks agendaTasks,
+            RecentTalk recentTalk,
             OwnerAccount owner,
             Clock clock) {
         this.todayService = todayService;
         this.eventService = eventService;
         this.agendaTasks = agendaTasks;
+        this.recentTalk = recentTalk;
         this.owner = owner;
         this.clock = clock;
+        this.told = new AtomicInteger(clock.instant().hashCode());
     }
 
     /** @param questions truyen vao chu khong tiem: no dung lai chinh lop nay (QG5), tiem vao thi thanh vong */
     BotAnswer answer(TelegramAsk ask, QuestionAnswers questions) {
         return asOwner(() -> reply(ask).map(BotAnswer::withoutAi)
-                .or(() -> Optional.ofNullable(ask.question()).map(questions::answer)))
+                .or(() -> Optional.ofNullable(ask.text()).map(questions::answer)))
                 .orElseGet(() -> BotAnswer.withoutAi(ButlerMessages.notUnderstood()));
     }
 
@@ -86,7 +93,7 @@ public class TelegramAnswers {
         if (ask.claude() != null) {
             return Optional.of(ButlerMessages.HOW_TO_CALL_CLAUDE);
         }
-        return Optional.ofNullable(ask.talk()).map(this::smallTalk);
+        return Optional.ofNullable(ask.talk()).map(talk -> smallTalk(talk, ask.text()));
     }
 
     private String report(TelegramCommand command) {
@@ -103,10 +110,14 @@ public class TelegramAnswers {
         return TelegramMessages.nextDays(agenda(today.plusDays(1), today.plusDays(TodayRules.NEXT_DAYS)));
     }
 
-    private String smallTalk(SmallTalk talk) {
+    private String smallTalk(SmallTalk talk, String said) {
         TodayResponse page = todayService.today();
         LocalDate nextDay = ButlerMessages.nextMorning(page);
-        return ButlerMessages.reply(talk, page, agenda(nextDay, nextDay).days().getFirst());
+        String reply = ButlerMessages.reply(
+                talk, page, agenda(nextDay, nextDay).days().getFirst(), told.getAndIncrement());
+        // Chi nho dong dau: cac dong sau la dieu doc tu so (ButlerMessages).
+        recentTalk.add(said, reply.lines().findFirst().orElse(reply));
+        return reply;
     }
 
     private AgendaResponse agenda(LocalDate from, LocalDate to) {

@@ -214,6 +214,7 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
 27. PIS 2.0: làm xong nút Hỏi Claude (H9). **Chặt hơn bản chốt ngày 23/12:** không loại dữ liệu nào được gửi sẵn, chủ mở từng loại cho từng lần và bỏ được từng dòng ở màn xem trước. Không gọi Claude thật để thử nghiệm (26/12/2026).
 28. PIS 2.0: hỏi Claude được ngay trong một nhóm Telegram có bot Claude (TG8): PIS đăng bản xem trước, chủ đồng ý, bot Claude trả lời dưới câu hỏi. **Đổi so với bản viết trước đó trong ngày:** bản xem trước không còn chỉ nằm trên web. Mô tả, lý do dời hạn, địa điểm và Memory thì vẫn chỉ mở được trên web (26/12/2026).
 29. PIS 2.0: thêm, dời và dặn qua tin nhắn (TG9), lời dặn trong tin nhắc (R13), gọi Claude bằng lời (TG10), và bot đáp khi được gọi (QG2, QG3). **Đổi so với TG7:** bot không còn chỉ đọc, nhưng chỉ ghi sau khi chủ bấm Lưu. Memory vẫn chỉ lưu trên web (27/12/2026).
+30. PIS 2.0: bot biết mình là ai (QG2, QG3), trò chuyện được bằng AI trong nhà (QG6) và nhớ mấy câu vừa nói (QG7). **Đổi so với H4:** khi sổ không có gì, 4B được hỏi thêm một lần xem chủ có đang trò chuyện không. Bản thực nghiệm tắt phần này, nên số đã đo ở H8 không đổi (27/12/2026).
 
 ---
 
@@ -336,6 +337,7 @@ Gõ tên môi trường thay cho một câu cố định: câu cố định dễ
 * **Không** đặt lại bộ đếm id: id mới không trùng id trong các file đã xuất, để import sau này không bị đụng.
 * Ghi một dòng log số dòng đã xóa của từng bảng, không ghi nội dung.
 * Phản hồi: số dòng đã xóa của từng bảng, và `recheckAfterSeconds` (D10).
+* Quên luôn mấy câu vừa trò chuyện (QG7).
 
 **D10. Tin đang gửi lúc xóa.** Bộ lập lịch gọi kênh gửi ngoài transaction (R12, mục Bộ lập lịch). Nhắc đã bắt đầu gửi đúng lúc xóa thì tin vẫn đến điện thoại, và dòng nhật ký của lần gửi đó được ghi **sau** khi xóa, thành một dòng `notification_log` không gắn nhắc; dòng này có thể chứa tên task. Tin buổi sáng (QG4) cũng vậy. Không thêm khóa giữa bộ lập lịch và Xóa toàn bộ (tình huống rất hiếm, khóa làm mã phức tạp). Một lần gửi kết thúc chậm nhất bằng thời gian chờ kết nối cộng thời gian chờ phản hồi của kênh gửi (hiện 5 + 10 giây). Thời gian kiểm lại **gắn với hai số đó**: máy chủ tính bằng tổng của chúng cộng 5 giây dự phòng (hiện 20 giây) và trả trong phản hồi xóa (`recheckAfterSeconds`); giao diện không tự ghi cứng con số. Ai tăng thời gian chờ của kênh gửi thì lần kiểm lại tự lùi theo, không thành "báo sạch" giả. Sau khi xóa, trang lấy lại số dòng **ngay** và **thêm một lần** sau thời gian đó; còn dòng nào thì báo và cho xóa lần nữa.
 
@@ -430,6 +432,7 @@ Ba lệnh chỉ đọc của FR-TG-02. Không cần AI, nên vẫn trả lời k
 
 **TG7. Hỏi AI qua Telegram** (mới 26/12/2026, bước 10 của PIS 2.0).
 * Tin có chữ, không phải lệnh và không phải câu xã giao, thì đi đúng đường của trang Trợ lý (H1 đến H8): cùng luật, cùng giới hạn 500 ký tự và 20 giây, cùng nhật ký (H11). Trong lúc chờ, khung chat hiện "đang gõ".
+* Sổ không có gì, hoặc chủ chỉ đang kể chuyện, thì bot trò chuyện như trên web (QG6) (27/12/2026).
 * Câu trả lời như trên web: "Tôi hiểu: …", nội dung, rồi "Dựa vào". Vì tin nằm trên máy chủ của Telegram, mục "Dựa vào" chép nguyên văn Memory, còn task và sự kiện chỉ ghi tên, không chép mô tả và địa điểm. Câu hỏi về lịch thì có địa điểm trong câu trả lời, vì chủ đang hỏi đúng chuyện đó.
 * Chép nguyên văn Memory là để chủ tự đối chiếu (BR-23). Trong thực nghiệm (H8), lỗi hay gặp nhất của câu không dấu là trả lời thiếu ý, và đọc đoạn gốc thì thấy ngay phần thiếu.
 * Câu hỏi thì bot **chỉ đọc**; ghi sổ là việc của TG9. Tin "nhớ giúp tôi là…" thì bot nhờ chủ làm trên trang Trợ lý, vì Memory chỉ được lưu sau khi chủ xem bản nháp (H12, BR-25).
@@ -472,25 +475,33 @@ Ba lệnh chỉ đọc của FR-TG-02. Không cần AI, nên vẫn trả lời k
 
 ## A5 bổ sung: Quản gia (câu xã giao và tin buổi sáng) **[Mới 23/12/2026]**
 
-Bot nói như một quản gia thân quen. Java ghép mọi câu từ câu soạn sẵn và số liệu thật, không có AI. Vì vậy phần này vẫn chạy khi AI nghỉ và không ảnh hưởng thực nghiệm của khóa luận.
+Bot nói như một quản gia thân quen. Từ QG1 đến QG5, Java ghép mọi câu từ câu soạn sẵn và số liệu thật, không có AI, nên vẫn chạy khi AI nghỉ. QG6 và QG7 dùng AI trong nhà. Không phần nào ảnh hưởng thực nghiệm của khóa luận.
 
-**QG1. Giọng.** Bot xưng "tôi", gọi chủ là "cậu chủ" hoặc "cậu"; lễ phép, ngắn, thỉnh thoảng đùa nhẹ. Dùng cho câu xã giao, tin buổi sáng, tin nhắc việc (R12) và câu báo lỗi. Ba lệnh (TG1) giữ dạng danh sách để đọc nhanh. Mọi con số, tên và giờ lấy từ service của web, không viết sẵn trong câu.
+**QG1. Giọng.** Bot xưng "tôi", gọi chủ là "cậu chủ" hoặc "cậu"; lễ phép, ngắn, thỉnh thoảng đùa nhẹ. Dùng cho câu xã giao, trò chuyện (QG6), tin buổi sáng, tin nhắc việc (R12) và câu báo lỗi. Ba lệnh (TG1) giữ dạng danh sách để đọc nhanh. Mọi con số, tên và giờ lấy từ service của web, không viết sẵn trong câu.
 
-**QG2. Nhận câu xã giao.** Cả tin phải là câu xã giao. Không phân biệt dấu, hoa thường, dấu câu; bỏ qua chữ đệm như "nhé", "quá", "quản gia". Còn dư một chữ lạ thì **không** nhận: "chào, mai có gì không" là câu hỏi, không được trả lời bằng lời chào. Tin có nhiều ý thì chọn ý đứng sau trong thứ tự: ok, chào, khen, lời chúc, cảm ơn, hỏi thăm, than mệt, hỏi bot là ai, tạm biệt, ngủ ngon, xong việc. Có test giữ: không câu nào trong 30 câu hỏi của thực nghiệm bị nhận là câu xã giao.
+**QG2. Nhận câu xã giao.** Cả tin phải là câu xã giao. Không phân biệt dấu, hoa thường, dấu câu; bỏ qua chữ đệm như "nhé", "quá", "quản gia". Còn dư một chữ lạ thì **không** nhận: "chào, mai có gì không" là câu hỏi, không được trả lời bằng lời chào. Tin có nhiều ý thì chọn ý khai báo sau ở `SmallTalk`: "ok cảm ơn, ngủ ngon" được đáp như lời chúc ngủ ngon. Hỏi về chính bot ("bạn là ai", "mày khác gì ChatGPT") cũng là câu xã giao, vì 4B hay nhầm đó là một điều phải tra sổ (sửa 27/12/2026). Tin nói không muốn sống nữa thì được nhận trước mọi ý khác, và nhận cả khi tin còn chữ khác. Có test giữ: không câu hỏi nào trong `experiment/` bị nhận là câu xã giao.
 
 **QG3. Trả lời.**
 
 | Chủ nhắn | Bot trả lời |
 |---|---|
-| "chào" | Lời chào theo buổi (sáng từ 4 giờ, trưa từ 11, chiều từ 13, tối từ 18, khuya từ 23), số việc còn lại hôm nay kèm việc gần hạn nhất, sự kiện kế tiếp, số việc đang trễ |
+| "chào" | Lời chào theo buổi (sáng từ 4 giờ, trưa từ 11, chiều từ 13, tối từ 18, khuya từ 23), rồi từ dòng thứ hai: số việc còn lại hôm nay kèm việc gần hạn nhất, sự kiện kế tiếp, số việc đang trễ |
 | "ngủ ngon" | Lời chúc kèm việc đầu tiên của sáng hôm sau: sự kiện có giờ; không có thì sự kiện cả ngày; không có nữa thì số việc đến hạn. Nhắn từ 0 đến 4 giờ thì "sáng hôm sau" là sáng hôm đó |
 | "khỏe không", "mệt quá" | Một câu, kèm số việc đang trễ hoặc việc còn lại hôm nay |
+| "buồn quá", "chán quá" | Hỏi có chuyện gì, mời chủ kể (QG6) |
+| "mấy giờ rồi", "hôm nay thứ mấy" | Giờ, thứ và ngày theo múi giờ tài khoản |
+| "bạn đang làm gì đấy", "ăn cơm chưa", "ngủ chưa" | Một câu ngắn |
+| "kể chuyện cười đi", "đố vui đi" | Lần lượt trong 10 chuyện cười và 6 câu đố soạn sẵn. Mô hình nhỏ tự nghĩ ra thì vô nghĩa |
 | "cảm ơn", "ok", lời khen, lời chúc, "tạm biệt" | Một câu ngắn. "Cảm ơn", "ok" và lời khen có vài câu thay nhau |
 | "xong rồi" | Khen, và nói rõ qua tin nhắn thì bot **chưa** ghi sổ được, nhờ chủ đánh dấu xong ở trang Hôm nay |
-| "có ai ở đây không", "PIS đâu rồi", "còn đó không" | "Tôi đây, AI PIS đây thưa cậu chủ. Cậu cần gì ạ?" Trong nhóm, chỉ PIS trả lời |
+| "có ai ở đây không", "PIS đâu rồi", "bạn rảnh không" | "Tôi đây, AI PIS đây thưa cậu chủ. Cậu cần gì ạ?" Trong nhóm, chỉ PIS trả lời |
 | "Claude ơi" | Cách gọi Claude (TG10) |
-| "bạn là ai", `/start`, `/help` | Giới thiệu, nói là hỏi được bằng câu bình thường, và ba lệnh |
-| Câu khác có chữ | Hỏi AI (TG7) |
+| "bạn là ai", "bạn tên gì", "giới thiệu về bản thân đi" | "Tôi là PIS, quản gia mạng của cậu chủ…", hai cách nói thay nhau |
+| "bạn là người hay máy", "bạn có phải ChatGPT không", "ai tạo ra bạn", "bạn mấy tuổi", "bạn ở đâu" | Nói rõ mình là chương trình máy tính, chạy trên máy ở nhà, do chính chủ viết ra, không phải Claude hay ChatGPT |
+| "tôi là ai", "bạn biết gì về tôi" | Chủ là người viết ra PIS; bot chỉ biết điều ghi trong sổ và điều chủ nhờ nhớ |
+| "bạn làm được gì", `/start`, `/help` | Giới thiệu, nói là hỏi và trò chuyện được bằng câu bình thường, và ba lệnh |
+| Nói không muốn sống nữa | Nhờ chủ gọi ngay cho một người chủ tin, số của đường dây Ngày Mai (096 306 1414, 13h đến 20h30, thứ Tư đến Chủ nhật) và 115 |
+| Câu khác có chữ | Hỏi AI (TG7), hoặc trò chuyện (QG6) |
 | Lệnh gõ sai, ảnh, nhãn dán | Câu này chưa hiểu, kèm ba lệnh |
 
 Số việc tính cả việc gắn với một sự kiện hôm nay, vì trang Hôm nay hiện việc đó trong dòng sự kiện (T6).
@@ -503,7 +514,34 @@ Số việc tính cả việc gắn với một sự kiện hôm nay, vì trang 
 * Đúng BR-27: mỗi ngày một tin, sau giờ yên tĩnh, tắt riêng được bằng cách để trống `APP_DAILY_BRIEF_AT`. Giờ sai dạng `HH:mm` hoặc từ 12:00 trở đi thì app không khởi động.
 * Dùng chung bộ lập lịch một luồng với nhắc việc, nên tắt bộ lập lịch là tắt cả hai. Tin buổi sáng gửi qua kênh của R12, kể cả khi phần nhận lệnh (TG4) tắt.
 
-**QG5. Khi có AI** (sửa 24/12/2026). Trang Trợ lý xét ba lệnh (TG1) và câu xã giao (QG2) **trước** khi hỏi 4B. Trúng thì trả lời y như bot Telegram, không gọi 4B, nên vẫn dùng được khi AI nghỉ. Câu còn lại thì hỏi 4B (H1). Bot Telegram cũng làm như vậy từ 26/12/2026 (TG7). Giọng quản gia không đưa vào lời nhắc của 4B trước khi đo xong bước 8, vì đổi lời nhắc là đổi thứ đang đo.
+**QG5. Khi có AI** (sửa 24/12/2026). Trang Trợ lý xét ba lệnh (TG1) và câu xã giao (QG2) **trước** khi hỏi 4B. Trúng thì trả lời y như bot Telegram, không gọi 4B, nên vẫn dùng được khi AI nghỉ. Câu còn lại thì hỏi 4B (H1). Bot Telegram cũng làm như vậy từ 26/12/2026 (TG7). Hai lời nhắc của 4B đã đo cho khóa luận (H1, H6) giữ nguyên; giọng quản gia nằm ở một lời nhắc riêng (QG6).
+
+**QG6. Trò chuyện** (mới 27/12/2026). Chủ kể chuyện, than thở hay hỏi một điều chung thì AI trong nhà đáp bằng giọng quản gia, thay cho câu "Không biết".
+* **Sổ luôn đi trước.** Tin đi hết đường cũ: lệnh, câu xã giao, câu nhờ ghi sổ, phiếu (H1), hàm (H2). Chỉ hỏi 4B thêm một lần khi sổ không có gì, hoặc khi phiếu chọn một danh sách mà tin chỉ là lời kể: phiếu hay đưa "hôm nay tôi lười quá" tới danh sách việc hôm nay. Câu trả lời lấy từ Memory và câu hỏi hai ý thì không bao giờ bị thay.
+* **Câu hỏi về sổ không tới phần này.** Java nhận ra bằng luật cố định: có chữ như "việc nào", "lịch", "quá hạn", "còn gì". Chưa trò chuyện thì mọi câu hỏi, và mọi tin một hai chữ như "ngày mai", đều giữ danh sách mà phiếu đã chọn. Đang trò chuyện (QG7) thì giữ khi câu hỏi nhắc tới một ngày ("mai có bận không").
+* **4B xếp tin vào một trong bốn loại**, rồi Java quyết định:
+
+| Loại | Ví dụ | Bot đáp |
+|---|---|---|
+| Tâm sự, kể chuyện | "nay bị cô mắng buồn ghê" | Một đến ba câu do 4B viết |
+| Hỏi chung, xin lời khuyên | "làm sao để tập trung học" | Lời của 4B, mở bằng dòng "Tôi hiểu: câu hỏi chung, tôi nói theo hiểu biết của mình chứ không lấy từ sổ" (BR-23). Chủ nhắn không dấu thì bot mời nhắn lại có dấu, vì 4B hay đọc nhầm |
+| Nhờ việc | "đặt pizza giúp tôi" | "Việc này tôi chưa làm được", kèm cách nhắn để thêm lịch |
+| Không biết | "sếp tôi họ gì ấy nhỉ", "mai trời có mưa không" | "Không biết: PIS chưa có dữ liệu này", như H4 |
+
+* **4B không thấy sổ** lúc trò chuyện: nó chỉ nhận tin của chủ, mấy lượt vừa nói (QG7) và giờ hiện tại. Dù vậy nó vẫn hay nói như đã xem ("chưa thấy việc nào quá hạn, cậu yên tâm"), nên Java soát lại lời nó:
+  * Kể chuyện trong sổ, hay tự nhận là nhớ hoặc biết gì về chủ: bỏ cả lời đáp.
+  * Hứa sẽ nhắc hay sẽ làm, nói một con số chưa ai nói ra, chen chữ nước khác, lặp lại câu vừa nói ở lượt trước: bỏ riêng câu đó.
+  * Không còn câu nào thì với lời kể, bot nói là vẫn đang nghe; với câu hỏi, bot nói không biết.
+* AI hỏng giữa chừng thì giữ câu trả lời của phần tra sổ, và nhật ký ghi đúng lý do (H11).
+* **Bản thực nghiệm tắt phần này** (`app.ai.talk-enabled=false` ở profile `exp`), nên đường đi của câu hỏi đúng như lúc đo (H8).
+* **Căn cứ** (27/12/2026, tin tự bịa, `qwen3.5:4b`). 99 câu hỏi và lời đòi xem việc, lịch, số liệu, thử cả lúc đang trò chuyện lẫn lúc không: cả 198 lượt vẫn ra danh sách như cũ. 103 tin kể chuyện: 89 tin có lời đáp riêng, 4 tin được đáp như câu hỏi chung, 8 tin chỉ được đáp là đang nghe, 2 tin vẫn bị nói không biết. 41 điều riêng mà PIS không có: 40 tin được nói không biết, tin còn lại không bị bịa điều gì. Mười câu bẫy có dấu của bộ chấm khóa luận vẫn đủ mười câu không biết. Cách thử và các lời nhắc đã bỏ nằm ở `experiment/README.md`, mục "Trò chuyện".
+* **Chỗ yếu đã biết.** Mô hình nhỏ nên có lúc nói vụng, và kiến thức chung có thể sai. Đang trò chuyện mà hỏi trống "giờ làm gì" thì được đáp như xin lời khuyên, không ra danh sách việc.
+
+**QG7. Nhớ mấy câu vừa nói** (mới 27/12/2026). Để chủ nói tiếp được mà không phải kể lại từ đầu.
+* Nhớ tối đa 6 lượt gần nhất, tất cả không quá 1.200 ký tự cho vừa cửa sổ ngữ cảnh của 4B. Im lặng 30 phút thì quên.
+* Chỉ nằm trong bộ nhớ của app: không ghi vào CSDL và không ghi log. Khởi động lại hay Xóa toàn bộ (D9) là mất. Điều muốn nhớ lâu thì chủ lưu vào Memory (H12).
+* Chung một cuộc cho Telegram và web, vì chỉ có một chủ.
+* Chỉ nhớ lời nói của hai bên, không nhớ điều bot đọc từ sổ, để 4B không thể kể sai lịch của chủ. Vì vậy lời đáp câu xã giao (QG3) luôn để số liệu từ dòng thứ hai, và chỉ dòng đầu được nhớ. Có test giữ điều này cho mọi loại câu.
 
 ---
 
@@ -514,7 +552,7 @@ Nguyên tắc: Java tính, AI diễn giải, không bịa. Mô hình 4B đọc c
 Đã làm ở bước 6 (24/12/2026): H1 đến H4, H7, H8 (đồng hồ), H10, H11. Ở bước 7: H5, H6, H12 và ba cấu hình của H8. Ở bước 10 (26/12/2026): hỏi qua Telegram (TG7) và hỏi Claude trong nhóm Telegram (TG8). Ở bước 9 (26/12/2026): H9.
 
 **H1. Phiếu** (sửa 25/12/2026). 4B trả một phiếu JSON theo khuôn cố định: viết lại điều được hỏi thành một câu ngắn (trường `need`), rồi mới tới một hoặc hai lời gọi (hai lời gọi dành cho câu cần cả dữ liệu công việc lẫn Memory). Mỗi lời gọi có: hàm (H2), Project và từ khóa (tùy chọn). Phiếu **không** có thời gian, Java tự đọc từ câu hỏi (H3). Câu xã giao thì Java trả lời luôn, không hỏi 4B (QG5). Trước khi hỏi 4B, Java viết đủ chữ viết tắt (`k` thành "không", `t2` thành "thứ Hai"). Tên Project chọn từ danh sách Java đưa vào khuôn, không gõ tự do. Java kiểm lại phiếu; sai khuôn thì xử lý như `NONE`. Ví dụ: `{"need":"Tuần này nhà trọ có gì? Bác Sơn thu tiền ngày nào?","calls":[{"fn":"AGENDA","project":"Nhà trọ"},{"fn":"SEARCH","keyword":"bác Sơn thu tiền ngày nào"}]}`.
-* **Vì sao bắt viết lại trước** (25/12/2026): người ta hay kể một tình huống rồi mới hỏi ("mai thi rồi mà hồi hộp quá, có cách nào cho bình tĩnh không"), và 4B hay chọn hàm theo tình huống. Có dòng viết lại, thêm luật và ví dụ về loại câu này, thì số phiếu dùng được của `qwen3.5:4b` từ 463 lên 511 trên 538 lượt luyện. Java không cần dòng đó nên worker bỏ đi.
+* **Vì sao bắt viết lại trước** (25/12/2026): người ta hay kể một tình huống rồi mới hỏi ("mai thi rồi mà hồi hộp quá, có cách nào cho bình tĩnh không"), và 4B hay chọn hàm theo tình huống. Có dòng viết lại, thêm luật và ví dụ về loại câu này, thì số phiếu dùng được của `qwen3.5:4b` từ 463 lên 511 trên 538 lượt luyện. Java không dùng dòng đó để tra sổ. Từ 27/12/2026 worker gửi nó về, chỉ để đọc đúng một tin không dấu lúc trò chuyện (QG6).
 * **Câu hỏi hai ý** ("Mai mình có lịch gì, và cô dặn mang theo gì?"): Java cắt câu bằng luật cố định, hỏi 4B riêng từng ý và đọc thời gian trong chính ý đó. Các ý ra đúng hai lời gọi, một `SEARCH` và một hàm dữ liệu công việc, thì ghép lại. Mọi trường hợp khác thì hỏi 4B cả câu và dùng phiếu đó. Bản mẫu là `asks()` trong `experiment/reader.py`; lớp Java phải qua đúng các bài `asks` trong `experiment/reader.json`.
 * Căn cứ: đo ngày 24/12/2026 trên 20 câu mới do người khác viết. Câu hai ý đúng từ 38 lên 45 trên 60 lượt; câu hỏi nhiều vế về cùng một thứ không mất lượt nào. Trên 30 câu chính thức thì hòa, 94 trên 120 lượt. Việc đổi được quyết định sau khi đã xem điểm theo loại câu, nên báo cáo phải ghi cả điểm trước và sau (`experiment/README.md`).
 
@@ -551,9 +589,9 @@ Trường mỗi hàm dùng: `STATS` dùng khoảng thời gian; `AGENDA` dùng k
   * `AGENDA`: từng ngày có sự kiện hoặc việc có hạn, như trang Lịch (T11). Có Project thì chỉ giữ sự kiện và việc của Project đó.
   * `TASKS`: tiến độ của Project, việc đang mở (việc con ghi dưới việc cha), việc đã xong; số đếm chỉ tính việc lá (S4). Câu hỏi không rõ Project nào thì kể mọi việc đang mở, gom theo Project.
 * Khoảng dài hơn 366 ngày thì cắt cho vừa (E6, S1): lịch giữ phần đầu, thống kê giữ phần cuối. Dòng "Tôi hiểu" ghi khoảng đã thật sự xem.
-* `SEARCH`: câu trả lời do 4B viết, kèm mục **"Dựa vào"** ghi nguyên văn từng đoạn mà câu trả lời dựa vào và loại của đoạn đó (Memory, Task, Lịch) để chủ tự đối chiếu (BR-23). Đây là chỗ duy nhất 4B viết ra chữ cho chủ đọc.
-* `NONE`, hoặc `SEARCH` dưới ngưỡng (H6): Java trả lời "Không biết: PIS chưa có dữ liệu này" và **không gọi 4B lần nữa**. Có test đếm số lần gọi. 4B đọc các đoạn rồi thấy không đoạn nào có điều được hỏi thì cũng ra đúng câu đó.
-* **Trang Trợ lý** (`/assistant`): hai phần, Hỏi đáp và Memory (H12). Câu hỏi dài tối đa 500 ký tự; dưới mỗi câu trả lời có link tới trang có cùng số liệu. Cuộc trò chuyện chỉ nằm trong trình duyệt: đổi trang vẫn còn; tải lại trang, đăng xuất hoặc Xóa toàn bộ thì hết.
+* `SEARCH`: câu trả lời do 4B viết, kèm mục **"Dựa vào"** ghi nguyên văn từng đoạn mà câu trả lời dựa vào và loại của đoạn đó (Memory, Task, Lịch) để chủ tự đối chiếu (BR-23). Ngoài phần trò chuyện (QG6), đây là chỗ duy nhất 4B viết ra chữ cho chủ đọc.
+* `NONE`, hoặc `SEARCH` dưới ngưỡng (H6): Java trả lời "Không biết: PIS chưa có dữ liệu này" và **không gọi 4B lần nữa**. Có test đếm số lần gọi. 4B đọc các đoạn rồi thấy không đoạn nào có điều được hỏi thì cũng ra đúng câu đó. Từ 27/12/2026, trừ ở bản thực nghiệm, 4B được hỏi thêm một lần xem chủ có đang trò chuyện không (QG6).
+* **Trang Trợ lý** (`/assistant`): hai phần, Hỏi đáp và Memory (H12). Câu hỏi dài tối đa 500 ký tự; dưới mỗi câu trả lời có link tới trang có cùng số liệu. Cuộc trò chuyện chỉ nằm trong trình duyệt: đổi trang vẫn còn; tải lại trang, đăng xuất hoặc Xóa toàn bộ thì hết. Máy chủ chỉ nhớ mấy câu gần nhất trong 30 phút (QG7).
 
 **H5. Nguồn để tìm** (sửa 25/12/2026). Mỗi nguồn là một đoạn chữ: nội dung của Memory; tiêu đề và mô tả của task; tên, địa điểm và mô tả của sự kiện. Mô tả dài thì chỉ lấy 1.000 ký tự đầu. Bảng `ai.embedding` có ba khóa ngoại `task_id`, `event_id`, `memory_id` (đúng một cột có giá trị, cùng kiểu với bảng `reminder`) và `content_hash`. Java lưu vector và tìm, worker chỉ đổi chữ thành vector (H10). Đoạn chữ đưa cho 4B luôn đọc từ bảng gốc, không đọc từ bảng vector.
 * **Xóa nguồn thì xóa vector** (BR-22): ba khóa ngoại đều `ON DELETE CASCADE`, nên PostgreSQL xóa vector ngay trong transaction xóa nguồn, kể cả của subtask bị xóa theo task cha.
@@ -652,9 +690,9 @@ Xin xem trước hay gửi mà không được thì API trả 409 kèm mã: `CLA
 * Tắt hoặc hỏng thì phần còn lại của PIS vẫn chạy: app không chờ worker lúc khởi động, `/actuator/health` không hỏi worker nên heartbeat không báo động, và phát hành chỉ cảnh báo.
 * **Không vào CSDL** (chốt 24/12/2026, thay cho role riêng trên schema `ai` của lộ trình cũ): không có tài khoản, không có thư viện kết nối, và trên máy chủ không chung mạng với Postgres. Java lưu vector, tìm và đọc đoạn chữ (H5, H6); worker chỉ đổi chữ thành vector và viết câu trả lời. `ProdComposeTest` kiểm phần mạng mỗi lần phát hành.
 * **Vì sao vẫn cần worker** khi nó chỉ gọi mô hình: đó là ranh giới an toàn. Thành phần có đường ra Internet và giữ khóa Claude thì không có đường vào CSDL, nên một thư viện bị cài mã độc chỉ thấy phần Java đưa. Prompt và bộ đo thực nghiệm cũng viết bằng Python.
-* Lời nhắc chỉ có một bản, nằm trong worker. Script đo (`experiment/spike.py`, `experiment/rag.py`) gọi thẳng mã của worker, nên cái được đo là cái đang chạy; muốn sửa thì đo lại trước. `WorkerPromptTest` giữ cho lời nhắc khớp với phần Java: câu hỏi trong ví dụ viết đúng như Java gửi, câu từ chối đúng như Java nhận ra.
+* Lời nhắc chỉ có một bản, nằm trong worker. Script đo (`experiment/spike.py`, `experiment/rag.py`, `experiment/talk.py`) gọi thẳng mã của worker, nên cái được đo là cái đang chạy; muốn sửa thì đo lại trước. `WorkerPromptTest` giữ cho lời nhắc khớp với phần Java: câu hỏi trong ví dụ viết đúng như Java gửi, câu từ chối đúng như Java nhận ra.
 
-**H11. Nhật ký hỏi AI** (mới 24/12/2026). Mỗi câu hỏi có gọi AI ghi một dòng vào `ai.ai_log`: lúc hỏi, kết cục (`ANSWERED`, `OFFLINE`, `TIMEOUT`, `FAILED`), các hàm đã chạy, mô hình, số lần gọi 4B (không tính `bge-m3`), số token vào và ra, thời gian. **Không lưu câu hỏi và câu trả lời**, kể cả trong log của app và worker. Lệnh, câu xã giao và lời nhờ ghi nhớ (H12) không qua AI nên không ghi. Lần Hỏi Claude ghi ở bảng riêng (H9). Dùng để đo tốc độ thật và biết AI hay hỏng vì gì.
+**H11. Nhật ký hỏi AI** (mới 24/12/2026). Mỗi câu hỏi có gọi AI ghi một dòng vào `ai.ai_log`: lúc hỏi, kết cục (`ANSWERED`, `OFFLINE`, `TIMEOUT`, `FAILED`), các hàm đã chạy (trò chuyện thì thêm `TALK`, ví dụ `NONE+TALK`), mô hình, số lần gọi 4B (không tính `bge-m3`), số token vào và ra, thời gian. **Không lưu câu hỏi và câu trả lời**, kể cả trong log của app và worker. Lệnh, câu xã giao và lời nhờ ghi nhớ (H12) không qua AI nên không ghi. Lần Hỏi Claude ghi ở bảng riêng (H9). Dùng để đo tốc độ thật và biết AI hay hỏng vì gì.
 
 **H12. Memory** (mới 24/12/2026). Những điều chủ muốn trợ lý nhớ lâu dài: lời dặn, thói quen, quy định, cỡ áo của người thân. Mỗi Memory là một đoạn chữ tối đa 1.000 ký tự, kèm ngày lưu và nguồn.
 * **Vào bằng hai đường.** Nhập tay ở phần Memory của trang Trợ lý. Hoặc gõ trong ô chat "nhớ giúp tôi là…", "ghi nhớ:…", "hãy nhớ rằng…" (có dấu hay không dấu): trợ lý hiện lại câu đó trong một ô sửa được, bấm **Lưu** thì mới thành Memory. Java nhận ra lời nhờ bằng luật cố định, không hỏi AI. Có test bảo đảm không câu nào của bộ thực nghiệm bị nhầm thành lời nhờ.

@@ -8,7 +8,7 @@ import dh13c4.minhduc.backend.reminder.TelegramNotificationSender;
 import org.junit.jupiter.api.Test;
 
 /**
- * Thu tu kiem cua Xoa toan bo (SRS D8), khong can CSDL: kho tai khoan, bo bam mat khau va JdbcTemplate de null, nen
+ * Thu tu kiem cua Xoa toan bo (SRS D8), khong can CSDL: kho tai khoan, bo bam mat khau, JdbcTemplate va RecentTalk de null, nen
  * neu service cham toi chung truoc khi tu choi thi test do vi NullPointerException.
  */
 class DataWipeServiceTest {
@@ -16,7 +16,7 @@ class DataWipeServiceTest {
     @Test
     void offRefusesBeforeLookingAtTheNameOrThePassword() {
         DataWipeService service =
-                new DataWipeService(new DataWipeSettings(false, new InstanceName("")), null, null, null);
+                new DataWipeService(new DataWipeSettings(false, new InstanceName("")), null, null, null, null);
 
         assertThatThrownBy(() -> service.wipe("chu", "sai", "sai"))
                 .isInstanceOfSatisfying(DataWipeRejectedException.class,
@@ -27,7 +27,7 @@ class DataWipeServiceTest {
     @Test
     void aWrongNameIsRefusedBeforeThePasswordIsChecked() {
         DataWipeService service =
-                new DataWipeService(new DataWipeSettings(true, new InstanceName("server")), null, null, null);
+                new DataWipeService(new DataWipeSettings(true, new InstanceName("server")), null, null, null, null);
 
         for (String name : new String[] {"dev", "Server", "server ", ""}) {
             assertThatThrownBy(() -> service.wipe("chu", "sai", name))

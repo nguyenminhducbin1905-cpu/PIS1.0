@@ -28,6 +28,7 @@ def test_returns_the_slip_and_what_it_cost(monkeypatch):
     assert response.json() == {
         "calls": [{"fn": "AGENDA", "project": "Nhà trọ", "keyword": None},
                   {"fn": "SEARCH", "project": None, "keyword": "bác Sơn thu tiền ngày nào"}],
+        "need": "Tuần này nhà trọ có gì? Bác Sơn thu tiền ngày nào?",
         "model": "qwen3.5:4b", "tokensIn": 1166, "tokensOut": 25}
 
 
@@ -71,7 +72,7 @@ def test_a_reply_out_of_shape_becomes_an_empty_slip(monkeypatch, content):
     with fake_ollama(monkeypatch, content):
         response = ask()
     assert response.status_code == 200
-    assert response.json()["calls"] == []
+    assert (response.json()["calls"], response.json()["need"]) == ([], None)
 
 
 def test_503_when_ollama_is_off(monkeypatch):

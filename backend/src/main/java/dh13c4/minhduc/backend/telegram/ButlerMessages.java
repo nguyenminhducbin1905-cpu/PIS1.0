@@ -14,7 +14,8 @@ import java.util.Optional;
 
 /**
  * Loi cua quan gia (SRS QG1, QG3, QG4), lop thuan: xung "tôi", goi chu la "cậu chủ". Moi cau soan san; so, ten viec va
- * gio lay tu du lieu service da tinh, khong tu dem lai.
+ * gio lay tu du lieu service da tinh, khong tu dem lai. Trong cau xa giao, dong dau chi la loi noi, con dieu doc tu so
+ * nam o cac dong sau: {@link RecentTalk} chi nho dong dau, nen 4B khong thay so luc tro chuyen (QG6).
  */
 final class ButlerMessages {
 
@@ -27,6 +28,36 @@ final class ButlerMessages {
 
     private static final List<String> HERE = List.of(
             "Tôi đây, AI PIS đây thưa cậu chủ. Cậu cần gì ạ?", "Có tôi, AI PIS đây. Cậu chủ cứ nói.");
+
+    private static final List<String> WHO = List.of(
+            "Tôi là PIS, quản gia mạng của cậu chủ. Tôi sống trên máy ở nhà cậu, giữ lịch, sổ việc và những điều cậu"
+                    + " dặn.",
+            "Tôi là PIS, viết tắt của Personal Intelligence System, còn làm thì là quản gia mạng của cậu chủ. Lịch,"
+                    + " sổ việc và những điều cậu dặn đều do tôi giữ.");
+
+    /** Chuyen cuoi va cau do soan san, vi mo hinh nho tu nghi ra thi vo nghia. Ke lan luot de khong lap lai ngay. */
+    private static final List<String> JOKES = List.of(
+            "Số 0 gặp số 8 liền trầm trồ: \"Anh mua cái thắt lưng ở đâu mà đẹp thế?\"",
+            "Vợ dặn anh lập trình viên: \"Mua một quả dưa, thấy trứng thì mua sáu.\" Anh xách về sáu quả dưa, vì đúng"
+                    + " là có trứng.",
+            "Sao máy tính hay bị cảm lạnh, cậu biết không? Vì nó cứ mở nhiều cửa sổ quá.",
+            "Cái giường và cuốn sổ việc cãi nhau xem ai quan trọng hơn. Sáng nào cái giường cũng thắng, thưa cậu.",
+            "Khách báo lỗi, anh lập trình viên cãi: \"Trên máy em vẫn chạy mà.\" Sếp gật gù: \"Vậy gói máy em lại, gửi"
+                    + " cho khách.\"",
+            "Thầy hỏi: \"Sao em đi học muộn?\" Trò đáp: \"Dạ, tại trên đường có tấm biển ghi: Đi chậm, trường học phía"
+                    + " trước.\"",
+            "Con ốc sên bị rùa tông. Công an hỏi, nó run run: \"Cháu không nhớ gì cả, mọi chuyện diễn ra nhanh quá.\"",
+            "Có người khoe bỏ thức khuya dễ lắm, thưa cậu. Anh ấy bỏ cả trăm lần rồi.",
+            "Tôi định kể chuyện cười về mạng chậm, thưa cậu, mà nó vẫn đang tải.",
+            "Hạn nộp bài chưa bao giờ tới muộn, thưa cậu. Nó luôn đúng giờ, chỉ có người chờ nó là hay giật mình.");
+
+    private static final List<String> RIDDLES = List.of(
+            "Đố cậu, cái gì càng rửa càng bẩn? Là nước đấy, thưa cậu.",
+            "Đố cậu, cái gì của cậu mà người khác lại dùng nhiều hơn? Là tên của cậu.",
+            "Đố cậu, cái gì đi khắp thế giới mà vẫn nằm yên một góc? Là con tem.",
+            "Đố cậu, cái gì càng lấy bớt đi thì càng lớn? Là cái hố.",
+            "Đố cậu, cái gì hôm nào cũng sắp tới mà không bao giờ tới? Là ngày mai.",
+            "Đố cậu, cái gì đầy răng mà không cắn ai? Là cái lược.");
 
     /** Vai cau cho cung mot y, doi theo phut (hoac theo ngay) de khong nghe nhu may tra loi tu dong. */
     private static final List<String> THANKS =
@@ -56,25 +87,48 @@ final class ButlerMessages {
      * Tra loi mot cau xa giao (QG3).
      *
      * @param nextDay lich cua ngay {@link #nextMorning}
+     * @param told da ke bao nhieu chuyen cuoi va cau do, de ke cai ke tiep
      */
-    static String reply(SmallTalk talk, TodayResponse page, AgendaDayResponse nextDay) {
+    static String reply(SmallTalk talk, TodayResponse page, AgendaDayResponse nextDay, int told) {
         int minute = page.now().getMinute();
         return switch (talk) {
             case ACKNOWLEDGE -> pick(ACKNOWLEDGE, minute);
-            case GREETING -> greeting(page.now()) + " " + situation(page);
+            case GREETING -> greeting(page.now()) + "\n" + situation(page);
             case CALLED -> pick(HERE, minute);
             case PRAISE -> pick(PRAISE, minute);
             case WISHES -> "Cảm ơn cậu chủ, chúc cậu cũng vậy.";
             case THANKS -> pick(THANKS, minute);
-            case HOW_ARE_YOU -> "Tôi vẫn khỏe, cảm ơn cậu đã hỏi. " + overdue(page)
+            case HOW_ARE_YOU -> "Tôi vẫn khỏe, cảm ơn cậu đã hỏi.\n" + overdue(page)
                     .map(tasks -> "Chỉ có sổ việc là hơi mệt: " + tasks)
                     .orElse("Sổ không có việc nào trễ nên tôi khá thong thả.");
+            case DOING -> "Tôi đang trông sổ cho cậu đây. Việc nào sắp tới giờ là tôi gọi ngay.";
+            case TIME -> "Bây giờ là " + WorkText.time(page.now()) + ", " + WorkText.day(page.today()) + ", thưa cậu.";
             case TIRED -> "Cậu nghỉ một lát đi, sổ việc để tôi trông.\n" + dueToday(page);
-            case INTRODUCE -> "Tôi là PIS, quản gia của cậu. Tôi giữ lịch và sổ việc, việc nào sắp đến hạn tôi nhắc"
-                    + " trước 1 giờ. Cậu nhờ tôi thêm lịch, thêm việc, dời giờ hay ghi lời dặn cũng được. "
-                    + commands();
+            case SAD -> "Có chuyện gì vậy, cậu kể tôi nghe với? Tôi không giỏi an ủi, nhưng nghe thì kiên nhẫn lắm.";
+            case ATE_YET -> "Tôi chỉ ăn điện thôi, thưa cậu. Cậu ăn rồi thì tôi mới yên tâm.";
+            case AWAKE -> "Tôi không ngủ, thưa cậu. Máy còn bật là tôi còn trực.";
+            case JOKE -> pick(JOKES, told);
+            case RIDDLE -> pick(RIDDLES, told);
+            case WHO -> pick(WHO, minute);
+            case MACHINE -> "Tôi là chương trình máy tính, không phải người, thưa cậu. Được cái máy còn bật là tôi còn"
+                    + " trực.";
+            case NOT_ANOTHER_AI -> "Tôi là PIS, chạy trên máy ở nhà cậu và chỉ giữ sổ cho cậu. Claude hay ChatGPT là"
+                    + " người ngoài: giỏi hơn tôi, nhưng cậu chưa cho phép thì không được xem sổ.";
+            case MAKER -> "Chính cậu chủ viết ra tôi, từ cuối năm 2026. Chỗ nào tôi còn vụng thì cậu sửa giúp.";
+            case AGE -> "Tôi ra đời cuối năm 2026, còn non dạ lắm. Cậu chủ cứ chỉ bảo thêm.";
+            case HOME -> "Tôi ở ngay trên máy nhà cậu đây. Chỗ hơi chật, được cái gần cậu chủ.";
+            case OWNER -> "Cậu là cậu chủ của tôi, người viết ra tôi. Trong nhà này tôi chỉ nghe lời cậu.";
+            case ABOUT_OWNER -> "Tôi chỉ biết những gì cậu ghi trong sổ và những điều cậu nhờ tôi nhớ. Cậu hỏi thẳng"
+                    + " một điều, tôi tra cho.";
+            case INTRODUCE -> "Tôi là PIS, quản gia mạng của cậu chủ. Tôi giữ lịch và sổ việc, việc nào sắp đến hạn tôi"
+                    + " nhắc trước 1 giờ. Cậu nhờ tôi thêm lịch, thêm việc, dời giờ hay ghi lời dặn cũng được, buồn"
+                    + " chán thì cứ nói chuyện với tôi. " + commands();
+            case IN_DANGER -> "Cậu chủ, nghe cậu nói vậy tôi lo lắm. Tôi chỉ là chương trình máy tính, còn chuyện này"
+                    + " cậu đừng gánh một mình. Cậu gọi ngay cho một người cậu tin nhé, hoặc đường dây Ngày Mai"
+                    + " 096 306 1414 (13h đến 20h30, từ thứ Tư đến Chủ nhật). Thấy mình đang gặp nguy hiểm thì cậu gọi"
+                    + " 115.";
             case GOODBYE -> "Cậu đi cẩn thận. Việc nào sắp đến hạn tôi sẽ nhắn.";
-            case GOOD_NIGHT -> "Chúc cậu ngủ ngon. " + firstThing(nextDay, nextDay.date().equals(page.today()));
+            case GOOD_NIGHT -> "Chúc cậu ngủ ngon.\n" + firstThing(nextDay, nextDay.date().equals(page.today()));
             case DONE -> "Cậu làm tốt lắm. Đánh dấu xong thì tôi chưa làm qua tin nhắn được, cậu bấm ở trang"
                     + " Hôm nay giúp tôi.";
         };
@@ -192,6 +246,6 @@ final class ButlerMessages {
     }
 
     private static String pick(List<String> choices, int number) {
-        return choices.get(number % choices.size());
+        return choices.get(Math.floorMod(number, choices.size()));
     }
 }

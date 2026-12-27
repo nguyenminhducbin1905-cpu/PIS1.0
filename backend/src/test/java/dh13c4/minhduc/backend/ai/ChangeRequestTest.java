@@ -3,18 +3,14 @@ package dh13c4.minhduc.backend.ai;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import com.jayway.jsonpath.JsonPath;
 import dh13c4.minhduc.backend.ai.WhenReader.When;
+import dh13c4.minhduc.backend.support.ExperimentQuestions;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -139,28 +135,12 @@ class ChangeRequestTest {
 
     /**
      * Khong mot cau nao cua thuc nghiem khoa luan bi doc thanh cau nho ghi so, nen so lieu da do o Chuong 5 van dung.
-     * Chi doc cac file cau hoi: results/ va lab/ co ca cau tra loi cua AI va doan du lieu, khong ai nhan nhung chu do cho
-     * bot. Khong in cau, chi in vi tri. Bo qua khi thu muc experiment/ khong co (vi du build trong image).
+     * Khong in cau, chi in vi tri.
      */
     @Test
     void noExperimentQuestionIsMistakenForAChange() throws IOException {
-        Path root = Path.of("../experiment");
-        assumeTrue(Files.exists(root));
-        List<Path> files = new ArrayList<>(List.of(root.resolve("reader.json")));
-        for (String folder : List.of("questions", "asks")) {
-            try (Stream<Path> inside = Files.list(root.resolve(folder))) {
-                inside.filter(path -> path.toString().endsWith(".json")).sorted().forEach(files::add);
-            }
-        }
-        List<String> asked = new ArrayList<>();
-        for (Path file : files) {
-            for (String key : List.of("text", "plain", "question", "ask", "q")) {
-                List<Object> found = JsonPath.read(Files.readString(file), "$.." + key);
-                found.stream().filter(String.class::isInstance).map(String.class::cast).forEach(asked::add);
-            }
-        }
+        List<String> asked = ExperimentQuestions.all();
 
-        assertThat(asked).hasSizeGreaterThan(200);
         for (int i = 0; i < asked.size(); i++) {
             assertThat(ChangeRequest.of(asked.get(i), TODAY).isPresent()).as("cau thu %d", i).isFalse();
         }

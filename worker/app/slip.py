@@ -1,7 +1,8 @@
 """Dien phieu cho mot cau hoi (SRS H1): 4B chi chon ham, Project va tu khoa. Java lam phan con lai.
 
 4B viet lai dieu duoc hoi (truong need) roi moi chon ham. Thieu dong do thi gap cau hoi ke mot tinh huong truoc, no hay
-chon ham theo tinh huong chu khong theo dieu duoc hoi (experiment/README.md). Java khong can dong do nen worker bo di.
+chon ham theo tinh huong chu khong theo dieu duoc hoi (experiment/README.md). Java khong dung dong do de tra so, chi dua
+cho phan tro chuyen khi chu nhan khong dau (SRS QG6).
 
 Chi dung thu vien chuan cua Python, vi experiment/spike.py goi thang file nay khi do: cai duoc do la cai PIS dang chay.
 """
@@ -52,3 +53,11 @@ def fill(question: str, projects: list[str], timeout: float) -> tuple[list[Call]
         return [Call(**call) for call in json.loads(reply.text)["calls"]], reply
     except (ValueError, KeyError, TypeError):
         return [], reply
+
+
+def need(reply: ollama.Reply) -> str | None:
+    """Dieu duoc hoi 4B vua viet lai, co dau. Phieu sai khuon thi khong co."""
+    try:
+        return json.loads(reply.text)["need"]
+    except (ValueError, KeyError, TypeError):
+        return None

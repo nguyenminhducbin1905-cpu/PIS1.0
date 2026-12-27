@@ -277,9 +277,14 @@ export function ChatPanel() {
             Ba, nhắc trước 30 phút, dặn mang laptop. Tôi soạn sẵn, cậu bấm Lưu
             thì tôi mới ghi.
           </p>
+          <p>
+            Muốn trò chuyện hay xin một lời khuyên, cậu cứ nói như với một người
+            bạn.
+          </p>
           <p className="text-muted-foreground">
             AI chạy trên máy bàn ở nhà: câu hỏi không gửi ra ngoài và không được
-            lưu lại. Lúc AI nghỉ, các lệnh /homnay, /tre, /tuan vẫn dùng được.
+            lưu lại, chỉ mấy câu gần nhất được nhớ trong 30 phút để tiếp chuyện.
+            Lúc AI nghỉ, các lệnh /homnay, /tre, /tuan vẫn dùng được.
             {claude?.enabled &&
               " Việc khó thì bấm Hỏi Claude dưới câu trả lời: cậu xem trước rồi mới gửi."}
           </p>

@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
-from app import answer, claude, ollama, slip
+from app import answer, claude, ollama, slip, talk
 
 log = logging.getLogger("uvicorn.error")
 app = FastAPI(title="PIS AI worker")
@@ -42,6 +42,7 @@ class RouteRequest(TimedRequest):
 
 class RouteReply(ModelReply):
     calls: list[slip.Call] = Field(description="Rong khi 4B tra loi sai khuon")
+    need: str | None = Field(description="Cau hoi 4B viet lai co dau; Java chi dung khi chu nhan khong dau (SRS QG6)")
 
 
 class AnswerRequest(TimedRequest):
@@ -52,6 +53,18 @@ class AnswerRequest(TimedRequest):
 
 class AnswerReply(ModelReply):
     answer: str
+
+
+class TalkRequest(TimedRequest):
+    message: str = Field(description="Nguyen van tin cua chu")
+    accented: str | None = Field(None, description="Ban viet co dau, chi co khi chu nhan khong dau")
+    turns: list[talk.Turn] = Field(description="May luot vua noi, cu truoc moi sau")
+    now: str = Field(description="Gio, thu va ngay theo mui gio cua chu")
+
+
+class TalkReply(ModelReply):
+    kind: str = Field(description="TALK, GENERAL, REQUEST hoac UNKNOWN")
+    reply: str
 
 
 class EmbeddingsRequest(TimedRequest):
@@ -93,7 +106,8 @@ def health() -> dict[str, str]:
 def route(request: RouteRequest) -> RouteReply:
     """Dien phieu cho mot cau hoi (SRS H1)."""
     calls, reply = slip.fill(request.question, request.projects, request.timeout_seconds)
-    return RouteReply(calls=calls, model=ollama.MODEL, tokens_in=reply.tokens_in, tokens_out=reply.tokens_out)
+    return RouteReply(calls=calls, need=slip.need(reply), model=ollama.MODEL, tokens_in=reply.tokens_in,
+                      tokens_out=reply.tokens_out)
 
 
 @app.post("/internal/embeddings")
@@ -107,6 +121,14 @@ def write_answer(request: AnswerRequest) -> AnswerReply:
     """Tra loi mot cau hoi chi bang cac doan duoc dua (SRS H6)."""
     reply = answer.write(request.question, request.passages, request.today, request.timeout_seconds)
     return AnswerReply(answer=reply.text, model=ollama.MODEL, tokens_in=reply.tokens_in, tokens_out=reply.tokens_out)
+
+
+@app.post("/internal/talk")
+def write_talk(request: TalkRequest) -> TalkReply:
+    """Tro chuyen khi tra so khong thay gi (SRS QG6)."""
+    said, reply = talk.answer(request.message, request.turns, request.now, request.accented, request.timeout_seconds)
+    return TalkReply(kind=said.kind, reply=said.reply, model=ollama.MODEL, tokens_in=reply.tokens_in,
+                     tokens_out=reply.tokens_out)
 
 
 @app.post("/internal/claude")

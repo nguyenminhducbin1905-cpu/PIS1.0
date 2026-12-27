@@ -27,7 +27,8 @@ class SlipFillerTest {
         @Override
         Routed route(String question, List<String> projects, Duration within) {
             asked.add(question);
-            return new Routed(slips.getOrDefault(question, List.of(call("NONE"))), "mo-hinh-gia", 1000, 20);
+            return new Routed(
+                    slips.getOrDefault(question, List.of(call("NONE"))), "Viết lại: " + question, "mo-hinh-gia", 1000, 20);
         }
     });
 
@@ -181,6 +182,10 @@ class SlipFillerTest {
     }
 
     private List<SlipCall> fill(String question) {
+        return slip(question).calls();
+    }
+
+    private Slip slip(String question) {
         return filler.fill(question, PROJECTS, TODAY, new AiRun(Duration.ofSeconds(20)));
     }
 

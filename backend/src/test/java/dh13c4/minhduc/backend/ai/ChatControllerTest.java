@@ -53,9 +53,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Trang Tro ly tu dau toi cuoi (SRS H1 den H4, H11, QG5) voi worker gia va DB that pis_test: cau tra loi phai lay dung
- * so lieu cua web, va dem duoc so lan hoi 4B. Dong ho co dinh o nam 2032 va chay trong transaction cua test.
+ * so lieu cua web, va dem duoc so lan hoi 4B. Dong ho co dinh o nam 2032 va chay trong transaction cua test. Tro chuyen
+ * (QG6) tat nhu o ban thuc nghiem, nen day cung la duong di duoc do cho khoa luan; phan do co TalkTest.
  */
-@SpringBootTest
+@SpringBootTest(properties = "app.ai.talk-enabled=false")
 @AutoConfigureMockMvc
 @Transactional
 class ChatControllerTest {

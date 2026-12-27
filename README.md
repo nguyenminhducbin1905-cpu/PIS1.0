@@ -337,7 +337,7 @@ Nút **Danh sách / Tháng** đổi sang **lịch tháng lớn** (`month-view.ts
 **Giao diện của trang Lịch** (21/12/2026; pha 3 của đợt làm lại giao diện): cả hai lịch đều **tiếng Việt, giờ 24h, tuần bắt đầu thứ Hai** (thay cho bản tiếng Anh, AM/PM, tuần từ Chủ nhật của lịch tháng lớn làm sáng cùng ngày), nên chỉ còn một lưới `monthGrid(month)` dùng chung để vẽ và tải dữ liệu; nhãn thứ và số ngày ở `month-labels.ts` (có test), ngày 1 ghi kèm tháng ("1/9"). Màu sự kiện (xanh lá) và hạn task (cam) là biến `--event`, `--task-due` trong `index.css`, dùng chung cho lịch nhỏ, lịch tháng và chú thích (`calendar-legend.tsx`); cả hai đạt tỷ lệ 3:1 của thành phần đồ họa trên nền trắng. Đầu trang có nút chuyển **Danh sách / Tháng** dạng viên thuốc; "Thêm sự kiện" dùng khung gập chung `CreatePanel` (chế độ điều khiển, vì mỗi lúc chỉ mở một khung thêm hoặc sửa). Chế độ Danh sách chia hai cột trên màn hình rộng: lịch nhỏ và chú thích bên trái, mỗi ngày một thẻ bên phải (hôm nay có viền xanh); điện thoại xếp một cột, giờ của sự kiện nằm trên tên. Lịch tháng có sự kiện có giờ và hạn task là vạch màu bên trái kèm giờ và tên, sự kiện cả ngày là viên màu, cột cuối tuần nền nhạt, hôm nay khoanh tròn. Bấm ô, "+N nữa", chấm trên điện thoại giữ như cũ.
 
 ### Lệnh Telegram
-Nhắn cho bot một trong ba lệnh, bấm nút **Menu** cạnh ô gõ tin, hoặc hỏi bằng câu bình thường. Ba lệnh không cần AI. Luật ở mục **TG1 đến TG10** (lệnh và câu hỏi) và **QG1 đến QG5** (quản gia) của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`.
+Nhắn cho bot một trong ba lệnh, bấm nút **Menu** cạnh ô gõ tin, hoặc hỏi bằng câu bình thường. Ba lệnh không cần AI. Luật ở mục **TG1 đến TG10** (lệnh và câu hỏi) và **QG1 đến QG7** (quản gia) của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`.
 
 | Lệnh | Trả về | Nguồn |
 |---|---|---|
@@ -347,7 +347,9 @@ Nhắn cho bot một trong ba lệnh, bấm nút **Menu** cạnh ô gõ tin, ho�
 
 Tin từ `chat_id` lạ không có trả lời; log ghi `Bo qua tin Telegram tu chat_id la`.
 
-**Câu xã giao.** Bot nói giọng quản gia, xưng "tôi" và gọi "cậu chủ". Nhắn "chào", "cảm ơn", "ngủ ngon", "khỏe không", "mệt quá", "xong rồi"... thì Java trả lời bằng câu soạn sẵn kèm số liệu thật, không có AI. Cả tin phải là câu xã giao: "chào, mai có gì không" là câu hỏi, bot chuyển cho AI. Thêm câu để nhận ở `SmallTalk`, sửa câu trả lời ở `ButlerMessages`, rồi thêm ví dụ vào hai test cùng tên.
+**Câu xã giao.** Bot nói giọng quản gia, xưng "tôi" và gọi "cậu chủ". Nhắn "chào", "cảm ơn", "ngủ ngon", "khỏe không", "mệt quá", "xong rồi"... thì Java trả lời bằng câu soạn sẵn kèm số liệu thật, không có AI. Hỏi về chính bot ("bạn là ai", "bạn là người hay máy"), "mấy giờ rồi" và "kể chuyện cười đi" cũng nằm ở đây. Cả tin phải là câu xã giao: "chào, mai có gì không" là câu hỏi, bot chuyển cho AI. Thêm câu để nhận ở `SmallTalk`, sửa câu trả lời ở `ButlerMessages` (dòng đầu chỉ là lời nói, số liệu từ dòng hai), rồi thêm ví dụ vào hai test cùng tên.
+
+**Trò chuyện.** Sổ không có gì mà bạn đang kể chuyện hay hỏi chung ("nay bị cô mắng buồn ghê", "làm sao để tập trung học") thì `ai/TalkAnswers` nhờ 4B đáp bằng giọng quản gia. Lời nhắc ở `worker/app/prompts/talk.txt` và `talk_examples.json`; luật chọn tin và soát lời 4B ở `ai/TalkRules`. Mấy câu vừa nói nằm trong RAM tối đa 30 phút (`telegram/RecentTalk`), không lưu ở đâu. Trang Trợ lý dùng chung. Muốn tắt thì thêm `APP_AI_TALK_ENABLED=false` vào `app.env` rồi khởi động lại app; bản thực nghiệm luôn tắt. Sửa lời nhắc thì chạy `python experiment/talk.py` rồi đọc lại lời đáp. Luật ở mục QG6 và QG7.
 
 **Thêm, dời, dặn.** Nhắn "thêm lịch họp nhóm 15h đến 16h30 thứ Ba, nhắc trước 30 phút, dặn mang laptop", "dời họp nhóm sang 17h", hay "dặn họp nhóm: mang sạc". PIS soạn sẵn, bạn bấm **Lưu** thì mới ghi. `ai/ChangeRequest` đọc câu, `ai/WhenReader` đọc ngày giờ (phần ngày dùng lại `QuestionReader`), `ai/ChangeDrafts` tìm mục, giữ bản nháp 15 phút và ghi qua đúng service của web. Không gọi AI. Trang Trợ lý dùng chung, bấm nút qua `POST /api/ai/changes/{id}`. Lời dặn (`reminder_note`, V12) hiện trong tin nhắc, còn Mô tả thì không. Luật ở mục TG9 và R13.
 
@@ -398,7 +400,7 @@ Mã ở `backend/.../data/`. `DataTables` là danh sách bảng **duy nhất** (
 Xóa toàn bộ **mặc định tắt** (`app.data.wipe-enabled` mặc định `false` trong `application.properties`); bật bằng `APP_DATA_WIPE_ENABLED=true`, đang bật thì log khởi động có một dòng `WARN`. Tên phải gõ lại để xác nhận là [tên môi trường](#tên-môi-trường). Cấu hình test bật, với tên `test`. Bản thật chỉ bật tạm theo quy trình SRS D12, và script phát hành từ chối phát hành khi biến còn bật. File xuất **không mã hóa**: cất nơi an toàn. 1.0 chưa nạp ngược file xuất được; đường lùi sau khi xóa là bản `pg_dump` (mục [Backup](#backup)).
 
 ### API Trợ lý (PIS 2.0)
-Hỏi bằng câu bình thường về việc, lịch, số liệu và những điều đã ghi trong Memory. Với việc, lịch và số liệu, AI trong nhà chỉ chọn hàm; số và danh sách do Java lấy từ đúng các service của web. Với những điều đã ghi, Java tìm các đoạn liên quan rồi 4B trả lời chỉ bằng các đoạn đó. Luật ở mục **H1 đến H8, H10 đến H12** và **QG5** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`.
+Hỏi bằng câu bình thường về việc, lịch, số liệu và những điều đã ghi trong Memory. Với việc, lịch và số liệu, AI trong nhà chỉ chọn hàm; số và danh sách do Java lấy từ đúng các service của web. Với những điều đã ghi, Java tìm các đoạn liên quan rồi 4B trả lời chỉ bằng các đoạn đó. Luật ở mục **H1 đến H8, H10 đến H12** và **QG5 đến QG7** của `DocumentTestDatabase/SRS_A3-A5_cap_nhat.md`.
 
 | Method | Đường dẫn | Kết quả |
 |---|---|---|
@@ -412,10 +414,11 @@ Hỏi bằng câu bình thường về việc, lịch, số liệu và những �
 **Một câu hỏi đi qua** (gói `ai/`):
 1. `ChatService`, dùng chung cho trang Trợ lý và bot Telegram (`TelegramQuestions`): ba lệnh và câu xã giao thì trả lời luôn bằng `TelegramAnswers`; câu nhờ thêm, dời, dặn thì `ChangeDrafts` soạn bản nháp; "nhớ giúp tôi là…" thì `RememberRequest` tách ra điều cần nhớ. Cả hai không cần AI.
 2. `QuestionReader` viết đủ chữ viết tắt, cắt câu hai ý và đọc ngày. Đây là bản Java của `experiment/reader.py`: `QuestionReaderTest` chạy đúng các bài trong `experiment/reader.json`, nên sửa luật đọc thì sửa cả hai nơi.
-3. `SlipFiller` nhờ worker (`AiWorker`) hỏi 4B chọn hàm và Project, kiểm lại phiếu rồi điền ngày. 4B viết lại điều được hỏi trước khi chọn, worker bỏ dòng đó.
+3. `SlipFiller` nhờ worker (`AiWorker`) hỏi 4B chọn hàm và Project, kiểm lại phiếu rồi điền ngày. 4B viết lại điều được hỏi trước khi chọn; Java chỉ dùng dòng đó để đọc đúng một tin không dấu lúc trò chuyện.
 4. `WorkAnswers` lấy số liệu và ghép câu trả lời. Cách ghi từng dòng (`today/WorkText`) dùng chung với bot Telegram.
 5. Riêng hàm `SEARCH` thì `SearchAnswers` làm: `PassageStore` đọc các đoạn chữ kèm độ giống, `PassageRanking` chọn tối đa 8 đoạn đáng đọc nhất (theo nghĩa, cộng thêm một chút cho đoạn trùng chữ), rồi 4B viết một dòng nháp và câu trả lời từ các đoạn đó, worker bỏ dòng nháp, và Java so chữ của câu trả lời với từng đoạn để ghi nguồn. Không đoạn nào đủ gần thì trả lời không biết, không hỏi 4B. 4B không kịp viết thì trang hiện nguyên các đoạn đó. `PassageRanking` là bản Java của `experiment/rag.py`: hai bên cùng qua các bài trong `experiment/ranking.json`.
-6. `AiLog` ghi một dòng vào `ai.ai_log`: kết cục, hàm, số token, thời gian. Không có nội dung câu hỏi.
+6. Sổ không có gì, hoặc tin chỉ là một lời kể, thì `TalkAnswers` hỏi 4B xem chủ đang cần gì và đáp (SRS QG6). Câu hỏi về việc và lịch thì `TalkRules` giữ lại, không cho tới bước này.
+7. `AiLog` ghi một dòng vào `ai.ai_log`: kết cục, hàm, số token, thời gian. Không có nội dung câu hỏi.
 
 **Vector** do `EmbeddingSync` giữ cho khớp: lưu Memory xong thì làm ngay, còn lại một vòng quét mỗi phút tìm các mục mới hoặc vừa sửa. Lần đầu lên bản có Memory, vòng này tự đổi hết task và sự kiện đang có. AI tắt thì mục đó chờ tới vòng sau; trong lúc chờ, câu hỏi có chữ trùng với nó vẫn tìm ra nó. Ba cấu hình trong `application.properties`: `app.ai.min-similarity` (ngưỡng, chọn theo `experiment/README.md`), `app.ai.search-in` (tìm trong những nguồn nào), `app.ai.embedding.*`.
 
@@ -948,6 +951,6 @@ Các việc đã nhận ra nhưng chủ ý chưa làm, ghi lại để không b�
 * **So phút ước tính và thực tế của task** (SRS S11): chỉ làm khi đã nhập hai ô phút đều đặn; dữ liệu vẫn có trong file xuất.
 * **"Tuần này" trên trang Hôm nay** (số buổi xong trên tổng của một task cha trong tuần): quyết ở buổi xem lại 27/12/2026 (SRS mục T10).
 * **Lịch:** lịch tuần có trục giờ, phát hiện trùng giờ; chuyển sang cột `DATE` cho sự kiện cả ngày khi gặp điều kiện ở luật E7.
-* **Tài liệu tự cập nhật tay:** dán `SRS_A3-A5_cap_nhat.md` (kể cả mục E1 đến E8, T1 đến T11, TG1 đến TG10, QG1 đến QG5, D1 đến D14, S1 đến S11, H1 đến H12) vào `PIS.docx` và file xlsx; cập nhật `PIS_Entities_Attributes.xlsx`; xuất lại ảnh ERD từ DBML.
+* **Tài liệu tự cập nhật tay:** dán `SRS_A3-A5_cap_nhat.md` (kể cả mục E1 đến E8, T1 đến T11, TG1 đến TG10, QG1 đến QG7, D1 đến D14, S1 đến S11, H1 đến H12) vào `PIS.docx` và file xlsx; cập nhật `PIS_Entities_Attributes.xlsx`; xuất lại ảnh ERD từ DBML.
 * **Object Lock cho bucket B2.** Khóa `pis-vm` không xóa hẳn được, nhưng có `writeFiles` nên ẩn được file, và file ẩn bị lifecycle xóa sau 90 ngày. Object Lock (giữ mỗi bản tối thiểu N ngày) chặn cả việc này. Cần xem chi phí lưu trữ tăng thêm và cách nó đi cùng luật lifecycle.
 * **PIS chạy 24/7.** PIS nằm trên máy bàn nên tắt máy là tắt PIS: không vào được app; nhắc việc đến hạn lúc máy tắt chỉ gửi bù nếu trễ không quá 12 giờ (R12); backup 03:15 chạy bù khi bật lại. Muốn liên tục thì cần một máy luôn bật (mini PC, VPS).

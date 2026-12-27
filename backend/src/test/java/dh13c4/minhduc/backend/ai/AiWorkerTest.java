@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import dh13c4.minhduc.backend.ai.AiWorker.Consulted;
 import dh13c4.minhduc.backend.ai.AiWorker.Routed;
 import dh13c4.minhduc.backend.ai.AiWorker.RoutedCall;
+import dh13c4.minhduc.backend.ai.AiWorker.Talked;
 import dh13c4.minhduc.backend.ai.AiWorker.Written;
+import dh13c4.minhduc.backend.telegram.RecentTalk.Turn;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
@@ -42,9 +44,31 @@ class AiWorkerTest {
         Routed reply = worker.route("mai có gì", List.of("Nhà trọ", "Khóa luận"), WITHIN);
 
         assertThat(reply).isEqualTo(
-                new Routed(List.of(new RoutedCall("AGENDA", "Nhà trọ", null)), "mo-hinh-gia", 1000, 20));
+                new Routed(List.of(new RoutedCall("AGENDA", "Nhà trọ", null)), null, "mo-hinh-gia", 1000, 20));
         assertThat(server.asked()).containsExactly(new FakeWorker.Asked(
                 "/internal/route", "mai có gì", List.of("Nhà trọ", "Khóa luận"), null, 5.0, null));
+    }
+
+    @Test
+    void theSlipBringsBackTheQuestionWithItsMarks() {
+        server.need("mai co gi", "Mai có gì?");
+
+        assertThat(worker.route("mai co gi", List.of(), WITHIN).need()).isEqualTo("Mai có gì?");
+    }
+
+    /** Khong dua dieu gi tu so: 4B chi thay tin, may luot vua noi va gio (SRS QG6). */
+    @Test
+    void sendsOnlyWhatWasSaidWhenTalking() {
+        server.talk("met qua", "TALK", "Cậu nghỉ chút đi.");
+        List<Turn> turns = List.of(new Turn("chào", "Chào cậu chủ."));
+
+        Talked reply = worker.talk("met qua", "Mệt quá.", turns, "20:15, Thứ Tư, 16/12/2026", WITHIN);
+
+        assertThat(reply).isEqualTo(new Talked("TALK", "Cậu nghỉ chút đi.", "mo-hinh-gia", 1000, 20));
+        assertThat(server.talked()).containsExactly(
+                new FakeWorker.Talked("met qua", "Mệt quá.", turns, "20:15, Thứ Tư, 16/12/2026"));
+        assertThat(server.asked()).containsExactly(
+                new FakeWorker.Asked("/internal/talk", null, null, null, 5.0, null));
     }
 
     @Test
