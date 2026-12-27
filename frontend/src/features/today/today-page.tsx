@@ -1,21 +1,24 @@
-import { useState, type ReactNode } from "react"
+import { useState } from "react"
 import { Link } from "react-router"
 
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Menu } from "@/components/ui/menu"
+import { Menu, MenuLink } from "@/components/ui/menu"
+import { PageHeader } from "@/components/ui/page-header"
 import { Pill } from "@/components/ui/pill"
-import { StatTile } from "@/components/ui/stat-tile"
-import { PriorityBadge } from "@/features/task/task-badges"
 import { useAgenda } from "@/features/event/event-api"
 import { weekdayShort } from "@/features/event/month-labels"
 import { useProjects, type Project } from "@/features/project/project-api"
 import { useTaskCommand } from "@/features/task/task-api"
 import { TASK_STATUS_LABELS } from "@/features/task/task-labels"
+import { closedBy, offerUndo } from "@/features/task/undo"
+import { AllRecordedDone } from "@/features/work/all-recorded-done"
 import { WorkProgress } from "@/features/work/work-progress"
 import { describeApiError } from "@/lib/api/errors"
 import { dayHeading, timeRangeLabel, weekdayLabel } from "@/lib/local-date"
 import { cn } from "@/lib/utils"
+import { OverduePanel } from "./overdue-panel"
+import { QuickAdd } from "./quick-add"
 import {
   useToday,
   type Today,
@@ -23,7 +26,7 @@ import {
   type TodayTask,
 } from "./today-api"
 import { TodayTaskRow, type TaskActions } from "./today-task-row"
-import { dueLabel, firstRows, nextUp, TASK_COMMAND_ERRORS } from "./today-view"
+import { daySummary, planDay, TASK_COMMAND_ERRORS } from "./today-view"
 import {
   countdownLabel,
   upcomingEvents,
@@ -50,7 +53,7 @@ function TodayEventRow({
   })
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-1">
       <div className="flex flex-col gap-0.5">
         <span
           className={cn(
@@ -60,7 +63,9 @@ function TodayEventRow({
         >
           {timing}
         </span>
-        <span className="font-medium">{item.event.title}</span>
+        <span className="text-[15px] leading-5 font-medium wrap-anywhere">
+          {item.event.title}
+        </span>
         {item.event.location && (
           <span className="text-xs text-muted-foreground">
             {item.event.location}
@@ -75,136 +80,46 @@ function TodayEventRow({
           </span>
         )}
       </div>
-      {row.task && (
-        <div className="border-l-2 border-brand-300 pl-3">
-          <TodayTaskRow item={row.task} actions={actions} />
-        </div>
-      )}
+      {row.task && <TodayTaskRow item={row.task} actions={actions} />}
     </div>
   )
 }
 
-function CardTitle({
-  title,
-  count,
-  tone = "neutral",
-}: {
-  title: string
-  count?: number
-  tone?: "neutral" | "danger"
-}) {
+function CardTitle({ title, count }: { title: string; count?: number }) {
   return (
     <h2 className="flex items-center gap-2 text-sm font-semibold">
       {title}
-      {count !== undefined && (
-        <Pill tone={tone === "danger" && count > 0 ? "danger" : "neutral"}>
-          {count}
-        </Pill>
-      )}
+      {count !== undefined && <Pill>{count}</Pill>}
     </h2>
   )
 }
 
-function Empty({ children }: { children: ReactNode }) {
-  return <p className="text-sm text-muted-foreground">{children}</p>
-}
-
-function TaskList({
-  items,
-  actions,
-  allowReschedule,
-}: {
-  items: TodayTask[]
-  actions: TaskActions
-  allowReschedule?: boolean
-}) {
-  return (
-    <ul className="flex flex-col divide-y">
-      {items.map((item) => (
-        <li key={item.task.id} className="py-3 first:pt-0 last:pb-0">
-          <TodayTaskRow
-            item={item}
-            actions={actions}
-            allowReschedule={allowReschedule}
-          />
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-/** Nhom con trong the "Việc cần làm": tieu de nho va danh sach. */
-function Group({
+/** Mot muc cua danh sach viec: tieu de nho va cac dong. Muc trong thi khong hien. */
+function TaskGroup({
   title,
-  count,
-  tone,
-  children,
-}: {
-  title: string
-  count?: number
-  tone?: "neutral" | "danger"
-  children: ReactNode
-}) {
-  return (
-    <section className="flex flex-col gap-3">
-      <CardTitle title={title} count={count} tone={tone} />
-      {children}
-    </section>
-  )
-}
-
-/** Viec tiep theo theo thu tu may chu da xep (T9), kem nut Xong dung chung thao tac voi danh sach. */
-function NextUpCard({
-  item,
+  items,
   actions,
   className,
 }: {
-  item: TodayTask | null
+  title: string
+  items: TodayTask[]
   actions: TaskActions
   className?: string
 }) {
-  if (item === null) {
-    return (
-      <Card className={cn("flex flex-col gap-3", className)}>
-        <CardTitle title="Việc tiếp theo" />
-        <Empty>Không có việc nào có hạn.</Empty>
-      </Card>
-    )
+  if (items.length === 0) {
+    return null
   }
-  const { task } = item
-  const due = dueLabel(item, actions.today)
   return (
-    <Card className={cn("flex flex-col gap-3", className)}>
-      <CardTitle title="Việc tiếp theo" />
-      <p className="text-xl leading-snug font-semibold">{task.title}</p>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {due && (
-          <Pill tone={item.overdue ? "danger" : "warning"}>
-            {due}
-            {item.overdue ? " (quá hạn)" : ""}
-          </Pill>
-        )}
-        <PriorityBadge priority={task.priority} />
-        {task.status === "IN_PROGRESS" && (
-          <Pill tone="brand">Đang làm {task.progress}%</Pill>
-        )}
-        {task.blocked && (
-          <Pill tone="danger">
-            Đang bị chặn bởi "{task.blockedByTitle ?? "?"}"
-          </Pill>
-        )}
-        {item.parentTitle && <Pill>thuộc "{item.parentTitle}"</Pill>}
-      </div>
-      <Button
-        className="mt-auto self-start"
-        disabled={actions.busy}
-        onClick={() =>
-          actions.onCommand({ type: "status", id: task.id, status: "DONE" })
-        }
-      >
-        Xong
-      </Button>
-    </Card>
+    <section className={cn("flex flex-col gap-1", className)}>
+      <h2 className="px-2 text-sm font-semibold">{title}</h2>
+      <ul>
+        {items.map((item) => (
+          <li key={item.task.id}>
+            <TodayTaskRow item={item} actions={actions} />
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -224,7 +139,7 @@ function ProgressGroup({
   rows,
   allTo,
 }: {
-  title: string
+  title: "Goal" | "Project"
   rows: ProgressRow[]
   allTo: string
 }) {
@@ -246,6 +161,11 @@ function ProgressGroup({
               {row.name}
             </Link>
             <WorkProgress value={row.progress ?? undefined} />
+            <AllRecordedDone
+              kind={title}
+              status="ACTIVE"
+              progress={row.progress}
+            />
           </li>
         ))}
       </ul>
@@ -262,23 +182,23 @@ function ProgressGroup({
 }
 
 /**
- * Tien do Goal (tu /api/today) va Project dang chay (tu /api/projects), so lieu may chu da tinh. Bam ten thi mo danh
- * sach da loc (Project cua Goal, Task cua Project).
+ * Tien do Goal (tu /api/today) va Project dang lam (tu /api/projects), so lieu may chu da tinh. Bam ten thi mo Goal do
+ * kem cac Project, hoac danh sach Task cua Project.
  */
 function ProgressCard({
   goals,
   projects,
-  className,
 }: {
   goals: Today["activeGoals"]
   projects: Project[]
-  className?: string
 }) {
   return (
-    <Card className={cn("flex flex-col gap-4", className)}>
-      <CardTitle title="Tiến độ Goal và Project" />
+    <Card className="flex flex-col gap-4">
+      <CardTitle title="Tiến độ" />
       {goals.length === 0 && projects.length === 0 ? (
-        <Empty>Chưa có Goal hay Project nào đang chạy.</Empty>
+        <p className="text-sm text-muted-foreground">
+          Chưa có Goal hay Project nào đang làm.
+        </p>
       ) : (
         <>
           <ProgressGroup
@@ -288,12 +208,12 @@ function ProgressCard({
               key: `g${goal.id}`,
               name: goal.name,
               progress: goal.progress,
-              to: `/projects?goal=${goal.id}`,
+              to: `/goals?goal=${goal.id}`,
             }))}
           />
           <ProgressGroup
             title="Project"
-            allTo="/projects"
+            allTo="/goals"
             rows={projects.map((project) => ({
               key: `p${project.id}`,
               name: project.name,
@@ -308,19 +228,13 @@ function ProgressCard({
 }
 
 /** So viec co han tung ngay, tu hom nay den 7 ngay sau (dem tu danh sach may chu tra; khong tinh viec qua han). */
-function WeekLoadCard({
-  load,
-  className,
-}: {
-  load: DayLoad[]
-  className?: string
-}) {
+function WeekLoadCard({ load }: { load: DayLoad[] }) {
   const max = Math.max(1, ...load.map((day) => day.count))
   return (
-    <Card className={cn("flex flex-col gap-3", className)}>
+    <Card className="flex flex-col gap-3">
       <CardTitle title="Việc có hạn trong tuần" />
       <ol
-        className="flex h-36 items-end gap-2"
+        className="flex h-20 items-end gap-1.5"
         aria-label="Số việc có hạn theo ngày"
       >
         {load.map((day) => (
@@ -372,20 +286,27 @@ function UpcomingCard({
 }) {
   const [next, ...rest] = events
   return (
-    <Card tone="strong" className="flex flex-col gap-3">
-      <span className="text-xs font-medium text-neutral-400">Sắp diễn ra</span>
+    <Card tone="strong" className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-3 text-xs text-neutral-300">
+        <h2 className="font-medium">Sắp diễn ra</h2>
+        <Link to="/calendar" className="font-medium text-brand-300">
+          Mở lịch
+        </Link>
+      </div>
       {next === undefined ? (
         <p className="text-sm text-neutral-300">
           Không có sự kiện có giờ nào sắp tới trong tuần.
         </p>
       ) : (
         <>
-          <p className="text-xl leading-snug font-semibold">{next.title}</p>
-          <p className="text-4xl font-semibold tracking-tight text-brand-300">
+          <p className="text-lg leading-snug font-semibold wrap-anywhere">
+            {next.title}
+          </p>
+          <p className="text-2xl font-semibold tracking-tight text-brand-300">
             {countdownLabel(next.minutesUntil)}
           </p>
           <p className="text-sm text-neutral-300 tabular-nums">
-            {next.date === today ? "Hôm nay" : dayHeading(next.date)} ·{" "}
+            {next.date === today ? "Hôm nay" : dayHeading(next.date)},{" "}
             {next.startTime}
             {next.endTime ? ` – ${next.endTime}` : ""}
           </p>
@@ -398,7 +319,7 @@ function UpcomingCard({
                     {event.date === today
                       ? "Hôm nay"
                       : weekdayLabel(event.date)}{" "}
-                    · {event.startTime}
+                    {event.startTime}
                   </span>
                 </li>
               ))}
@@ -406,39 +327,30 @@ function UpcomingCard({
           )}
         </>
       )}
-      <Link
-        to="/calendar"
-        className={cn(
-          buttonVariants({ size: "sm" }),
-          "mt-auto self-start bg-brand-300 text-brand-950 hover:bg-brand-300/85"
-        )}
-      >
-        Mở lịch
-      </Link>
     </Card>
   )
 }
 
-/** Menu "Tạo mới": chuyen toi trang da co khung them va mo san khung do (?create=1), khong lam form moi. */
+/** Menu "Tạo mới": chuyen toi trang da co khung them va mo san khung do, khong lam form moi. */
 const CREATE_LINKS = [
   { to: "/tasks?create=1", label: "Task" },
   { to: "/calendar?create=1", label: "Sự kiện" },
-  { to: "/goals?create=1", label: "Goal" },
-  { to: "/projects?create=1", label: "Project" },
+  { to: "/goals?create=goal", label: "Goal" },
+  { to: "/goals?create=project", label: "Project" },
 ]
 
 /**
  * Trang Hom nay, trang chu cua PIS (SRS T1 den T9). Moi quyet dinh task nao o muc nao do may chu lam
- * (GET /api/today); trang chi hien va dung lai thao tac task co san (Xong, Doi han).
+ * (GET /api/today); trang chi hien va dung lai thao tac task co san (Xong, Doi han, Huy). Danh sach viec nam tren cung:
+ * so lieu thu gon thanh mot dong, viec qua han gom thanh mot dong.
  */
 export function TodayPage() {
   const { data, isPending, isError, error } = useToday()
-  // Hai nguon da co san, dung chung bo nho tam voi trang Project va trang Lich (khong goi API moi).
+  // Hai nguon da co san, dung chung bo nho tam voi trang Goal va trang Lich (khong goi API moi).
   const { data: projects } = useProjects()
   const { data: agenda } = useAgenda(null)
   const command = useTaskCommand()
   const [reschedulingId, setReschedulingId] = useState<number | null>(null)
-  const [showAllOverdue, setShowAllOverdue] = useState(false)
 
   if (isPending) {
     return <p className="text-sm text-muted-foreground">Đang tải...</p>
@@ -461,12 +373,14 @@ export function TodayPage() {
     busy: command.isPending,
     reschedulingId,
     rescheduleError: isRescheduleError ? commandError : null,
-    onCommand: (next) =>
+    onCommand: (next, before, onSuccess) =>
       command.mutate(next, {
         onSuccess: () => {
+          offerUndo(closedBy(next, before))
           if (next.type === "reschedule") {
             setReschedulingId(null)
           }
+          onSuccess?.()
         },
       }),
     onToggleReschedule: (taskId) => {
@@ -477,66 +391,22 @@ export function TodayPage() {
   const activeProjects = (projects ?? []).filter(
     (project) => project.status === "ACTIVE"
   )
-  const overdue = firstRows(data.overdue, showAllOverdue)
-  const noDueTasks =
-    data.overdue.length === 0 &&
-    data.dueToday.length === 0 &&
-    data.nextDays.length === 0
+  const plan = planDay(data)
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Dai xanh dau trang: ngay, tieu de, Tao moi va bon o so. Moi so la do dai danh sach may chu tra ve. */}
-      <section className="flex flex-col gap-6 rounded-3xl bg-linear-to-br from-brand-950 to-brand-700 p-5 text-white sm:p-6">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="flex flex-col gap-1">
-            <span className="text-sm">{dayHeading(data.today)}</span>
-            <h1 className="text-3xl font-semibold tracking-tight">Hôm nay</h1>
-          </div>
-          <Menu
-            label="+ Tạo mới"
-            align="end"
-            summaryClassName={cn(
-              buttonVariants(),
-              "bg-brand-300 text-brand-950 hover:bg-brand-300/85 hover:text-brand-950"
-            )}
-          >
-            {CREATE_LINKS.map((link) => (
-              <Link
-                key={link.to}
-                to={link.to}
-                className={cn(
-                  buttonVariants({ variant: "ghost", size: "sm" }),
-                  "justify-start"
-                )}
-              >
-                {link.label}
-              </Link>
-            ))}
-          </Menu>
-        </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <StatTile
-            label="Đến hạn hôm nay"
-            value={data.dueToday.length}
-            tone="accent"
-          />
-          <StatTile
-            label="Quá hạn"
-            value={data.overdue.length}
-            tone={data.overdue.length > 0 ? "danger" : "glass"}
-          />
-          <StatTile
-            label="Sự kiện hôm nay"
-            value={data.events.length}
-            tone="glass"
-          />
-          <StatTile
-            label="Xong trong 7 ngày"
-            value={data.doneLast7Days}
-            tone="glass"
-          />
-        </div>
-      </section>
+      <PageHeader
+        title="Hôm nay"
+        sub={`${dayHeading(data.today)}. ${daySummary(data)}`}
+      >
+        <Menu trigger={<Button variant="outline">Tạo mới</Button>}>
+          {CREATE_LINKS.map(({ to, label }) => (
+            <MenuLink key={to} render={<Link to={to} />}>
+              {label}
+            </MenuLink>
+          ))}
+        </Menu>
+      </PageHeader>
 
       {commandError && !isRescheduleError && (
         <p role="alert" className="text-sm text-destructive">
@@ -544,82 +414,75 @@ export function TodayPage() {
         </p>
       )}
 
-      {/* Mot luoi: tren may tinh hang 1 la ba the ngan cao bang nhau, hang 2 la viec can lam (rong) va cot the ben phai.
-          Tren dien thoai xep mot cot theo do uu tien (order): viec tiep theo, viec can lam, sap dien ra, su kien hom
-          nay, dang lam, roi moi den tien do va viec trong tuan. */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <NextUpCard
-          item={nextUp(data)}
-          actions={actions}
-          className="order-1 lg:order-none"
-        />
-        <ProgressCard
-          goals={data.activeGoals}
-          projects={activeProjects}
-          className="order-4 lg:order-none"
-        />
-        <WeekLoadCard
-          load={weekLoad(data.today, data.dueToday.length, data.nextDays)}
-          className="order-5 lg:order-none"
-        />
-        <div className="order-2 flex flex-col gap-4 lg:order-none lg:col-span-2 lg:self-start">
-          <Card className="flex flex-col gap-6">
-            {noDueTasks && (
-              <div className="flex flex-col gap-3">
-                <CardTitle title="Việc cần làm" />
-                <Empty>Không có việc quá hạn hay sắp đến hạn.</Empty>
-              </div>
+      {/* May tinh: danh sach viec ben trai, lich va so lieu ben phai. Dien thoai: mot cot theo thu tu order, su kien hom
+          nay dung ngay sau viec hom nay. */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_17.5rem] lg:items-start">
+        <div className="contents lg:flex lg:flex-col lg:gap-3">
+          <div className="order-1 flex flex-col gap-3">
+            <QuickAdd />
+            <OverduePanel
+              items={data.overdue}
+              actions={actions}
+              now={data.now}
+            />
+          </div>
+          <Card className="order-2 flex flex-col gap-5 p-2 pb-3">
+            {plan.focus.length === 0 && (
+              <p className="px-2 pt-2 text-sm text-muted-foreground">
+                {data.overdue.length > 0
+                  ? "Bảy ngày tới không có việc nào có hạn. Xử lý việc quá hạn ở trên trước nhé."
+                  : "Không có việc nào sắp đến hạn. Gõ vào ô Thêm nhanh ở trên để thêm."}
+              </p>
             )}
-
-            {data.overdue.length > 0 && (
-              <Group title="Quá hạn" count={data.overdue.length} tone="danger">
-                <TaskList
-                  items={overdue.shown}
-                  actions={actions}
-                  allowReschedule
-                />
-                {overdue.hidden > 0 && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="self-start"
-                    onClick={() => setShowAllOverdue(true)}
-                  >
-                    Hiện thêm {overdue.hidden}
-                  </Button>
-                )}
-              </Group>
-            )}
-
-            {data.dueToday.length > 0 && (
-              <Group title="Đến hạn hôm nay" count={data.dueToday.length}>
-                <TaskList items={data.dueToday} actions={actions} />
-              </Group>
-            )}
-
-            {data.nextDays.length > 0 && (
-              <Group title="7 ngày tới">
-                {data.nextDays.map((day) => (
-                  <div key={day.date} className="flex flex-col gap-2">
-                    <h3 className="text-xs font-medium text-muted-foreground">
-                      {dayHeading(day.date)}
-                    </h3>
-                    <TaskList items={day.tasks} actions={actions} />
-                  </div>
-                ))}
-              </Group>
-            )}
+            <TaskGroup
+              title="Làm trước"
+              items={plan.focus}
+              actions={actions}
+              className="rounded-xl bg-accent/45 py-3"
+            />
+            <TaskGroup
+              title="Còn lại hôm nay"
+              items={plan.laterToday}
+              actions={actions}
+            />
+            {plan.nextDays.map((day) => (
+              <TaskGroup
+                key={day.date}
+                title={dayHeading(day.date)}
+                items={day.tasks}
+                actions={{ ...actions, dueStyle: "time" }}
+              />
+            ))}
+            <TaskGroup
+              title="Đang làm, chưa tới hạn"
+              items={plan.inProgress}
+              actions={actions}
+            />
+            <Link
+              to="/tasks"
+              className={cn(
+                buttonVariants({ variant: "ghost", size: "sm" }),
+                "-ml-1 self-start"
+              )}
+            >
+              Xem mọi việc
+            </Link>
           </Card>
         </div>
-        <div className="order-3 flex flex-col gap-4 lg:order-none lg:self-start">
-          <UpcomingCard
-            events={upcomingEvents(agenda?.days ?? [], data.today, data.now)}
-            today={data.today}
-          />
-          <Card className="flex flex-col gap-3">
+
+        <div className="contents lg:flex lg:flex-col lg:gap-3">
+          <div className="order-3">
+            <UpcomingCard
+              events={upcomingEvents(agenda?.days ?? [], data.today, data.now)}
+              today={data.today}
+            />
+          </div>
+          <Card className="order-3 flex flex-col gap-3">
             <CardTitle title="Sự kiện hôm nay" count={data.events.length} />
             {data.events.length === 0 ? (
-              <Empty>Hôm nay không có sự kiện.</Empty>
+              <p className="text-sm text-muted-foreground">
+                Hôm nay không có sự kiện.
+              </p>
             ) : (
               <ul className="flex flex-col divide-y">
                 {data.events.map((row) => (
@@ -633,15 +496,14 @@ export function TodayPage() {
               </ul>
             )}
           </Card>
-
-          <Card className="flex flex-col gap-3">
-            <CardTitle title="Đang làm" count={data.inProgress.length} />
-            {data.inProgress.length === 0 ? (
-              <Empty>Không có việc đang làm.</Empty>
-            ) : (
-              <TaskList items={data.inProgress} actions={actions} />
-            )}
-          </Card>
+          <div className="order-4">
+            <WeekLoadCard
+              load={weekLoad(data.today, data.dueToday.length, data.nextDays)}
+            />
+          </div>
+          <div className="order-5">
+            <ProgressCard goals={data.activeGoals} projects={activeProjects} />
+          </div>
         </div>
       </div>
     </div>

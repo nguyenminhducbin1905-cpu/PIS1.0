@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 
+import { PageHeader } from "@/components/ui/page-header"
 import { Segmented } from "@/components/ui/segmented"
 import { useUrlParam } from "@/lib/url-filter"
 import { ChatPanel } from "./chat-panel"
@@ -33,8 +34,7 @@ export function AssistantPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Trợ lý</h1>
+      <PageHeader title="Trợ lý">
         <Segmented
           label="Phần của trang Trợ lý"
           options={VIEWS.filter(
@@ -44,7 +44,7 @@ export function AssistantPage() {
           value={view}
           onChange={(next) => setParam(next === "chat" ? null : next)}
         />
-      </div>
+      </PageHeader>
       <Panel />
     </div>
   )

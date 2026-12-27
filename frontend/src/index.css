@@ -81,15 +81,16 @@
     --chart-4: #64685f;
     --chart-5: #111111;
     --radius: 0.625rem;
-    --sidebar: #ffffff;
-    --sidebar-foreground: #141414;
+    /* Thanh ben toi hon nen trang mot chut de lui ve sau (27/12/2026); muc dang chon la o trang. */
+    --sidebar: #ecece8;
+    --sidebar-foreground: #4a4d45;
     --sidebar-primary: #0b1f0a;
     --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #e6f2d3;
-    --sidebar-accent-foreground: #1e3f0a;
+    --sidebar-accent: #ffffff;
+    --sidebar-accent-foreground: #0b1f0a;
     --sidebar-border: #e4e4df;
     --sidebar-ring: #2e6b0f;
-    /* Mau thuong hieu: dai header, tab dang chon, the noi bat. */
+    /* Mau thuong hieu: nen trang Dang nhap, nut chinh, khung xu ly qua han, muc dang chon. */
     --brand-950: #0b1f0a;
     --brand-700: #2e6b0f;
     --brand-300: #a8d05a;
@@ -109,4 +110,20 @@
   html {
     @apply font-sans;
     }
+  /* Menu va hop noi (Base UI) ve ngoai #root: tach lop de chung luon nam tren thanh duoi cua dien thoai. */
+  #root {
+    isolation: isolate;
+    }
+}
+
+/* Chu bam duoc nam giua dong (ten viec, ten Project): man hinh cam ung thi vung bam cao du ngon tay, chu khong to ra. */
+@utility tap-area {
+  @media (pointer: coarse) {
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -0.75rem 0;
+    }
+  }
 }

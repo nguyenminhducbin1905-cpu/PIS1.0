@@ -1,9 +1,10 @@
 import { useState } from "react"
 
-import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { ColorDot } from "@/components/ui/color-dot"
 import { CreatePanel } from "@/components/ui/create-panel"
+import { MenuItem, MenuSeparator, MoreMenu } from "@/components/ui/menu"
+import { PageHeader } from "@/components/ui/page-header"
 import { describeApiError } from "@/lib/api/errors"
 import { TagForm } from "./tag-form"
 import {
@@ -51,7 +52,7 @@ export function TagPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Tag</h1>
+      <PageHeader title="Tag" />
 
       <CreatePanel key={createFormKey} title="Thêm tag" defaultOpen>
         <TagForm
@@ -117,21 +118,17 @@ export function TagPage() {
                   <div className="flex items-center gap-3">
                     <ColorDot color={tag.color} className="size-3" />
                     <span className="min-w-0 flex-1 truncate">{tag.name}</span>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => startEdit(tag)}
-                    >
-                      Sửa
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      disabled={deleteTag.isPending}
-                      onClick={() => handleDelete(tag)}
-                    >
-                      Xóa
-                    </Button>
+                    <MoreMenu name={tag.name}>
+                      <MenuItem onClick={() => startEdit(tag)}>Sửa</MenuItem>
+                      <MenuSeparator />
+                      <MenuItem
+                        danger
+                        disabled={deleteTag.isPending}
+                        onClick={() => handleDelete(tag)}
+                      >
+                        Xóa
+                      </MenuItem>
+                    </MoreMenu>
                   </div>
                 )}
               </li>

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react"
 
 import { Card } from "@/components/ui/card"
+import { PageHeader } from "@/components/ui/page-header"
 import { Segmented } from "@/components/ui/segmented"
 import { StatTile } from "@/components/ui/stat-tile"
 import { useAccountClock } from "@/features/reminder/reminder-api"
@@ -291,22 +292,17 @@ export function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Thống kê</h1>
-          {data && (
-            <span className="text-xs text-muted-foreground">
-              Từ {shortDate(data.from)} đến {shortDate(data.to)}
-            </span>
-          )}
-        </div>
+      <PageHeader
+        title="Thống kê"
+        sub={data && `Từ ${shortDate(data.from)} đến ${shortDate(data.to)}`}
+      >
         <Segmented
           label="Khoảng thời gian"
           options={RANGE_OPTIONS}
           value={days}
           onChange={setDays}
         />
-      </div>
+      </PageHeader>
 
       {(clock.isError || isError) && (
         <p role="alert" className="text-sm text-destructive">

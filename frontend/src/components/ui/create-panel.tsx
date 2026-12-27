@@ -50,7 +50,7 @@ function CreatePanel({
         }
       }}
       className={cn(
-        "group rounded-2xl bg-card p-4 shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-black/[0.04]",
+        "group rounded-2xl bg-card px-4 py-2.5 shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-black/[0.04] open:pb-4",
         className
       )}
     >

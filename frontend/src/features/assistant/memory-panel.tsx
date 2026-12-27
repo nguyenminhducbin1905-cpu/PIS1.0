@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { CreatePanel } from "@/components/ui/create-panel"
 import { Input } from "@/components/ui/input"
+import { MenuItem, MenuSeparator, MoreMenu } from "@/components/ui/menu"
 import { describeApiError } from "@/lib/api/errors"
 import { formatInstantDate } from "@/lib/format"
 import { matchesSearch } from "@/lib/search"
@@ -75,19 +76,17 @@ function MemoryItem({ memory }: { memory: Memory }) {
           </p>
         )}
       </div>
-      <div className="flex gap-1">
-        <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-          Sửa
-        </Button>
-        <Button
-          variant="destructive"
-          size="sm"
+      <MoreMenu name={memory.content}>
+        <MenuItem onClick={() => setEditing(true)}>Sửa</MenuItem>
+        <MenuSeparator />
+        <MenuItem
+          danger
           disabled={deleteMemory.isPending}
           onClick={handleDelete}
         >
           Xóa
-        </Button>
-      </div>
+        </MenuItem>
+      </MoreMenu>
     </div>
   )
 }

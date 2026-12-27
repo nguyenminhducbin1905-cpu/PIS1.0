@@ -77,7 +77,7 @@ export function TagForm({
         </Button>
         {onCancel && (
           <Button type="button" variant="ghost" onClick={onCancel}>
-            Hủy
+            Đóng
           </Button>
         )}
       </div>

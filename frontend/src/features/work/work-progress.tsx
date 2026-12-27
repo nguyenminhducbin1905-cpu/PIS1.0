@@ -45,7 +45,7 @@ export function WorkProgress({
   if (onCommit === undefined) {
     return (
       <div className="flex items-center gap-2">
-        <Progress value={value} className="flex-1" />
+        <Progress value={value} aria-label="Tiến độ (%)" className="flex-1" />
         <span className="w-10 text-right text-xs tabular-nums">{value}%</span>
       </div>
     )

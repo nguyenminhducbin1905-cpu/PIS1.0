@@ -1,4 +1,5 @@
 import { Pill, type PillTone } from "@/components/ui/pill"
+import type { Task } from "./task-api"
 import {
   PRIORITY_LABELS,
   TASK_STATUS_LABELS,
@@ -33,4 +34,11 @@ export function PriorityBadge({ priority }: { priority: Priority }) {
       Ưu tiên {PRIORITY_LABELS[priority].toLowerCase()}
     </Pill>
   )
+}
+
+/** Viec dang phai cho mot viec khac (SRS R14): chi la nhan, van danh dau xong duoc. */
+export function BlockedBadge({ task }: { task: Task }) {
+  return task.blocked ? (
+    <Pill tone="danger">Đang bị chặn bởi "{task.blockedByTitle ?? "?"}"</Pill>
+  ) : null
 }

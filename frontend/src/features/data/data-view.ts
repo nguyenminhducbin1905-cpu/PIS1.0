@@ -14,7 +14,7 @@ const TABLE_LABELS: Record<string, string> = {
   calendar_event: "Sự kiện",
   reminder: "Nhắc việc",
   notification_log: "Nhật ký gửi tin",
-  task_reschedule_history: "Lịch sử dời hạn",
+  task_reschedule_history: "Lịch sử đổi hạn",
   ai_log: "Nhật ký hỏi AI",
   memory: "Memory",
   claude_request: "Câu hỏi gửi Claude",

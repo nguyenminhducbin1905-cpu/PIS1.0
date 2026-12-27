@@ -1,9 +1,11 @@
+import { Link } from "react-router"
+
 import { Button } from "@/components/ui/button"
-import { Pill } from "@/components/ui/pill"
-import { PriorityBadge } from "@/features/task/task-badges"
-import type { TaskCommand } from "@/features/task/task-api"
+import { DoneCircle } from "@/components/ui/done-circle"
+import type { Task, TaskCommand } from "@/features/task/task-api"
+import { BlockedBadge, PriorityBadge } from "@/features/task/task-badges"
 import { ReschedulePanel } from "@/features/task/reschedule-panel"
-import { cn } from "@/lib/utils"
+import { TaskRow } from "@/features/task/task-row"
 import type { TodayTask } from "./today-api"
 import { dueLabel, dueTimeLabel } from "./today-view"
 
@@ -15,14 +17,39 @@ export type TaskActions = {
   /** Id task dang mo khung Doi han (chi o muc Qua han). */
   reschedulingId: number | null
   rescheduleError: string | null
-  onCommand: (command: TaskCommand) => void
+  /** before: viec truoc khi doi, de moi Hoan tac. onSuccess: chi chay khi may chu da nhan. */
+  onCommand: (
+    command: TaskCommand,
+    before: Task,
+    onSuccess?: () => void
+  ) => void
   onToggleReschedule: (taskId: number) => void
 }
 
+/** Han ke thua thi khong doi o subtask (T9): lam vay se am tham gan han rieng cho no. Chi duong toi task cha. */
+export function ParentDueNote({ item }: { item: TodayTask }) {
+  const { projectId } = item.task
+  return (
+    <p className="text-xs">
+      Hạn theo task cha "{item.parentTitle}": đổi hạn ở task cha trong{" "}
+      <Link
+        to={
+          projectId === undefined
+            ? "/tasks?project=inbox"
+            : `/tasks?project=${projectId}`
+        }
+        className="font-medium underline underline-offset-2"
+      >
+        trang Task
+      </Link>
+      .
+    </p>
+  )
+}
+
 /**
- * Mot task tren trang Hom nay va tren Lich (SRS T9, T11): ten, task cha, han hieu luc, uu tien, nhan bi chan, nut
- * Xong. Nut Doi han chi o muc Qua han cua trang Hom nay va chi khi han la cua chinh task: han ke thua ma doi o
- * subtask se am tham gan han rieng cho no.
+ * Mot task tren trang Hom nay va tren Lich (SRS T9, T11): ten, task cha, han hieu luc, uu tien, nhan bi chan, o tron
+ * Xong. Nut Doi han chi o muc Qua han cua trang Hom nay va chi khi han la cua chinh task.
  */
 export function TodayTaskRow({
   item,
@@ -38,75 +65,74 @@ export function TodayTaskRow({
     actions.dueStyle === "time"
       ? dueTimeLabel(item)
       : dueLabel(item, actions.today)
-  const canReschedule = allowReschedule && item.dueSource === "OWN"
-  const rescheduling = actions.reschedulingId === task.id
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex min-w-48 flex-1 flex-col">
-          <span className="font-medium">{task.title}</span>
-          <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-            {item.parentTitle && <span>thuộc "{item.parentTitle}"</span>}
-            {due && (
-              <span
-                className={cn(item.overdue && "font-medium text-destructive")}
-              >
-                {due}
-                {item.overdue ? " (quá hạn)" : ""}
-              </span>
-            )}
-            {task.status === "IN_PROGRESS" && (
-              <span>Đang làm {task.progress}%</span>
-            )}
-          </span>
-        </div>
-        <PriorityBadge priority={task.priority} />
-        {task.blocked && (
-          <Pill tone="danger">
-            Đang bị chặn bởi "{task.blockedByTitle ?? "?"}"
-          </Pill>
-        )}
-        <div className="flex items-center gap-1">
+    <TaskRow
+      lead={
+        <DoneCircle
+          title={task.title}
+          disabled={actions.busy}
+          onDone={() =>
+            actions.onCommand(
+              { type: "status", id: task.id, status: "DONE" },
+              task
+            )
+          }
+        />
+      }
+      title={task.title}
+      meta={
+        <>
+          {item.parentTitle && <span>thuộc "{item.parentTitle}"</span>}
+          {task.status === "IN_PROGRESS" && (
+            <span>Đang làm {task.progress}%</span>
+          )}
+        </>
+      }
+      badges={
+        <>
+          <BlockedBadge task={task} />
+          <PriorityBadge priority={task.priority} />
+        </>
+      }
+      due={due}
+      overdue={item.overdue}
+      actions={
+        allowReschedule &&
+        item.dueSource === "OWN" && (
           <Button
             size="sm"
+            variant="ghost"
             disabled={actions.busy}
-            onClick={() =>
-              actions.onCommand({ type: "status", id: task.id, status: "DONE" })
-            }
+            onClick={() => actions.onToggleReschedule(task.id)}
           >
-            Xong
+            Đổi hạn
           </Button>
-          {canReschedule && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={actions.busy}
-              onClick={() => actions.onToggleReschedule(task.id)}
-            >
-              Dời hạn
-            </Button>
-          )}
-        </div>
-      </div>
+        )
+      }
+    >
       {allowReschedule && item.dueSource === "PARENT" && (
-        <p className="text-xs text-muted-foreground">
-          Hạn theo task cha "{item.parentTitle}": dời hạn ở task cha trong trang
-          Task.
-        </p>
+        <div className="pb-1 pl-9 text-muted-foreground pointer-coarse:pl-12">
+          <ParentDueNote item={item} />
+        </div>
       )}
-      {rescheduling && (
-        <ReschedulePanel
-          taskId={task.id}
-          currentDueAt={task.dueAt}
-          pending={actions.busy}
-          error={actions.rescheduleError}
-          onSubmit={(value) =>
-            actions.onCommand({ type: "reschedule", id: task.id, ...value })
-          }
-          onClose={() => actions.onToggleReschedule(task.id)}
-        />
+      {actions.reschedulingId === task.id && (
+        <div className="py-2 pl-9 pointer-coarse:pl-12">
+          <ReschedulePanel
+            taskId={task.id}
+            currentDueAt={task.dueAt}
+            pending={actions.busy}
+            error={actions.rescheduleError}
+            onSubmit={(value) =>
+              actions.onCommand(
+                { type: "reschedule", id: task.id, ...value },
+                task
+              )
+            }
+            onClose={() => actions.onToggleReschedule(task.id)}
+          />
+        </div>
       )}
-    </div>
+    </TaskRow>
   )
 }

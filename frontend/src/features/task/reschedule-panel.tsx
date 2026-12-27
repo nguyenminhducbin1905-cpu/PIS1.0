@@ -100,7 +100,7 @@ export function ReschedulePanel({
           className="self-start"
           onClick={() => setShowHistory((value) => !value)}
         >
-          {showHistory ? "Ẩn lịch sử dời hạn" : "Xem lịch sử dời hạn"}
+          {showHistory ? "Ẩn lịch sử đổi hạn" : "Xem lịch sử đổi hạn"}
         </Button>
         {showHistory && history.isPending && (
           <p className="text-xs text-muted-foreground">Đang tải...</p>

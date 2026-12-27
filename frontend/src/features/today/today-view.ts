@@ -64,21 +64,50 @@ export function firstRows<T>(
   return { shown: rows.slice(0, limit), hidden: rows.length - limit }
 }
 
-type NextUpSource<T> = {
-  overdue: T[]
+/** O "Làm trước" tren trang Hom nay hien toi da bay nhieu viec. */
+export const FOCUS_LIMIT = 3
+
+type PlanSource<T> = {
   dueToday: T[]
-  nextDays: { tasks: T[] }[]
+  nextDays: { date: string; tasks: T[] }[]
+  inProgress: T[]
 }
 
 /**
- * "Việc tiếp theo" o dau trang: dong dau tien theo thu tu may chu da xep (qua han, roi den han hom nay, roi ngay
- * gan nhat trong 7 ngay toi). Khong tu xep lai, khong tinh gi moi. null khi khong co viec nao co han.
+ * Xep trang Hom nay (T9): vai viec dau tien len o "Làm trước", phan con lai giu nguyen muc cua no. Theo dung thu tu muc
+ * va thu tu dong may chu da xep (T5), khong tu cham diem; viec qua han co khung rieng nen khong tinh o day. Moi viec van
+ * hien dung mot lan.
  */
-export function nextUp<T>(today: NextUpSource<T>): T | null {
-  return (
-    today.overdue[0] ??
-    today.dueToday[0] ??
-    today.nextDays.find((day) => day.tasks.length > 0)?.tasks[0] ??
-    null
-  )
+export function planDay<T>({ dueToday, nextDays, inProgress }: PlanSource<T>) {
+  const focus = [
+    ...dueToday,
+    ...nextDays.flatMap((day) => day.tasks),
+    ...inProgress,
+  ].slice(0, FOCUS_LIMIT)
+  const rest = (tasks: T[]) => tasks.filter((task) => !focus.includes(task))
+  return {
+    focus,
+    laterToday: rest(dueToday),
+    nextDays: nextDays
+      .map((day) => ({ ...day, tasks: rest(day.tasks) }))
+      .filter((day) => day.tasks.length > 0),
+    inProgress: rest(inProgress),
+  }
+}
+
+/** Mot dong thay cho bon o so: "3 việc đến hạn, 2 sự kiện. 7 ngày qua xong 8 việc." */
+export function daySummary(today: {
+  dueToday: unknown[]
+  events: unknown[]
+  doneLast7Days: number
+}): string {
+  const due =
+    today.dueToday.length > 0
+      ? `${today.dueToday.length} việc đến hạn`
+      : "Không có việc đến hạn"
+  const events =
+    today.events.length > 0
+      ? `${today.events.length} sự kiện`
+      : "không có sự kiện"
+  return `${due}, ${events}. 7 ngày qua xong ${today.doneLast7Days} việc.`
 }

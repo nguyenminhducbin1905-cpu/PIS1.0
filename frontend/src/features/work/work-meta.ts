@@ -6,12 +6,12 @@ type WorkDates = {
   completedAt?: string
 }
 
-/** Dong phu cua Goal va Project: khoang ngay va ngay hoan thanh (neu co); chuoi rong thi khong hien. */
+/** Dong phu cua Goal va Project: khoang ngay va ngay xong (neu co); chuoi rong thi khong hien. */
 export function workMeta({ startDate, dueDate, completedAt }: WorkDates) {
-  return [
-    formatDateRange(startDate, dueDate),
-    completedAt ? `Hoàn thành ngày ${formatInstantDate(completedAt)}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ")
+  const range = formatDateRange(startDate, dueDate)
+  if (!completedAt) {
+    return range ?? ""
+  }
+  const day = formatInstantDate(completedAt)
+  return range ? `${range}, xong ngày ${day}` : `Xong ngày ${day}`
 }

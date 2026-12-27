@@ -2,15 +2,17 @@ import { useState } from "react"
 
 import { Card } from "@/components/ui/card"
 import { CreatePanel } from "@/components/ui/create-panel"
-import { Label } from "@/components/ui/label"
-import { NativeSelect } from "@/components/ui/native-select"
+import { PageHeader } from "@/components/ui/page-header"
 import { useEvents } from "@/features/event/event-api"
 import {
   countEventsLinkedToTask,
   keptEventsSentence,
 } from "@/features/event/event-links"
 import { useProjects } from "@/features/project/project-api"
-import { countRemindersOf } from "@/features/reminder/reminder-api"
+import {
+  countRemindersOf,
+  useAccountClock,
+} from "@/features/reminder/reminder-api"
 import { useReminderRetry } from "@/features/reminder/reminder-hooks"
 import { ReminderManager } from "@/features/reminder/reminder-manager"
 import { taskPresets } from "@/features/reminder/reminder-presets"
@@ -36,7 +38,7 @@ import {
   type TaskScope,
 } from "./task-api"
 import { filterCards, filterSummary, isFiltering, toCards } from "./task-filter"
-import { TaskFilterBar } from "./task-filter-bar"
+import { SCOPE_ALL, TaskFilterBar } from "./task-filter-bar"
 import {
   TaskForm,
   type BlockerOption,
@@ -46,6 +48,7 @@ import {
 } from "./task-form"
 import { TaskItem } from "./task-item"
 import { isOpenStatus } from "./task-labels"
+import { closedBy, offerUndo } from "./undo"
 import { useTaskFilter } from "./use-task-filter"
 
 const FORM_ERRORS = {
@@ -68,10 +71,9 @@ const CONFLICT_MESSAGES: Record<string, string> = {
   PARENT_CANCELLED: "Task cha đã hủy: hãy mở lại task cha trước.",
   PARENT_DERIVED:
     "Task cha tự tính trạng thái và tiến độ theo subtask, không đặt tay được. Hãy thao tác trên subtask.",
-  PROJECT_CLOSED:
-    "Project đã hoàn thành hoặc đã cất: hãy khôi phục Project trước.",
+  PROJECT_CLOSED: "Project đã xong hoặc đã cất: hãy khôi phục Project trước.",
   GOAL_CLOSED:
-    "Goal chứa Project đã hoàn thành hoặc đã cất: hãy khôi phục Goal trước.",
+    "Goal chứa Project đã xong hoặc đã cất: hãy khôi phục Goal trước.",
   TASK_CANCELLED: "Task đã hủy: chỉ Mở lại được.",
   NOT_REOPENABLE: "Chỉ mở lại được task đã xong hoặc đã hủy.",
   NOT_CANCELABLE:
@@ -96,7 +98,7 @@ function commandConflict(type: TaskCommand["type"]): string {
 type Panel = { kind: "edit" | "reschedule" | "subtask"; taskId: number }
 
 export function TaskPage() {
-  // Pham vi xem nam tren URL (?project=5, ?project=inbox) de trang Project link thang toi day.
+  // Pham vi xem nam tren URL (?project=5, ?project=inbox) de trang Goal link thang toi day.
   const [projectParam, setProjectParam] = useUrlParam("project")
   // Den tu menu "Tạo mới" cua trang Hom nay (?create=1): mo san khung Them task.
   const createOnArrival = useCreateOnArrival()
@@ -107,6 +109,9 @@ export function TaskPage() {
   const [createFormKey, setCreateFormKey] = useState(0)
   // Moc "bay gio" lay mot lan khi mo trang de danh dau qua han on dinh.
   const [now] = useState(() => Date.now())
+  const { data: clock } = useAccountClock()
+  // Cac dong dang mo chi tiet. Task cha gap san: danh sach ngan lai, subtask sap toi han da co o trang Hom nay.
+  const [openIds, setOpenIds] = useState<ReadonlySet<number>>(new Set())
 
   const { data: projects } = useProjects()
   const scopeValue =
@@ -114,9 +119,9 @@ export function TaskPage() {
       projectParam,
       ["inbox"],
       projects?.map((project) => project.id)
-    ) ?? "all"
+    ) ?? SCOPE_ALL
   const scope: TaskScope =
-    scopeValue === "all" || scopeValue === "inbox"
+    scopeValue === SCOPE_ALL || scopeValue === "inbox"
       ? scopeValue
       : Number(scopeValue)
 
@@ -203,6 +208,23 @@ export function TaskPage() {
       }))
   }
 
+  function toggleOpen(taskId: number) {
+    setOpenIds((ids) => {
+      const next = new Set(ids)
+      if (!next.delete(taskId)) {
+        next.add(taskId)
+      }
+      return next
+    })
+  }
+
+  /** Dong viec (xong, huy) thanh cong thi moi Hoan tac; mo lai thi loi moi cu het dung nen cat di. */
+  function run(next: TaskCommand, before: Task) {
+    command.mutate(next, {
+      onSuccess: () => offerUndo(closedBy(next, before)),
+    })
+  }
+
   function openPanel(kind: Panel["kind"], taskId: number) {
     updateTask.reset()
     createTask.reset()
@@ -229,7 +251,7 @@ export function TaskPage() {
         return
       }
     }
-    command.mutate({ type: "cancel", id: task.id })
+    run({ type: "cancel", id: task.id }, task)
   }
 
   /** Tao nhac da chon trong form tao cho task vua luu; loi thi hien thong bao Thu lai o dau trang. */
@@ -246,10 +268,10 @@ export function TaskPage() {
     try {
       const count = await countRemindersOf({ kind: "task", id: task.id })
       return count > 0
-        ? `Cũng xóa ${count} nhắc việc${subtasks > 0 ? " (gồm cả của subtask)" : ""}, liên kết Tag và lịch sử dời hạn của task. `
-        : "Cũng xóa liên kết Tag và lịch sử dời hạn của task. "
+        ? `Cũng xóa ${count} nhắc việc${subtasks > 0 ? " (gồm cả của subtask)" : ""}, liên kết Tag và lịch sử đổi hạn của task. `
+        : "Cũng xóa liên kết Tag và lịch sử đổi hạn của task. "
     } catch {
-      return "Cũng xóa nhắc việc, liên kết Tag và lịch sử dời hạn của task. "
+      return "Cũng xóa nhắc việc, liên kết Tag và lịch sử đổi hạn của task. "
     }
   }
 
@@ -416,17 +438,22 @@ export function TaskPage() {
     )
   }
 
-  /** shown: cac subtask khop bo loc, hien trong the cua task cha. */
+  /** shown: cac subtask khop bo loc, nam trong phan mo rong cua task cha. */
   function renderTask(task: Task, isSubtask: boolean, shown: Task[] = []) {
-    const subtaskCount = subtasksOf.get(task.id)?.length ?? 0
-    const hiddenSubtasks = subtaskCount - shown.length
+    const subtasks = subtasksOf.get(task.id) ?? []
+    const hiddenSubtasks = subtasks.length - shown.length
+    // Dang loc thi hien ngay subtask khop; subtask dang mo form hay vua them cung phai thay ngay.
+    const showSubtasks =
+      (shown.length > 0 && isFiltering(filter)) ||
+      shown.some(({ id }) => id === panel?.taskId || id === createdId)
 
     return (
       <TaskItem
         task={task}
         now={now}
+        today={clock?.today}
         projectName={
-          scopeValue === "all"
+          scopeValue === SCOPE_ALL
             ? task.projectId === undefined
               ? "Inbox"
               : projectNames.get(task.projectId)
@@ -436,33 +463,41 @@ export function TaskPage() {
           const tag = tagsById.get(id)
           return tag ? [tag] : []
         })}
+        subtasks={subtasks}
         isSubtask={isSubtask}
+        open={openIds.has(task.id)}
+        showSubtasks={showSubtasks}
+        onToggle={() => toggleOpen(task.id)}
         busy={busy}
         onProgress={(progress) =>
           command.mutateAsync({ type: "progress", id: task.id, progress })
         }
         onDone={() =>
-          command.mutate({ type: "status", id: task.id, status: "DONE" })
+          run({ type: "status", id: task.id, status: "DONE" }, task)
         }
-        onReopen={() => command.mutate({ type: "reopen", id: task.id })}
+        onReopen={() => run({ type: "reopen", id: task.id }, task)}
         onCancel={() => handleCancel(task)}
         onEdit={() => openPanel("edit", task.id)}
         onReschedule={() => openPanel("reschedule", task.id)}
         onAddSubtask={() => openPanel("subtask", task.id)}
         onDelete={() => void handleDelete(task)}
+        panel={renderPanel(task, subtasks.length)}
       >
-        {renderPanel(task, subtaskCount)}
-        {shown.length > 0 && (
-          <ul className="ml-3 flex flex-col gap-4 border-l pl-3">
-            {shown.map((subtask) => (
-              <li key={subtask.id}>{renderTask(subtask, true)}</li>
-            ))}
-          </ul>
-        )}
-        {hiddenSubtasks > 0 && (
-          <p className="text-xs text-muted-foreground">
-            Đang ẩn {hiddenSubtasks} subtask không khớp bộ lọc.
-          </p>
+        {subtasks.length > 0 && (
+          <>
+            {shown.length > 0 && (
+              <ul>
+                {shown.map((subtask) => (
+                  <li key={subtask.id}>{renderTask(subtask, true)}</li>
+                ))}
+              </ul>
+            )}
+            {hiddenSubtasks > 0 && (
+              <p className="px-2 py-1 text-xs text-muted-foreground">
+                Đang ẩn {hiddenSubtasks} subtask không khớp bộ lọc.
+              </p>
+            )}
+          </>
         )}
       </TaskItem>
     )
@@ -470,7 +505,7 @@ export function TaskPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Task</h1>
+      <PageHeader title="Task" />
 
       {reminderRetry.retry && (
         <ReminderRetryNotice
@@ -530,30 +565,24 @@ export function TaskPage() {
           setCreatedId(undefined)
           choose(patch)
         }}
-      >
-        <div className="col-span-2 flex items-center gap-2">
-          <Label htmlFor="task-scope">Xem</Label>
-          <NativeSelect
-            id="task-scope"
-            className="sm:w-56"
-            value={scopeValue}
-            onChange={(event) => {
-              setPanel(null)
-              setProjectParam(
-                event.target.value === "all" ? null : event.target.value
-              )
-            }}
-          >
-            <option value="all">Tất cả</option>
-            <option value="inbox">Inbox</option>
-            {projectOptions.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.closed ? `${project.name} (đã đóng)` : project.name}
-              </option>
-            ))}
-          </NativeSelect>
-        </div>
-      </TaskFilterBar>
+        scope={{
+          value: scopeValue,
+          options: [
+            { value: SCOPE_ALL, label: "Tất cả" },
+            { value: "inbox", label: "Inbox" },
+            ...projectOptions.map((project) => ({
+              value: String(project.id),
+              label: project.closed
+                ? `${project.name} (đã đóng)`
+                : project.name,
+            })),
+          ],
+          onChange: (value) => {
+            setPanel(null)
+            setProjectParam(value === SCOPE_ALL ? null : value)
+          },
+        }}
+      />
 
       {pageCommandError && (
         <p role="alert" className="text-sm text-destructive">
@@ -582,13 +611,13 @@ export function TaskPage() {
       )}
 
       {shownCards.length > 0 && (
-        <ul className="flex flex-col gap-3">
-          {shownCards.map(({ task, subtasks }) => (
-            <li key={task.id}>
-              <Card>{renderTask(task, false, subtasks)}</Card>
-            </li>
-          ))}
-        </ul>
+        <Card className="p-2">
+          <ul>
+            {shownCards.map(({ task, subtasks }) => (
+              <li key={task.id}>{renderTask(task, false, subtasks)}</li>
+            ))}
+          </ul>
+        </Card>
       )}
     </div>
   )

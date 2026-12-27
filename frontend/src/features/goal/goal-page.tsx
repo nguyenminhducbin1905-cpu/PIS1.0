@@ -1,234 +1,237 @@
 import { useState } from "react"
-import { Link } from "react-router"
 
-import { buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { CreatePanel } from "@/components/ui/create-panel"
 import { Checkbox } from "@/components/ui/checkbox"
+import { CreatePanel } from "@/components/ui/create-panel"
 import { Label } from "@/components/ui/label"
-import { StatusBadge } from "@/features/work/status-badge"
-import { WorkActions } from "@/features/work/work-actions"
-import { WorkForm } from "@/features/work/work-form"
-import { workMeta } from "@/features/work/work-meta"
-import { WorkProgress } from "@/features/work/work-progress"
-import type { WorkAction } from "@/features/work/work-status"
-import { describeApiError } from "@/lib/api/errors"
-import { useCreateOnArrival } from "@/lib/url-filter"
-import { cn } from "@/lib/utils"
+import { PageHeader } from "@/components/ui/page-header"
 import {
-  useCreateGoal,
-  useDeleteGoal,
-  useGoalAction,
-  useGoals,
-  useUpdateGoal,
-  type Goal,
-} from "./goal-api"
+  useCreateProject,
+  useProjects,
+  type Project,
+} from "@/features/project/project-api"
+import { PROJECT_ERRORS, ProjectItem } from "@/features/project/project-item"
+import { useTasks } from "@/features/task/task-api"
+import { WorkForm, type GoalOption } from "@/features/work/work-form"
+import { describeApiError } from "@/lib/api/errors"
+import {
+  parseIdFilter,
+  useCreateOnArrival,
+  useUrlParam,
+} from "@/lib/url-filter"
+import { useCreateGoal, useGoals } from "./goal-api"
+import { GOAL_ERRORS, GoalItem } from "./goal-item"
+import { countRecorded, groupByGoal } from "./goal-view"
 
-const FORM_ERRORS = {
-  400: "Dữ liệu không hợp lệ (tên tối đa 150 ký tự, ngày kết thúc phải từ ngày bắt đầu trở đi).",
-  404: "Goal không còn tồn tại.",
-}
+/** Gia tri cua tham so goal: cac Project khong thuoc Goal nao. */
+const NO_GOAL = "none"
 
-const STALE = "Trạng thái đã thay đổi, danh sách đã được làm mới."
-
-/** 409 mang nghia khac nhau tuy hanh dong. */
-const ACTION_CONFLICTS: Record<WorkAction, string> = {
-  complete:
-    "Chưa hoàn thành được: Goal còn Project đang làm. Hãy hoàn thành hoặc cất các Project đó trước.",
-  archive: STALE,
-  restore: STALE,
-  reopen: STALE,
-}
-
+/**
+ * Trang Goal, long Project vao Goal cua no (27/12/2026, truoc do la hai trang). Bam ten Project thi mo Task. Trang khac
+ * link toi mot Goal bang ?goal=3, hoac ?goal=none cho Project khong thuoc Goal nao; id khong con ton tai la xem tat ca.
+ */
 export function GoalPage() {
-  const { data: goals, isPending, isError, error } = useGoals()
+  const goals = useGoals()
+  const projects = useProjects()
+  const { data: tasks = [] } = useTasks("all")
   const createGoal = useCreateGoal()
-  const updateGoal = useUpdateGoal()
-  const deleteGoal = useDeleteGoal()
-  const goalAction = useGoalAction()
+  const createProject = useCreateProject()
 
-  const [editingId, setEditingId] = useState<number | null>(null)
-  // Doi key de form them duoc dat lai tu dau sau khi them thanh cong.
-  const [createFormKey, setCreateFormKey] = useState(0)
-  // Den tu menu "Tạo mới" cua trang Hom nay (?create=1): mo san khung Them Goal.
-  const createOnArrival = useCreateOnArrival()
+  const [goalParam, setGoalParam] = useUrlParam("goal")
+  const only = parseIdFilter(
+    goalParam,
+    [NO_GOAL],
+    goals.data?.map((goal) => goal.id)
+  )
+  const onlyGoalId =
+    only === null || only === NO_GOAL ? undefined : Number(only)
   const [showArchived, setShowArchived] = useState(false)
 
-  const busy = goalAction.isPending || deleteGoal.isPending
-  const visible = goals?.filter(
-    (goal) => showArchived || goal.status !== "ARCHIVED"
+  // Den tu menu "Tạo mới" cua trang Hom nay: mo san dung khung Them.
+  const goalOnArrival = useCreateOnArrival("goal")
+  const projectOnArrival = useCreateOnArrival("project")
+  // Doi key de form duoc dat lai tu dau sau khi them thanh cong.
+  const [goalFormKey, setGoalFormKey] = useState(0)
+  const [projectFormKey, setProjectFormKey] = useState(0)
+  // Khung Them Project mo duoc tu menu cua mot Goal, luc do Goal duoc chon san. Doi key de con tro vao o Ten.
+  const [projectPanel, setProjectPanel] = useState<{
+    key: number
+    open: boolean
+    goalId?: number
+  }>({ key: 0, open: projectOnArrival })
+  const newProjectGoalId = projectPanel.goalId ?? onlyGoalId
+
+  const goalOptions: GoalOption[] = (goals.data ?? []).map((goal) => ({
+    id: goal.id,
+    name: goal.name,
+    closed: goal.status !== "ACTIVE",
+  }))
+  const loaded = goals.data !== undefined && projects.data !== undefined
+  const loadError = goals.error ?? projects.error
+  const groups = groupByGoal(
+    goals.data ?? [],
+    projects.data ?? [],
+    showArchived,
+    only === NO_GOAL ? NO_GOAL : (onlyGoalId ?? null)
   )
-  const archivedCount =
-    goals?.filter((goal) => goal.status === "ARCHIVED").length ?? 0
+  const archivedCount = [
+    ...(goals.data ?? []),
+    ...(projects.data ?? []),
+  ].filter((one) => one.status === "ARCHIVED").length
 
-  function startEdit(goal: Goal) {
-    updateGoal.reset()
-    setEditingId(goal.id)
+  /** Tien do Goal tinh ca Project da cat (R9), nen dem tren moi Project cua no chu khong chi cac dong dang hien. */
+  function projectsOf(goalId: number) {
+    return (projects.data ?? []).filter((project) => project.goalId === goalId)
   }
 
-  function cancelEdit() {
-    updateGoal.reset()
-    setEditingId(null)
+  function renderProjects(shown: Project[]) {
+    return shown.map((project) => (
+      <ProjectItem
+        key={project.id}
+        project={project}
+        goals={goalOptions}
+        tasks={tasks}
+        recorded={countRecorded(tasks, [project.id])}
+      />
+    ))
   }
-
-  function handleDelete(goal: Goal) {
-    const confirmed = window.confirm(
-      `Xóa Goal "${goal.name}"? Các Project của Goal này sẽ được giữ lại nhưng không còn thuộc Goal nào.`
-    )
-    if (confirmed) {
-      deleteGoal.mutate(goal.id)
-    }
-  }
-
-  const actionError = goalAction.isError
-    ? describeApiError(goalAction.error, {
-        404: FORM_ERRORS[404],
-        409: goalAction.variables
-          ? ACTION_CONFLICTS[goalAction.variables.action]
-          : STALE,
-      })
-    : null
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Goal</h1>
+      <PageHeader title="Goal và Project">
+        {archivedCount > 0 && (
+          <Label htmlFor="show-archived" className="font-normal">
+            <Checkbox
+              id="show-archived"
+              checked={showArchived}
+              onChange={(event) => setShowArchived(event.target.checked)}
+            />
+            Hiện mục đã cất ({archivedCount})
+          </Label>
+        )}
+      </PageHeader>
 
-      <CreatePanel
-        title="Thêm Goal"
-        defaultOpen={createOnArrival}
-        autoFocus={createOnArrival}
-      >
-        <WorkForm
-          key={createFormKey}
-          submitLabel="Thêm Goal"
-          pending={createGoal.isPending}
-          error={
-            createGoal.isError
-              ? describeApiError(createGoal.error, FORM_ERRORS)
-              : null
+      <div className="flex flex-wrap items-start gap-3">
+        <CreatePanel
+          title="Thêm Goal"
+          defaultOpen={goalOnArrival}
+          autoFocus={goalOnArrival}
+          className="min-w-44 flex-1 open:basis-full"
+        >
+          <WorkForm
+            key={goalFormKey}
+            submitLabel="Thêm Goal"
+            pending={createGoal.isPending}
+            error={
+              createGoal.isError
+                ? describeApiError(createGoal.error, GOAL_ERRORS)
+                : null
+            }
+            onSubmit={({ name, description, startDate, dueDate }) =>
+              createGoal.mutate(
+                { name, description, startDate, dueDate },
+                { onSuccess: () => setGoalFormKey((key) => key + 1) }
+              )
+            }
+          />
+        </CreatePanel>
+        <CreatePanel
+          key={projectPanel.key}
+          title="Thêm Project"
+          open={projectPanel.open}
+          onOpenChange={(open) =>
+            setProjectPanel((panel) => ({ ...panel, open, goalId: undefined }))
           }
-          onSubmit={({ name, description, startDate, dueDate }) =>
-            createGoal.mutate(
-              { name, description, startDate, dueDate },
-              { onSuccess: () => setCreateFormKey((key) => key + 1) }
-            )
-          }
-        />
-      </CreatePanel>
-
-      <div className="flex items-center gap-2">
-        <Checkbox
-          id="show-archived-goals"
-          checked={showArchived}
-          onChange={(event) => setShowArchived(event.target.checked)}
-        />
-        <Label htmlFor="show-archived-goals">
-          Hiện mục đã cất ({archivedCount})
-        </Label>
+          autoFocus
+          className="min-w-44 flex-1 open:basis-full"
+        >
+          <WorkForm
+            key={`${projectFormKey}-${newProjectGoalId}`}
+            initial={{ name: "", goalId: newProjectGoalId }}
+            goals={goalOptions}
+            submitLabel="Thêm Project"
+            pending={createProject.isPending}
+            error={
+              createProject.isError
+                ? describeApiError(createProject.error, PROJECT_ERRORS)
+                : null
+            }
+            onSubmit={(values) =>
+              createProject.mutate(values, {
+                onSuccess: () => setProjectFormKey((key) => key + 1),
+              })
+            }
+          />
+        </CreatePanel>
       </div>
 
-      {actionError && (
-        <p role="alert" className="text-sm text-destructive">
-          {actionError}
-        </p>
-      )}
-      {deleteGoal.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {describeApiError(deleteGoal.error, FORM_ERRORS)}
-        </p>
+      {only !== null && loaded && (
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          {only === NO_GOAL
+            ? "Đang xem các Project không thuộc Goal nào."
+            : "Đang xem một Goal."}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setGoalParam(null)}
+          >
+            Xem tất cả
+          </Button>
+        </div>
       )}
 
-      {isPending && (
+      {!loaded && !loadError && (
         <p className="text-sm text-muted-foreground">Đang tải...</p>
       )}
-      {isError && (
+      {loadError && (
         <p role="alert" className="text-sm text-destructive">
-          {describeApiError(error)}
+          {describeApiError(loadError)}
         </p>
       )}
 
-      {visible && visible.length === 0 && (
-        <p className="text-sm text-muted-foreground">Chưa có Goal nào.</p>
+      {loaded && groups.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          {only === NO_GOAL
+            ? "Không có Project nào nằm ngoài Goal."
+            : archivedCount > 0
+              ? "Mọi Goal và Project đều đã cất."
+              : "Chưa có Goal nào. Bấm Thêm Goal ở trên để bắt đầu."}
+        </p>
       )}
 
-      {visible && visible.length > 0 && (
+      {loaded && groups.length > 0 && (
         <ul className="flex flex-col gap-3">
-          {visible.map((goal) => (
-            <li key={goal.id}>
-              <Card>
-                {editingId === goal.id ? (
-                  <WorkForm
-                    initial={{
-                      name: goal.name,
-                      description: goal.description,
-                      startDate: goal.startDate,
-                      dueDate: goal.dueDate,
-                    }}
-                    submitLabel="Lưu"
-                    pending={updateGoal.isPending}
-                    error={
-                      updateGoal.isError
-                        ? describeApiError(updateGoal.error, FORM_ERRORS)
-                        : null
-                    }
-                    onSubmit={({ name, description, startDate, dueDate }) =>
-                      updateGoal.mutate(
-                        {
-                          id: goal.id,
-                          input: { name, description, startDate, dueDate },
-                        },
-                        { onSuccess: () => setEditingId(null) }
-                      )
-                    }
-                    onCancel={cancelEdit}
-                  />
+          {groups.map(({ goal, projects: shown }) => (
+            <li key={goal?.id ?? NO_GOAL}>
+              <Card className="p-2">
+                {goal === null ? (
+                  <section className="flex flex-col gap-1">
+                    <h2 className="px-2 pt-1 text-sm font-semibold text-muted-foreground">
+                      Không thuộc Goal nào
+                    </h2>
+                    <div className="pl-2">{renderProjects(shown)}</div>
+                  </section>
                 ) : (
-                  <div className="flex flex-col gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="min-w-0 truncate font-medium">
-                        {goal.name}
-                      </span>
-                      <StatusBadge status={goal.status} />
-                      <Link
-                        to={`/projects?goal=${goal.id}`}
-                        className={cn(
-                          buttonVariants({ variant: "ghost", size: "sm" }),
-                          "ml-auto shrink-0"
-                        )}
-                      >
-                        Xem project →
-                      </Link>
-                    </div>
-                    {goal.description && (
-                      <p className="text-sm text-muted-foreground">
-                        {goal.description}
-                      </p>
+                  <GoalItem
+                    goal={goal}
+                    recorded={countRecorded(
+                      tasks,
+                      projectsOf(goal.id).map((project) => project.id)
                     )}
-                    {workMeta(goal) && (
-                      <p className="text-xs text-muted-foreground">
-                        {workMeta(goal)}
-                      </p>
+                    canComplete={projectsOf(goal.id).every(
+                      (project) => project.status !== "ACTIVE"
                     )}
-                    <WorkProgress value={goal.progress} />
-                    <WorkActions
-                      status={goal.status}
-                      pending={busy}
-                      onEdit={() => startEdit(goal)}
-                      onComplete={() =>
-                        goalAction.mutate({ id: goal.id, action: "complete" })
-                      }
-                      onArchive={() =>
-                        goalAction.mutate({ id: goal.id, action: "archive" })
-                      }
-                      onRestore={() =>
-                        goalAction.mutate({ id: goal.id, action: "restore" })
-                      }
-                      onReopen={() =>
-                        goalAction.mutate({ id: goal.id, action: "reopen" })
-                      }
-                      onDelete={() => handleDelete(goal)}
-                    />
-                  </div>
+                    onAddProject={() =>
+                      setProjectPanel(({ key }) => ({
+                        key: key + 1,
+                        open: true,
+                        goalId: goal.id,
+                      }))
+                    }
+                  >
+                    {shown.length > 0 && renderProjects(shown)}
+                  </GoalItem>
                 )}
               </Card>
             </li>

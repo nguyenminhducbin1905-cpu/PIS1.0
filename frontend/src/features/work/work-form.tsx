@@ -144,7 +144,7 @@ export function WorkForm({
         </Button>
         {onCancel && (
           <Button type="button" variant="ghost" onClick={onCancel}>
-            Hủy
+            Đóng
           </Button>
         )}
       </div>

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { PageHeader } from "@/components/ui/page-header"
 import { describeApiError } from "@/lib/api/errors"
 import {
   useDataSummary,
@@ -149,7 +150,7 @@ function WipePanel({
           onClick={onCancel}
           disabled={wipe.isPending}
         >
-          Hủy
+          Đóng
         </Button>
       </div>
     </form>
@@ -219,7 +220,7 @@ export function DataPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Dữ liệu</h1>
+      <PageHeader title="Dữ liệu" />
 
       {isPending && (
         <p className="text-sm text-muted-foreground">Đang tải...</p>

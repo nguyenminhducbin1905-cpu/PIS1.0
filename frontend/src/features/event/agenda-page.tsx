@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Card } from "@/components/ui/card"
 import { CreatePanel } from "@/components/ui/create-panel"
+import { MenuItem, MenuSeparator, MoreMenu } from "@/components/ui/menu"
+import { PageHeader } from "@/components/ui/page-header"
 import { Pill } from "@/components/ui/pill"
 import { Segmented } from "@/components/ui/segmented"
 import { useProjects } from "@/features/project/project-api"
@@ -14,6 +16,7 @@ import { eventPresets } from "@/features/reminder/reminder-presets"
 import { ReminderRetryNotice } from "@/features/reminder/reminder-retry-notice"
 import { useTaskCommand, useTasks } from "@/features/task/task-api"
 import { isOpenStatus } from "@/features/task/task-labels"
+import { closedBy, offerUndo } from "@/features/task/undo"
 import { TodayTaskRow, type TaskActions } from "@/features/today/today-task-row"
 import { TASK_COMMAND_ERRORS } from "@/features/today/today-view"
 import { describeApiError } from "@/lib/api/errors"
@@ -98,7 +101,7 @@ function AgendaEntry({
       >
         {timing}
       </span>
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col wrap-anywhere">
         <span className="font-medium">{event.title}</span>
         {(event.location || projectName) && (
           <span className="text-xs text-muted-foreground">
@@ -106,14 +109,15 @@ function AgendaEntry({
           </span>
         )}
       </div>
-      <div className="flex items-center gap-1">
-        <Button size="sm" variant="ghost" disabled={busy} onClick={onEdit}>
+      <MoreMenu name={event.title}>
+        <MenuItem disabled={busy} onClick={onEdit}>
           Sửa
-        </Button>
-        <Button size="sm" variant="ghost" disabled={busy} onClick={onDelete}>
+        </MenuItem>
+        <MenuSeparator />
+        <MenuItem danger disabled={busy} onClick={onDelete}>
           Xóa
-        </Button>
-      </div>
+        </MenuItem>
+      </MoreMenu>
     </div>
   )
 }
@@ -263,7 +267,10 @@ export function AgendaPage() {
     busy: command.isPending,
     reschedulingId: null,
     rescheduleError: null,
-    onCommand: (next) => command.mutate(next),
+    onCommand: (next, before) =>
+      command.mutate(next, {
+        onSuccess: () => offerUndo(closedBy(next, before)),
+      }),
     onToggleReschedule: () => {},
   }
 
@@ -303,22 +310,14 @@ export function AgendaPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Lịch</h1>
-          {data && (
-            <span className="text-xs text-muted-foreground">
-              Giờ theo múi {data.timezone}
-            </span>
-          )}
-        </div>
+      <PageHeader title="Lịch" sub={data && `Giờ theo múi ${data.timezone}`}>
         <Segmented
           label="Cách xem"
           options={VIEW_OPTIONS}
           value={view}
           onChange={setView}
         />
-      </div>
+      </PageHeader>
 
       {reminderRetry.retry && (
         <ReminderRetryNotice
@@ -525,7 +524,7 @@ export function AgendaPage() {
                                   .map((due) => (
                                     <div
                                       key={due.task.task.id}
-                                      className="ml-4 border-l pl-3 sm:ml-35"
+                                      className="-ml-2 sm:ml-33"
                                     >
                                       <TodayTaskRow
                                         item={due.task}
@@ -542,18 +541,15 @@ export function AgendaPage() {
                           </ul>
                         )}
                         {day.tasks.some((due) => due.eventId === undefined) && (
-                          <div className="flex flex-col gap-2">
+                          <div className="flex flex-col gap-1">
                             <h3 className="text-xs font-medium text-muted-foreground">
                               Hạn trong ngày
                             </h3>
-                            <ul className="flex flex-col divide-y">
+                            <ul className="-mx-2">
                               {day.tasks
                                 .filter((due) => due.eventId === undefined)
                                 .map((due) => (
-                                  <li
-                                    key={due.task.task.id}
-                                    className="py-3 first:pt-0 last:pb-0"
-                                  >
+                                  <li key={due.task.task.id}>
                                     <TodayTaskRow
                                       item={due.task}
                                       actions={taskActions}

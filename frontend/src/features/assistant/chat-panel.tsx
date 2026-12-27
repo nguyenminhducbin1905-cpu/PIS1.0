@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Link } from "react-router"
+import { CircleQuestionMark } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Popover } from "@/components/ui/popover"
 import { describeApiError } from "@/lib/api/errors"
+import { cn } from "@/lib/utils"
+import { AnswerText } from "./answer-text"
 import {
   useAsk,
   useChange,
@@ -14,13 +18,7 @@ import {
   type Exchange,
   type Source,
 } from "./assistant-api"
-import {
-  answerLines,
-  ASK_ERRORS_BY_CODE,
-  pageLink,
-  SOURCE_PAGES,
-  type AnswerLine,
-} from "./assistant-view"
+import { ASK_ERRORS_BY_CODE, pageLink, SOURCE_PAGES } from "./assistant-view"
 import { useClaude } from "./claude-api"
 import type { ClaudeStart } from "./claude-view"
 import { useSaveDraft } from "./memory-api"
@@ -32,15 +30,6 @@ const EXAMPLES = [
   "Tuần sau có lịch gì?",
   "7 ngày qua xong được mấy việc?",
 ]
-
-/** Muc cua danh sach thut dau dong, de dong dai xuong hang van thang voi chu. */
-const LINE_CLASS: Record<AnswerLine["kind"], string> = {
-  heading: "font-medium",
-  text: "",
-  item: "pl-4 before:-ml-4 before:inline-block before:w-4 before:content-['•']",
-  detail: "pl-8 text-muted-foreground",
-  gap: "h-2",
-}
 
 const LINK_CLASS =
   "self-start text-sm font-medium text-brand-700 hover:underline"
@@ -146,13 +135,7 @@ function AnswerPart({
           Tôi hiểu: {answer.understood}
         </p>
       )}
-      <div className="flex flex-col gap-0.5 text-sm">
-        {answerLines(answer.text).map((line, index) => (
-          <p key={index} className={LINE_CLASS[line.kind]}>
-            {line.text}
-          </p>
-        ))}
-      </div>
+      <AnswerText text={answer.text} />
       {answer.memoryDraft && (
         <MemoryDraft content={answer.memoryDraft} askedAt={askedAt} />
       )}
@@ -203,7 +186,7 @@ function Reply({ exchange }: { exchange: Exchange }) {
   }
   if (exchange.status === "error") {
     return (
-      <Card>
+      <Card className="w-full max-w-3xl">
         <p role="alert" className="text-sm text-destructive">
           {describeApiError(exchange.error, {}, ASK_ERRORS_BY_CODE)}
         </p>
@@ -211,7 +194,7 @@ function Reply({ exchange }: { exchange: Exchange }) {
     )
   }
   return (
-    <Card className="flex flex-col divide-y">
+    <Card className="flex w-full max-w-3xl flex-col divide-y">
       {exchange.data?.answers.map((answer, index) => (
         <AnswerPart
           key={index}
@@ -224,7 +207,55 @@ function Reply({ exchange }: { exchange: Exchange }) {
   )
 }
 
-/** Hoi bang cau binh thuong, may chu tra loi (SRS H1 den H6). Phan nay chi hien, khong tu tinh hay doan gi. */
+/** Nut "?" canh o nhap: nhung gi hoi duoc, nho duoc. Can thi mo, khong chiem cho cua cuoc tro chuyen. */
+function Help({ claudeEnabled }: { claudeEnabled: boolean }) {
+  return (
+    <Popover
+      title="Hỏi và nhờ được những gì"
+      className="w-96"
+      trigger={
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="text-muted-foreground pointer-coarse:min-w-11"
+          aria-label="Hỏi và nhờ được những gì"
+        >
+          <CircleQuestionMark />
+        </Button>
+      }
+    >
+      <p>
+        Hỏi về việc, lịch, số liệu và những điều đã ghi trong Memory bằng câu
+        bình thường, có dấu hay không dấu đều được.
+      </p>
+      <p>
+        Muốn tôi nhớ điều gì, cậu gõ: nhớ giúp tôi là tiệm in đóng cửa lúc 18h.
+      </p>
+      <p>
+        Muốn thêm hay dời lịch, cậu gõ: thêm lịch họp nhóm 15h đến 16h30 thứ Ba,
+        nhắc trước 30 phút, dặn mang laptop. Tôi soạn sẵn, cậu bấm Lưu thì tôi
+        mới ghi.
+      </p>
+      <p>
+        Muốn trò chuyện hay xin một lời khuyên, cậu cứ nói như với một người
+        bạn.
+      </p>
+      <p className="text-muted-foreground">
+        AI chạy trên máy bàn ở nhà: câu hỏi không gửi ra ngoài và không được lưu
+        lại, chỉ mấy câu gần nhất được nhớ trong 30 phút để tiếp chuyện. Lúc AI
+        nghỉ, các lệnh /homnay, /tre, /tuan vẫn dùng được.
+        {claudeEnabled &&
+          " Việc khó thì bấm Hỏi Claude dưới câu trả lời: cậu xem trước rồi mới gửi."}
+      </p>
+    </Popover>
+  )
+}
+
+/**
+ * Hoi bang cau binh thuong, may chu tra loi (SRS H1 den H6). Phan nay chi hien, khong tu tinh hay doan gi. Chua hoi gi
+ * thi o nhap nam tren cung kem bon cau goi y; hoi roi thi o nhap bam day man hinh nhu moi khung chat.
+ */
 export function ChatPanel() {
   const ask = useAsk()
   const conversation = useConversation()
@@ -234,6 +265,7 @@ export function ChatPanel() {
 
   const newest = conversation.at(-1)
   const waiting = newest?.status === "pending"
+  const empty = conversation.length === 0
 
   // Co cau hoi moi, hoac cau tra loi vua ve: dua cau hoi do len dau man hinh de doc cau tra loi tu dong dau.
   useEffect(() => {
@@ -249,46 +281,13 @@ export function ChatPanel() {
     setQuestion("")
   }
 
+  // Ba phan luon nam dung thu tu nay, nen o nhap giu nguyen con tro khi chuyen tu trang trong sang cuoc tro chuyen.
   return (
-    <>
-      {conversation.length === 0 ? (
-        <Card className="flex flex-col gap-3 text-sm">
-          <p>
-            Hỏi về việc, lịch, số liệu và những điều đã ghi trong Memory bằng
-            câu bình thường, có dấu hay không dấu đều được.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {EXAMPLES.map((example) => (
-              <Button
-                key={example}
-                variant="outline"
-                onClick={() => ask.mutate(example)}
-              >
-                {example}
-              </Button>
-            ))}
-          </div>
-          <p>
-            Muốn tôi nhớ điều gì, cậu gõ: nhớ giúp tôi là tiệm in đóng cửa lúc
-            18h.
-          </p>
-          <p>
-            Muốn thêm hay dời lịch, cậu gõ: thêm lịch họp nhóm 15h đến 16h30 thứ
-            Ba, nhắc trước 30 phút, dặn mang laptop. Tôi soạn sẵn, cậu bấm Lưu
-            thì tôi mới ghi.
-          </p>
-          <p>
-            Muốn trò chuyện hay xin một lời khuyên, cậu cứ nói như với một người
-            bạn.
-          </p>
-          <p className="text-muted-foreground">
-            AI chạy trên máy bàn ở nhà: câu hỏi không gửi ra ngoài và không được
-            lưu lại, chỉ mấy câu gần nhất được nhớ trong 30 phút để tiếp chuyện.
-            Lúc AI nghỉ, các lệnh /homnay, /tre, /tuan vẫn dùng được.
-            {claude?.enabled &&
-              " Việc khó thì bấm Hỏi Claude dưới câu trả lời: cậu xem trước rồi mới gửi."}
-          </p>
-        </Card>
+    <div className="flex flex-col gap-4">
+      {empty ? (
+        <h2 className="pt-6 text-xl font-semibold tracking-tight sm:pt-12">
+          Cậu chủ cần gì?
+        </h2>
       ) : (
         <ol
           aria-live="polite"
@@ -301,7 +300,7 @@ export function ChatPanel() {
               ref={exchange === newest ? newestRef : undefined}
               className="flex scroll-mt-4 flex-col gap-2"
             >
-              <p className="max-w-[85%] self-end rounded-2xl bg-accent px-4 py-2 text-sm text-accent-foreground">
+              <p className="max-w-[min(85%,36rem)] self-end rounded-2xl bg-accent px-4 py-2 text-sm text-accent-foreground">
                 {exchange.variables}
               </p>
               <Reply exchange={exchange} />
@@ -315,7 +314,10 @@ export function ChatPanel() {
 
       <form
         onSubmit={handleSubmit}
-        className="sticky bottom-0 -mx-4 flex gap-2 bg-background px-4 pt-2 pb-4"
+        className={cn(
+          "flex items-center gap-2",
+          !empty && "sticky bottom-(--tabbar) bg-background pt-2 pb-4"
+        )}
       >
         <Input
           aria-label="Câu hỏi"
@@ -327,10 +329,26 @@ export function ChatPanel() {
           enterKeyHint="send"
           className="bg-card"
         />
+        <Help claudeEnabled={claude?.enabled ?? false} />
         <Button type="submit" disabled={waiting || question.trim() === ""}>
           Hỏi
         </Button>
       </form>
-    </>
+
+      {empty && (
+        <div className="flex flex-wrap gap-2">
+          {EXAMPLES.map((example) => (
+            <Button
+              key={example}
+              variant="outline"
+              className="bg-card"
+              onClick={() => ask.mutate(example)}
+            >
+              {example}
+            </Button>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }

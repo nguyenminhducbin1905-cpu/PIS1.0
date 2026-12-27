@@ -110,7 +110,7 @@ Chỉ hành động **Mở lại** mới đưa về TODO/0 một cách vô đi�
 
 **R10. Hạn (`due_at`).** Đặt lúc tạo task không ghi lịch sử. Mọi thay đổi sau đó (kể cả đặt hạn lần đầu và xóa hạn) chỉ qua thao tác **dời hạn**: ghi một dòng `task_reschedule_history` trong cùng transaction, `reason` tùy chọn, `source` = `USER`. Request cập nhật task không có trường `dueAt`. Trong thống kê, "dời hạn" theo S5 (**[Sửa 21/12/2026]**: có cả `old_due_at` và `new_due_at` **và** ngày của hạn mới muộn hơn; trước đây chỉ cần cả hai khác null).
 
-**R11. Việc bỏ dở và nhập nhầm.** Bỏ dở: Hủy (nút chính). Chỉ xóa thật khi nhập nhầm (Xóa vĩnh viễn ở menu phụ, có xác nhận nói đúng hậu quả theo A3). Xóa thật cũng xóa lịch sử dời hạn, là dữ liệu hành vi cho L2B.
+**R11. Việc bỏ dở và nhập nhầm.** Bỏ dở: Hủy. Chỉ xóa thật khi nhập nhầm (Xóa vĩnh viễn, có xác nhận nói đúng hậu quả theo A3 và nhắc dùng Hủy nếu chỉ bỏ dở). **[Sửa 27/12/2026]** Cả hai nằm trong menu "⋯" cuối dòng; Xóa vĩnh viễn luôn ở cuối menu, sau vạch ngăn, chữ đỏ. Trước đây Hủy là một nút riêng trên thẻ. Xóa thật cũng xóa lịch sử dời hạn, là dữ liệu hành vi cho L2B.
 
 **R12. Reminder và Telegram (bản chốt ngày 16/12/2026, sửa ngày 20/12/2026; áp dụng ở bước 5, lát 5.1 đến 5.7)** **[Mới]**
 * **Đích.** Mỗi nhắc gắn đúng một task **hoặc** một sự kiện (`ck_reminder_target`); cả hai loại đều được dùng. Xóa task hoặc sự kiện thì nhắc bị xóa theo (A3); hộp xác nhận xóa theo mục **Hộp xác nhận xóa** bên dưới.
@@ -176,12 +176,12 @@ Chỉ hành động **Mở lại** mới đưa về TODO/0 một cách vô đi�
 * "Bị chặn" chỉ là **nhãn**, tính khi đọc: task còn mở và task nó chờ cũng còn mở. Không đổi trạng thái, không khóa nút Xong (T3, T9).
 * Xóa task được chờ thì các task đang chờ tự hết bị chặn (A3).
 
-**R15. Tìm và lọc trên trang Task** **[Mới 27/12/2026]**. Trang lọc ngay trên danh sách đã tải (theo ô Xem), nên gõ tới đâu ra kết quả tới đó và không cần API mới. Có ô tìm và bốn ô lọc; mọi điều kiện phải thỏa **cùng lúc**.
+**R15. Tìm và lọc trên trang Task** **[Mới 27/12/2026]**. Trang lọc ngay trên danh sách đã tải (theo ô Xem), nên gõ tới đâu ra kết quả tới đó và không cần API mới. Có ô tìm và bốn ô lọc; mọi điều kiện phải thỏa **cùng lúc**. Ô Xem và bốn ô lọc nằm trong nút **Lọc**; đang lọc gì thì hiện thành nhãn ngay dưới ô tìm, bấm nhãn để bỏ riêng điều đó.
 * **Ô tìm:** mọi chữ đang gõ đều có trong tiêu đề hoặc mô tả, không phân biệt hoa thường, dấu và thứ tự, như ô tìm Memory (H12).
 * **Trạng thái:** mặc định là "Đang mở", tức các khối có task gốc còn mở, kể cả subtask đã xong bên trong. Chọn một trạng thái thì xét từng việc; "Mọi trạng thái" thì hiện hết.
 * **Hạn:** "Quá hạn", "Hạn hôm nay", "Hạn 7 ngày tới" lấy từ chính dữ liệu của trang Hôm nay (T3 đến T6), kể cả việc gắn với một sự kiện hôm nay, nên luôn ra đúng những việc như trang đó và lệnh `/tre` (TG1). "Không có hạn" là việc lá đang mở mà cả nó lẫn task cha đều không có hạn (T4).
 * **Ưu tiên, Tag và chữ của task cha tính cho cả các subtask của nó.** Ví dụ lọc Tag "KLTN" cùng "Hạn 7 ngày tới" thì ra các subtask sắp tới hạn của khối có Tag đó, dù subtask không gắn Tag.
-* **Hiển thị:** subtask khớp thì task cha hiện theo để biết nó thuộc việc nào; subtask không khớp thì ẩn, và thẻ ghi đang ẩn bao nhiêu. Dòng kết quả đếm subtask, thẻ không có subtask đếm là một. Đang xem việc mở mà có việc khớp đã đóng thì dòng này nói ra, để khỏi tưởng là mất việc.
+* **Hiển thị:** subtask khớp thì task cha hiện theo để biết nó thuộc việc nào; subtask không khớp thì ẩn, và ngay dưới task cha ghi đang ẩn bao nhiêu. Dòng kết quả đếm subtask, task không có subtask đếm là một. Đang xem việc mở mà có việc khớp đã đóng thì dòng này nói ra, để khỏi tưởng là mất việc.
 * Việc đang mở khung sửa và việc vừa thêm luôn hiện, dù không khớp.
 * Bốn ô lọc nằm trên URL như ô Xem, tải lại trang vẫn giữ. Chữ trong ô tìm thì chỉ giữ trong trang.
 
@@ -236,6 +236,7 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
     * **Làm một phần:** trang Task mới lọc theo Project và trạng thái, chưa có ô tìm và lọc theo Tag, hạn, ưu tiên (FR-TASK-05, OI-08); lịch chưa có dạng tuần (FR-CAL-02); Telegram chưa xóa và chưa đánh dấu xong được (FR-TG-02).
     * **Thêm vào bảng 12 yêu cầu đã làm mà bảng còn thiếu:** Goal và tiến độ, subtask và việc chờ nhau, dời hạn, trang Hôm nay, thống kê, nhắc trước hạn, lời dặn, báo nhắc hỏng, xuất dữ liệu, xóa toàn bộ, giám sát, quản gia.
 32. Làm xong ô tìm và bốn ô lọc của trang Task (R15), nên FR-TASK-05 đủ như bảng yêu cầu bản đầu (OI-08). Chốt hai việc còn treo: nhật ký thay đổi (FR-SYS-01, OI-07) là **hướng phát triển**, vì PIS chỉ có một người dùng mà làm thì phải sửa mọi chỗ ghi dữ liệu; mục "Tuần này" (T10) để sau khi nộp khóa luận (27/12/2026).
+33. Sắp xếp lại bố cục web sau một lượt góp ý: năm mục chính ở thanh bên; việc quá hạn gom một dòng, thêm Làm trước, Thêm nhanh và Hoàn tác (T9); mỗi việc một dòng với menu "⋯" (R11); lọc gộp vào một nút (R15); Project lồng trong Goal; có phím tắt. **Không đổi API, CSDL hay luật tính.** Tiến độ vẫn theo R9: 100% nghĩa là mọi việc **đã nhập** đều xong, không phải Goal đã xong, nên web ghi kèm số việc đã nhập và nói rõ khi Goal vẫn đang làm (27/12/2026).
 
 ---
 
@@ -265,7 +266,7 @@ Phương án đã chọn: **A** (giữ `timestamptz`, máy chủ quy đổi theo
 
 Trả lời câu hỏi "hôm nay làm gì, cái gì đã trễ". Luật phân loại nằm ở **máy chủ** (một lớp thuần, có test), để giao diện web, lệnh Telegram "xem việc hôm nay" (FR-TG-02) và tóm tắt đầu ngày (FR-PRO-01) dùng chung một luật. Không có migration.
 
-**T1. Phạm vi và tên.** API `GET /api/today`, trang "Hôm nay" là trang chủ `/` của giao diện. Trang chỉ đọc; thao tác trên trang (Xong, Dời hạn) dùng lại thao tác task có sẵn (R3, R10). Trang này **không phải thống kê**: tỷ lệ hoàn thành, số lần dời hạn và các số đo khác vẫn là mục thống kê của phạm vi 1.0, làm sau; tên `dashboard` để dành cho phần đó.
+**T1. Phạm vi và tên.** API `GET /api/today`, trang "Hôm nay" là trang chủ `/` của giao diện. Trang chỉ đọc; thao tác trên trang (Xong, Đổi hạn, Hủy) dùng lại thao tác task có sẵn (R3, R6, R10), và ô Thêm nhanh dùng lại TG9. Trang này **không phải thống kê**: tỷ lệ hoàn thành, số lần dời hạn và các số đo khác vẫn là mục thống kê của phạm vi 1.0, làm sau; tên `dashboard` để dành cho phần đó.
 
 **T2. Thời điểm.** `now` lấy từ đồng hồ máy chủ; `today` là ngày của `now` theo `app_user.timezone`. Mọi ranh giới ngày tính theo múi giờ tài khoản, qua `EventTimes` (như E6). Phản hồi kèm `timezone`, `today`, `now` để giao diện không dùng đồng hồ hay múi giờ trình duyệt.
 
@@ -290,9 +291,12 @@ Task `TODO` không có hạn hoặc có hạn sau `today + 7` không hiện (v�
 
 **T9. Giao diện.**
 * Tự làm mới mỗi phút và khi quay lại tab, nên tab mở qua đêm tự sang ngày mới theo `today` của máy chủ.
-* Mục Quá hạn hiện 20 dòng đầu kèm "Hiện thêm N"; API vẫn trả đủ.
+* **[Sửa 27/12/2026] Quá hạn gom thành một dòng** ("13 việc quá hạn, cũ nhất từ 12/12"), để không đẩy việc của hôm nay xuống dưới. Mở ra bằng hai cách: "Xem hết" hiện danh sách, 20 dòng đầu kèm "Hiện thêm N" (API vẫn trả đủ); "Xử lý lần lượt" hiện từng việc một theo thứ tự T5, chọn Xong, Bỏ qua, Hủy việc hoặc đổi hạn.
+* **[Mới 27/12/2026] Làm trước:** tối đa ba việc đầu, lấy đúng thứ tự mục và thứ tự dòng của T5, không tính việc quá hạn. Phần còn lại giữ nguyên mục của nó, nên mỗi việc vẫn hiện tối đa một lần. Không chấm điểm và không lưu lựa chọn nào.
+* **[Mới 27/12/2026] Thêm nhanh:** gõ một câu có ngày giờ, xem bản nháp rồi mới lưu. Cùng luật và cùng đường gọi với TG9.
 * Nút **Xong** dùng thao tác đặt `DONE` có sẵn (R3). Task bị chặn hiện nhãn "Đang bị chặn bởi X", nút Xong vẫn bật.
-* Mục Quá hạn có nút **Dời hạn** (R10, thao tác dời hạn có sẵn) chỉ khi hạn là của chính task. Hạn kế thừa từ task cha thì ghi "hạn theo task cha X" và không có nút: dời ở subtask sẽ âm thầm gán cho nó một hạn riêng, phá luật kế thừa.
+* Việc quá hạn có nút **Đổi hạn** (R10, thao tác dời hạn có sẵn) chỉ khi hạn là của chính task. Hạn kế thừa từ task cha thì ghi "hạn theo task cha X" và không có nút: đổi ở subtask sẽ âm thầm gán cho nó một hạn riêng, phá luật kế thừa. Đổi nhanh sang hôm nay, ngày mai, tuần sau thì giữ giờ của hạn cũ; sang hôm nay mà giờ đó đã qua thì lấy 23:59, nếu không việc lại quá hạn ngay.
+* **[Mới 27/12/2026] Hoàn tác:** đánh dấu xong hoặc hủy một việc, ở trang nào cũng vậy, thì có lời mời Hoàn tác trong 8 giây. Hoàn tác là Mở lại (R3) rồi đặt lại phần trăm cũ; nhắc chưa tới giờ vẫn đi như thường (R12, mục Xét lúc gửi). Hủy task cha thì không mời, vì Mở lại không mở lại các subtask đã bị hủy theo (R6).
 * Subtask hiện kèm tên task cha. Banner nhắc việc (R12) giữ nguyên, trang không lặp lại.
 
 **T10. Để sau, ghi lại để không bỏ sót.**
@@ -339,7 +343,7 @@ Danh sách nằm ở **một chỗ** trong mã, theo **thứ tự khóa ngoại*
 
 **D7. Tên môi trường, bật và tắt Xóa toàn bộ.** **[Sửa 24/12/2026]**
 * Biến `APP_INSTANCE_NAME`: tên môi trường, chữ thường không dấu, số và gạch ngang, 2 đến 20 ký tự; sai dạng thì app không khởi động. Bản thật là `server`, do `docker-compose.prod.yml` đặt sẵn. Để trống thì là `dev`: quên đặt tên thì bản đó bị coi là bản thử, không bao giờ bị nhầm là bản thật.
-* **Nhãn.** Môi trường khác `server` thì mọi tin Telegram (nhắc việc, trả lời lệnh, câu xã giao, tin buổi sáng) mở đầu bằng tên trong ngoặc vuông, ví dụ `[dev]`, và thanh đầu trang web hiện tên đó (giao diện hỏi `GET /api/instance`, cần token). Bản thật không hiện gì. Lý do: ngày 24/12/2026 bản dev dùng chung bot với máy chủ nên trả lời bằng dữ liệu thử, mà nhìn tin nhắn thì không phân biệt được.
+* **Nhãn.** Môi trường khác `server` thì mọi tin Telegram (nhắc việc, trả lời lệnh, câu xã giao, tin buổi sáng) mở đầu bằng tên trong ngoặc vuông, ví dụ `[dev]`, và web hiện tên đó cạnh chữ PIS (giao diện hỏi `GET /api/instance`, cần token). Bản thật không hiện gì. Lý do: ngày 24/12/2026 bản dev dùng chung bot với máy chủ nên trả lời bằng dữ liệu thử, mà nhìn tin nhắn thì không phân biệt được.
 * Biến `APP_DATA_WIPE_ENABLED`, **mặc định tắt trong mã**: thiếu biến thì rơi về phía an toàn. Dev bật trong `.env`; cấu hình test bật; `app.env` của bản thật để tắt và chỉ bật tạm khi cần (D12).
 * Đang bật thì app ghi một dòng `WARN` lúc khởi động, kèm tên môi trường.
 * Rủi ro chính của "bật tạm" là quên tắt: script kiểm `app.env` lúc phát hành **từ chối phát hành** khi `APP_DATA_WIPE_ENABLED` có giá trị khác `false` hoặc rỗng (và từ chối biến lặp hai lần, như các biến khác).
@@ -362,7 +366,7 @@ Gõ tên môi trường thay cho một câu cố định: câu cố định dễ
 
 **D10. Tin đang gửi lúc xóa.** Bộ lập lịch gọi kênh gửi ngoài transaction (R12, mục Bộ lập lịch). Nhắc đã bắt đầu gửi đúng lúc xóa thì tin vẫn đến điện thoại, và dòng nhật ký của lần gửi đó được ghi **sau** khi xóa, thành một dòng `notification_log` không gắn nhắc; dòng này có thể chứa tên task. Tin buổi sáng (QG4) cũng vậy. Không thêm khóa giữa bộ lập lịch và Xóa toàn bộ (tình huống rất hiếm, khóa làm mã phức tạp). Một lần gửi kết thúc chậm nhất bằng thời gian chờ kết nối cộng thời gian chờ phản hồi của kênh gửi (hiện 5 + 10 giây). Thời gian kiểm lại **gắn với hai số đó**: máy chủ tính bằng tổng của chúng cộng 5 giây dự phòng (hiện 20 giây) và trả trong phản hồi xóa (`recheckAfterSeconds`); giao diện không tự ghi cứng con số. Ai tăng thời gian chờ của kênh gửi thì lần kiểm lại tự lùi theo, không thành "báo sạch" giả. Sau khi xóa, trang lấy lại số dòng **ngay** và **thêm một lần** sau thời gian đó; còn dòng nào thì báo và cho xóa lần nữa.
 
-**D11. Giao diện.** Trang **Dữ liệu** (`/data`, cuối menu):
+**D11. Giao diện.** Trang **Dữ liệu** (`/data`):
 * Bảng số dòng từng loại dữ liệu (D6).
 * Nút **Tải bản xuất**: tải bằng `fetch` kèm token rồi lưu thành file (đường link thường không gửi được header `Authorization`). Ghi chú: file chưa mã hóa, chứa toàn bộ dữ liệu, cất nơi an toàn; 1.0 chưa nạp ngược được.
 * Vùng **Xóa toàn bộ**: đang tắt thì hiện "Xóa toàn bộ đang tắt trên máy chủ này" (không giấu hẳn), kèm chỉ dẫn bật ở README. Đang bật thì có nút mở hộp xác nhận. Hộp ghi tên môi trường và số dòng sắp mất, nhắc chạy backup trước, có nút Tải bản xuất trước, ô gõ tên môi trường (tắt tự viết hoa và tự sửa chính tả, cho bàn phím điện thoại), ô mật khẩu. Nút Xóa bật khi cả hai ô đã có chữ.
@@ -472,7 +476,7 @@ Ba lệnh chỉ đọc của FR-TG-02. Không cần AI, nên vẫn trả lời k
 * Ảnh và HTML trong câu trả lời hiện thành chữ, như trên web.
 * **Cấu hình.** `APP_TELEGRAM_GROUP_ID` và `APP_TELEGRAM_CLAUDE_BOT_TOKEN` phải có cùng nhau; bỏ cả hai thì không có nhóm và mọi thứ như trước. Sai định dạng, hoặc hai bot trùng nhau, thì app không khởi động. Nhắc việc (R12) và tin buổi sáng (QG4) vẫn vào khung chat riêng.
 
-**TG9. Thêm, dời và dặn qua tin nhắn** **[Mới 27/12/2026]**. Dùng được ở khung chat riêng, trong nhóm và ở trang Trợ lý.
+**TG9. Thêm, dời và dặn qua tin nhắn** **[Mới 27/12/2026]**. Dùng được ở khung chat riêng, trong nhóm và ở trang Trợ lý. Ô Thêm nhanh của trang Hôm nay (T9) cũng đi đường này: web thêm "thêm việc" hoặc "thêm lịch" vào đầu câu rồi gửi như một tin ở trang Trợ lý.
 
 | Chủ nhắn | PIS soạn |
 |---|---|

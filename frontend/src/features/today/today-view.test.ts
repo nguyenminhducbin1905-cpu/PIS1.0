@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { dueLabel, dueTimeLabel, firstRows, nextUp } from "./today-view"
+import {
+  daySummary,
+  dueLabel,
+  dueTimeLabel,
+  firstRows,
+  planDay,
+} from "./today-view"
 
 describe("dueLabel", () => {
   const today = "2026-12-31"
@@ -104,28 +110,71 @@ describe("dueTimeLabel", () => {
   })
 })
 
-describe("nextUp", () => {
-  const day = (tasks: string[]) => ({ tasks })
+describe("planDay", () => {
+  const day = (date: string, ...tasks: string[]) => ({ date, tasks })
 
-  it("uu tien qua han, roi den han hom nay, roi ngay gan nhat", () => {
+  it("lay toi da ba viec dau theo thu tu muc cua may chu, phan con lai giu nguyen muc", () => {
     expect(
-      nextUp({ overdue: ["a"], dueToday: ["b"], nextDays: [day(["c"])] })
-    ).toBe("a")
-    expect(
-      nextUp({ overdue: [], dueToday: ["b"], nextDays: [day(["c"])] })
-    ).toBe("b")
-    expect(
-      nextUp({
-        overdue: [],
-        dueToday: [],
-        nextDays: [day([]), day(["c", "d"])],
+      planDay({
+        dueToday: ["a"],
+        nextDays: [day("28", "b"), day("29", "c", "d")],
+        inProgress: ["e"],
       })
-    ).toBe("c")
+    ).toEqual({
+      focus: ["a", "b", "c"],
+      laterToday: [],
+      nextDays: [day("29", "d")],
+      inProgress: ["e"],
+    })
   })
 
-  it("khong co viec co han thi null", () => {
-    expect(nextUp({ overdue: [], dueToday: [], nextDays: [day([])] })).toBe(
-      null
+  it("hom nay nhieu hon ba viec thi phan du nam o Con lai hom nay", () => {
+    const plan = planDay({
+      dueToday: ["a", "b", "c", "d", "e"],
+      nextDays: [day("28", "f")],
+      inProgress: [],
+    })
+    expect(plan.focus).toEqual(["a", "b", "c"])
+    expect(plan.laterToday).toEqual(["d", "e"])
+    expect(plan.nextDays).toEqual([day("28", "f")])
+  })
+
+  it("moi viec hien dung mot lan", () => {
+    const source = {
+      dueToday: ["a", "b"],
+      nextDays: [day("28", "c"), day("30", "d")],
+      inProgress: ["e", "f"],
+    }
+    const plan = planDay(source)
+    const shown = [
+      ...plan.focus,
+      ...plan.laterToday,
+      ...plan.nextDays.flatMap((one) => one.tasks),
+      ...plan.inProgress,
+    ]
+    expect(shown.sort()).toEqual(["a", "b", "c", "d", "e", "f"])
+  })
+
+  it("khong co viec nao thi moi muc deu rong", () => {
+    expect(planDay({ dueToday: [], nextDays: [], inProgress: [] })).toEqual({
+      focus: [],
+      laterToday: [],
+      nextDays: [],
+      inProgress: [],
+    })
+  })
+})
+
+describe("daySummary", () => {
+  it("ghi so viec den han, su kien va so viec da xong", () => {
+    expect(
+      daySummary({ dueToday: [1, 2, 3], events: [1, 2], doneLast7Days: 8 })
+    ).toBe("3 việc đến hạn, 2 sự kiện. 7 ngày qua xong 8 việc.")
+  })
+
+  it("ngay trong thi noi ro la khong co", () => {
+    expect(daySummary({ dueToday: [], events: [], doneLast7Days: 0 })).toBe(
+      "Không có việc đến hạn, không có sự kiện. 7 ngày qua xong 0 việc."
     )
   })
 })

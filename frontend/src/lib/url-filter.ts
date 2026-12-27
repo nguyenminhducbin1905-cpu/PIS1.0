@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { useSearchParams } from "react-router"
 
 /**
- * Bo loc doc va ghi tham so tren URL (vi du /projects?goal=3, /tasks?project=inbox): tai lai trang van giu bo loc, va
+ * Bo loc doc va ghi tham so tren URL (vi du /goals?goal=3, /tasks?project=inbox): tai lai trang van giu bo loc, va
  * trang khac link thang toi danh sach da loc. Chi danh cho bo loc; trang thai khac cua trang van giu trong trang.
  */
 
@@ -79,10 +79,12 @@ export function useUrlParam(
 /**
  * Trang duoc mo voi ?create=1 (menu "Tạo mới" cua trang Hom nay) thi mo san khung Them mot lan: tra true o lan dau,
  * roi bo tham so khoi URL (thay URL hien tai) de tai lai trang hay bam Back khong mo lai.
+ *
+ * @param what trang co nhieu khung Them thi moi khung mot gia tri, vi du ?create=project
  */
-export function useCreateOnArrival(): boolean {
+export function useCreateOnArrival(what = "1"): boolean {
   const [param, setParam] = useUrlParam("create")
-  const [openOnArrival] = useState(param === "1")
+  const [openOnArrival] = useState(param === what)
   useEffect(() => {
     if (param !== null) {
       setParam(null)
