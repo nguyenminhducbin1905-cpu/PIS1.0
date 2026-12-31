@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button"
 
 /**
  * Nhom nut chon mot trong nhieu dang vien thuoc (Danh sach / Thang cua Lich, 7 / 30 / 90 ngay cua Thong ke). Nut dang
- * chon co aria-pressed.
+ * chon co aria-pressed; value vang mat thi chua nut nao duoc chon (hai nut cham de xuat).
  */
 function Segmented<T extends string | number>({
   options,
@@ -11,7 +11,7 @@ function Segmented<T extends string | number>({
   label,
 }: {
   options: { value: T; label: string }[]
-  value: T
+  value: T | undefined
   onChange: (value: T) => void
   /** Ten cua nhom cho trinh doc man hinh. */
   label: string

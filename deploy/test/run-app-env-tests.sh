@@ -100,6 +100,18 @@ expect "worker.env kieu Windows" 1 "chi duoc co dung mot dong" "$ON" "$KEY"$'\r\
 expect "khoa co dau nhay" 1 "sai dinh dang" "$ON" 'ANTHROPIC_API_KEY="khoa-claude-gia_0123456789"'$'\n'
 expect "khoa lap dong" 1 "xuat hien nhieu lan" "$ON" "$KEY"$'\n'"$KEY"$'\n'
 
+# De xuat chu dong (SRS P2, P3).
+expect "khong co bien de xuat" 0 "De xuat chu dong: dang tat" "$(valid)"$'\n'
+expect "de xuat de trong" 0 "De xuat chu dong: dang tat" "$(valid)"$'\n'"APP_SUGGESTIONS="$'\n'
+expect "de xuat off" 0 "De xuat chu dong: dang tat" "$(valid)"$'\n'"APP_SUGGESTIONS=off"$'\n'
+expect "de xuat im lang" 0 "De xuat chu dong: dot im lang" "$(valid)"$'\n'"APP_SUGGESTIONS=silent"$'\n'
+expect "de xuat im lang, co gio tin buoi sang" 0 "dot im lang" "$(valid)"$'\n'"APP_SUGGESTIONS=silent"$'\n'"APP_DAILY_BRIEF_AT=06:30"$'\n'
+expect "de xuat on chua co trong ban nay" 1 "chi nhan off hoac silent" "$(valid)"$'\n'"APP_SUGGESTIONS=on"$'\n'
+expect "de xuat go sai" 1 "chi nhan off hoac silent" "$(valid)"$'\n'"APP_SUGGESTIONS=Silent"$'\n'
+expect "de xuat lap dong" 1 "APP_SUGGESTIONS xuat hien 2 lan" "$(valid)"$'\n'"APP_SUGGESTIONS=off"$'\n'"APP_SUGGESTIONS=silent"$'\n'
+expect "de xuat bat ma tin buoi sang tat" 1 "tin buoi sang tat thi cung khong quet" "$(valid)"$'\n'"APP_SUGGESTIONS=silent"$'\n'"APP_DAILY_BRIEF_AT="$'\n'
+expect "de xuat tat, tin buoi sang tat" 0 "dang tat" "$(valid)"$'\n'"APP_DAILY_BRIEF_AT="$'\n'
+
 echo
 echo "Xanh: $pass, do: $fail"
 [ "$fail" -eq 0 ]

@@ -1,14 +1,15 @@
 // PIS - Logical ERD (dán vào https://dbdiagram.io/d)
-// Quy ước tên bảng: snake_case chữ thường, khớp với các migration trong backend/src/main/resources/db/migration (V1 đến V12)
+// Quy ước tên bảng: snake_case chữ thường, khớp với các migration trong backend/src/main/resources/db/migration (V1 đến V13)
 // (migration là nguồn chuẩn của CSDL; file này là bản thiết kế/sơ đồ để vẽ ERD).
 // Các ghi chú 'CHECK ...' ở đây là ràng buộc THẬT trong migration (DBML chỉ ghi chú, không sinh CHECK).
 // Luật nghiệp vụ đi kèm: DocumentTestDatabase/SRS_A3-A5_cap_nhat.md.
 // Phạm vi 1.0: Goal -> Project -> Task, Tag, Calendar Event, Reminder + Telegram, lịch sử dời hạn.
 // Phạm vi 2.0 (schema ai): Memory, vector để tìm kiếm, nhật ký hỏi AI, các lần Hỏi Claude.
+// Phạm vi 3.0: đề xuất chủ động (mới có đợt im lặng).
 // Đã bỏ khỏi 1.0 (hướng phát triển): note, note_tag, habit, habit_log, import_job.
 Project PIS_1_0_Logical {
   database_type: 'PostgreSQL'
-  Note: 'Logical design - 3NF, đủ PK/FK, quy tắc xóa, chỉ mục. 10 bảng của PIS 1.0 thuộc schema core, 4 bảng của PIS 2.0 thuộc schema ai. Một tài khoản chủ duy nhất nên không có user_id theo dòng.'
+  Note: 'Logical design - 3NF, đủ PK/FK, quy tắc xóa, chỉ mục. 10 bảng của PIS 1.0 và 1 bảng của PIS 3.0 thuộc schema core, 4 bảng của PIS 2.0 thuộc schema ai. Một tài khoản chủ duy nhất nên không có user_id theo dòng.'
 }
 
 Table app_user {
@@ -158,6 +159,27 @@ Table notification_log {
   }
 }
 
+Table suggestion {
+  suggestion_id bigint [pk, increment]
+  kind varchar(20) [not null, note: 'CHECK IN (CLASH, BUSY_DAY, POSTPONED, OVERDUE): trùng giờ, dồn việc, dời nhiều lần, quá hạn lâu (SRS P4)']
+  situation varchar(200) [not null, note: 'nhận ra tình huống: việc cùng hạn của nó, ngày bị dồn việc, hoặc hai sự kiện cùng giờ của chúng (SRS P6)']
+  suggested_on date [not null, note: 'ngày theo app_user.timezone']
+  message text [not null, note: 'đúng câu đã hiện']
+  mode varchar(10) [not null, note: 'CHECK IN (SILENT, ON): đợt im lặng, đợt nhắn (SRS P2)']
+  task_id bigint [note: 'CHECK: có khi và chỉ khi POSTPONED hoặc OVERDUE']
+  event_id bigint [note: 'CHECK: có khi và chỉ khi CLASH']
+  other_event_id bigint [note: 'CHECK: có khi và chỉ khi CLASH']
+  answer varchar(20) [note: 'CHECK IN (USEFUL, DISMISSED): Đáng nói, Bỏ qua; rỗng là không bấm']
+  answered_at timestamptz [note: 'CHECK: có khi và chỉ khi có answer']
+  Note: 'Mỗi dòng là một đề xuất của một buổi sáng, tối đa ba dòng mỗi ngày (V13, SRS P5, P12)'
+  indexes {
+    (situation, suggested_on) [unique, name: 'uq_suggestion_situation_day']
+    task_id [name: 'idx_suggestion_task']
+    event_id [name: 'idx_suggestion_event']
+    other_event_id [name: 'idx_suggestion_other_event']
+  }
+}
+
 Table ai.memory {
   memory_id bigint [pk, increment]
   content varchar(1000) [not null]
@@ -226,6 +248,10 @@ TableGroup calendar_reminder {
   notification_log
 }
 
+TableGroup proactive {
+  suggestion
+}
+
 TableGroup ai_assistant {
   ai.memory
   ai.embedding
@@ -246,6 +272,9 @@ Ref fk_event_task: calendar_event.task_id > task.task_id [delete: set null]
 Ref fk_reminder_task: reminder.task_id > task.task_id [delete: cascade]
 Ref fk_reminder_event: reminder.event_id > calendar_event.event_id [delete: cascade]
 Ref fk_notification_reminder: notification_log.reminder_id > reminder.reminder_id [delete: set null]
+Ref fk_suggestion_task: suggestion.task_id > task.task_id [delete: cascade]
+Ref fk_suggestion_event: suggestion.event_id > calendar_event.event_id [delete: cascade]
+Ref fk_suggestion_other_event: suggestion.other_event_id > calendar_event.event_id [delete: cascade]
 Ref fk_embedding_task: ai.embedding.task_id > task.task_id [delete: cascade]
 Ref fk_embedding_event: ai.embedding.event_id > calendar_event.event_id [delete: cascade]
 Ref fk_embedding_memory: ai.embedding.memory_id > ai.memory.memory_id [delete: cascade]

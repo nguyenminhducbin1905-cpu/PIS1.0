@@ -9,6 +9,7 @@ import { Pill } from "@/components/ui/pill"
 import { useAgenda } from "@/features/event/event-api"
 import { weekdayShort } from "@/features/event/month-labels"
 import { useProjects, type Project } from "@/features/project/project-api"
+import { SuggestionCard } from "@/features/suggestion/suggestion-card"
 import { useTaskCommand } from "@/features/task/task-api"
 import { TASK_STATUS_LABELS } from "@/features/task/task-labels"
 import { closedBy, offerUndo } from "@/features/task/undo"
@@ -415,7 +416,7 @@ export function TodayPage() {
       )}
 
       {/* May tinh: danh sach viec ben trai, lich va so lieu ben phai. Dien thoai: mot cot theo thu tu order, su kien hom
-          nay dung ngay sau viec hom nay. */}
+          nay dung ngay sau viec hom nay (va khung "PIS định nhắc", neu co). */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_17.5rem] lg:items-start">
         <div className="contents lg:flex lg:flex-col lg:gap-3">
           <div className="order-1 flex flex-col gap-3">
@@ -468,6 +469,7 @@ export function TodayPage() {
               Xem mọi việc
             </Link>
           </Card>
+          <SuggestionCard className="order-2" />
         </div>
 
         <div className="contents lg:flex lg:flex-col lg:gap-3">

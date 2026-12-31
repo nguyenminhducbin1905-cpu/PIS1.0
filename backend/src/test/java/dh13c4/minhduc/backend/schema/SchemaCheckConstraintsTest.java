@@ -20,7 +20,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Dac ta chay duoc cua cac rang buoc CHECK va UNIQUE trong DB (V1 den V8). Ghi thang bang SQL, KHONG qua service:
+ * Dac ta chay duoc cua cac rang buoc CHECK va UNIQUE trong DB (V1 den V13). Ghi thang bang SQL, KHONG qua service:
  * day la luoi an toan cuoi cung, phai dung duoc ca khi Java co loi. Moi ca sai kiem ma loi PostgreSQL (23514 CHECK,
  * 23505 UNIQUE) VA ten rang buoc, de chac dung rang buoc do da chan. Chay tren pis_test, rollback sau moi ca.
  *
@@ -48,11 +48,13 @@ class SchemaCheckConstraintsTest {
             "ck_reschedule_source", "ck_reschedule_changed",
             "ck_ai_log_outcome", "ck_memory_source", "ck_embedding_source",
             "ck_claude_request_status", "ck_claude_request_failure", "ck_claude_request_sent",
-            "ck_claude_request_finished", "ck_claude_request_failed");
+            "ck_claude_request_finished", "ck_claude_request_failed",
+            "ck_suggestion_kind", "ck_suggestion_mode", "ck_suggestion_answer", "ck_suggestion_answered",
+            "ck_suggestion_target");
 
     private static final Set<String> SPECIFIED_UNIQUES = Set.of(
             "app_user_username_key", "app_user_telegram_chat_id_key", "tag_name_key",
-            "uq_embedding_task", "uq_embedding_event", "uq_embedding_memory");
+            "uq_embedding_task", "uq_embedding_event", "uq_embedding_memory", "uq_suggestion_situation_day");
 
     /** Chi muc duy nhat co dieu kien (WHERE): khong nam trong pg_constraint nen danh muc doc rieng. */
     private static final Set<String> SPECIFIED_UNIQUE_INDEXES = Set.of("uq_reminder_before_due_task");
@@ -161,13 +163,36 @@ class SchemaCheckConstraintsTest {
                 Arguments.of("hoi Claude: hong ma khong co ly do", "ck_claude_request_failed",
                         claudeRequest("'FAILED', null, now(), now()")),
                 Arguments.of("hoi Claude: xong ma co ly do hong", "ck_claude_request_failed",
-                        claudeRequest("'DONE', 'BUSY', now(), now()")));
+                        claudeRequest("'DONE', 'BUSY', now(), now()")),
+                // suggestion (V13)
+                Arguments.of("de xuat: luat la", "ck_suggestion_kind",
+                        suggestion("'LATE', 'SILENT', null, null, null, null, null")),
+                Arguments.of("de xuat: che do la", "ck_suggestion_mode",
+                        suggestion("'BUSY_DAY', 'OFF', null, null, null, null, null")),
+                Arguments.of("de xuat: nut la", "ck_suggestion_answer",
+                        suggestion("'BUSY_DAY', 'SILENT', null, null, null, 'DONE', now()")),
+                Arguments.of("de xuat: da bam ma khong co luc bam", "ck_suggestion_answered",
+                        suggestion("'BUSY_DAY', 'SILENT', null, null, null, 'USEFUL', null")),
+                Arguments.of("de xuat: chua bam ma co luc bam", "ck_suggestion_answered",
+                        suggestion("'BUSY_DAY', 'SILENT', null, null, null, null, now()")),
+                Arguments.of("de xuat: qua han ma khong co viec", "ck_suggestion_target",
+                        suggestion("'OVERDUE', 'SILENT', null, null, null, null, null")),
+                Arguments.of("de xuat: don viec ma gan mot viec", "ck_suggestion_target",
+                        suggestion("'BUSY_DAY', 'SILENT', 1, null, null, null, null")),
+                Arguments.of("de xuat: trung gio ma chi co mot su kien", "ck_suggestion_target",
+                        suggestion("'CLASH', 'SILENT', null, 1, null, null, null")));
     }
 
     /** values: status, failure, sent_at, finished_at. */
     private static String claudeRequest(String values) {
         return "insert into ai.claude_request (question, context, created_at, status, failure, sent_at, finished_at)"
                 + " values ('zz-test', 'zz-test', now(), " + values + ")";
+    }
+
+    /** values: kind, mode, task_id, event_id, other_event_id, answer, answered_at. */
+    private static String suggestion(String values) {
+        return "insert into core.suggestion (situation, suggested_on, message, kind, mode, task_id, event_id,"
+                + " other_event_id, answer, answered_at) values ('zz-test', '2031-03-20', 'zz-test', " + values + ")";
     }
 
     /** constraints: mot ten, hoac nhieu ten cach nhau boi | khi dong sai vi pham nhieu CHECK cung luc. */
@@ -368,6 +393,16 @@ class SchemaCheckConstraintsTest {
     }
 
     /** Hien trang (muc Viec de sau): ten Tag phan biet hoa thuong, nen hai ten chi khac hoa thuong cung ton tai. */
+    /** Mot tinh huong moi ngay neu mot lan (SRS P3, P6); ngay khac thi duoc. */
+    @Test
+    void aSituationIsSuggestedAtMostOncePerDay() {
+        String busyDay = suggestion("'BUSY_DAY', 'SILENT', null, null, null, null, null");
+        jdbc.update(busyDay);
+        jdbc.update(busyDay.replace("2031-03-20", "2031-03-21"));
+
+        assertViolates(UNIQUE_VIOLATION, "uq_suggestion_situation_day", () -> jdbc.update(busyDay));
+    }
+
     @Test
     void tagNamesDifferingOnlyInCaseAreCurrentlyBothAllowed() {
         assertThatCode(() -> {
@@ -430,6 +465,13 @@ class SchemaCheckConstraintsTest {
             jdbc.update(claudeRequest("'SENDING', null, now(), null"));
             jdbc.update(claudeRequest("'DONE', null, now(), now()"));
             jdbc.update(claudeRequest("'FAILED', 'LOST', now(), now()"));
+            // De xuat: chua bam, da bam; moi loai dung dich cua no.
+            jdbc.update(suggestion("'BUSY_DAY', 'SILENT', null, null, null, null, null")
+                    .replace("zz-test", "zz-test-1"));
+            jdbc.update(suggestion("'OVERDUE', 'SILENT', " + task + ", null, null, 'USEFUL', now()")
+                    .replace("zz-test", "zz-test-2"));
+            jdbc.update(suggestion("'CLASH', 'ON', null, " + event + ", " + event + ", 'DISMISSED', now()")
+                    .replace("zz-test", "zz-test-3"));
         }).doesNotThrowAnyException();
     }
 

@@ -11,7 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Dac ta chay duoc cua 15 quy tac xoa khoa ngoai (SRS A3, V1, V10). Ghi va xoa thang bang SQL, KHONG qua service:
+ * Dac ta chay duoc cua 18 quy tac xoa khoa ngoai (SRS A3, V1, V10, V13). Ghi va xoa thang bang SQL, KHONG qua service:
  * day la hanh vi cua chinh DB, phai dung ca khi Java co loi hoac khi xoa bang tay. Chay tren pis_test, rollback.
  */
 @SpringBootTest
@@ -38,7 +38,10 @@ class ForeignKeyDeleteRulesTest {
             Map.entry("fk_reschedule_task", CASCADE),
             Map.entry("fk_embedding_task", CASCADE),
             Map.entry("fk_embedding_event", CASCADE),
-            Map.entry("fk_embedding_memory", CASCADE));
+            Map.entry("fk_embedding_memory", CASCADE),
+            Map.entry("fk_suggestion_task", CASCADE),
+            Map.entry("fk_suggestion_event", CASCADE),
+            Map.entry("fk_suggestion_other_event", CASCADE));
 
     private static final String T1 = "'2031-03-20 09:00:00+00'";
     private static final String T2 = "'2031-03-20 10:00:00+00'";
@@ -201,6 +204,28 @@ class ForeignKeyDeleteRulesTest {
         assertThat(count("select count(*) from core.task_reschedule_history where task_id = ?", task)).isZero();
     }
 
+    /** Xoa viec hay mot trong hai su kien thi de xuat ve no mat theo (SRS P12). */
+    @Test
+    void deletingATaskOrEitherEventDeletesItsSuggestions() {
+        long task = insertTask(null);
+        long first = insertEvent(null, null);
+        long second = insertEvent(null, null);
+        long third = insertEvent(null, null);
+        long aboutTask = insertSuggestion("'OVERDUE', " + task + ", null, null");
+        long clash = insertSuggestion("'CLASH', null, " + first + ", " + second);
+        long otherClash = insertSuggestion("'CLASH', null, " + second + ", " + third);
+
+        delete("task", "task_id", task);
+        delete("calendar_event", "event_id", first);
+        assertThat(exists("suggestion", "suggestion_id", aboutTask)).isFalse();
+        assertThat(exists("suggestion", "suggestion_id", clash)).isFalse();
+        assertThat(exists("suggestion", "suggestion_id", otherClash)).isTrue();
+
+        delete("calendar_event", "event_id", third);
+        assertThat(exists("suggestion", "suggestion_id", otherClash)).isFalse();
+        assertThat(exists("calendar_event", "event_id", second)).isTrue();
+    }
+
     /** Xoa nguon thi AI quen ngay (BR-22, BR-25): khong con vector nao de tim thay, ke ca cua subtask xoa theo. */
     @Test
     void deletingASourceDeletesItsVector() {
@@ -288,6 +313,13 @@ class ForeignKeyDeleteRulesTest {
     private long insertNotification(long reminderId) {
         return jdbc.queryForObject("insert into core.notification_log (reminder_id, message, status) "
                 + "values (?, 'zz-test', 'SENT') returning notification_id", Long.class, reminderId);
+    }
+
+    /** targets: kind, task_id, event_id, other_event_id. */
+    private long insertSuggestion(String targets) {
+        return jdbc.queryForObject("insert into core.suggestion (kind, task_id, event_id, other_event_id, situation,"
+                + " suggested_on, message, mode) values (" + targets + ", 'zz-test ' || gen_random_uuid(),"
+                + " '2031-03-20', 'zz-test', 'SILENT') returning suggestion_id", Long.class);
     }
 
     private void insertVector(String column, long id) {

@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -177,34 +178,43 @@ public final class TodayRules {
             Instant now,
             ZoneId zone) {
         Map<Long, TaskRow> byId = tasks.stream().collect(Collectors.toMap(TaskRow::id, Function.identity()));
-        Set<Long> nonLeaves =
-                ProgressCalculator.parentsWithEligibleChildren(tasks, TaskRow::parentTaskId, TaskRow::status);
         Map<LocalDate, List<DayDue>> result = new TreeMap<>();
-        for (TaskRow task : tasks) {
-            if (!shown(task, byId, nonLeaves)) {
-                continue;
-            }
-            EffectiveDue due = effectiveDue(task, byId);
-            if (due.at() == null) {
-                continue;
-            }
+        openDues(tasks).forEach((taskId, due) -> {
             LocalDate date = LocalDate.ofInstant(due.at(), zone);
             if (date.isBefore(from) || date.isAfter(to)) {
-                continue;
+                return;
             }
             Long eventId = eventsByDay.getOrDefault(date, List.of()).stream()
-                    .filter(event -> task.id().equals(event.taskId()))
+                    .filter(event -> taskId.equals(event.taskId()))
                     .map(EventRow::eventId)
                     .findFirst()
                     .orElse(null);
             result.computeIfAbsent(date, day -> new ArrayList<>())
-                    .add(new DayDue(task.id(), due.at(), due.source(), due.at().isBefore(now), eventId));
-        }
+                    .add(new DayDue(taskId, due.at(), due.source(), due.at().isBefore(now), eventId));
+        });
         result.values().forEach(day -> day.sort(Comparator
                 .comparing(DayDue::effectiveDueAt)
                 .thenComparing(dayDue -> byId.get(dayDue.taskId()).priority().code())
                 .thenComparing(DayDue::taskId)));
         return result;
+    }
+
+    /**
+     * Han hieu luc (T4) cua moi task duoc xet (T3), theo id; task khong co han thi khong co trong ket qua. Dung cho cac
+     * noi khong chia theo muc cua trang Hom nay: Lich (T11) va de xuat chu dong (P4).
+     */
+    public static Map<Long, EffectiveDue> openDues(Collection<TaskRow> tasks) {
+        Map<Long, TaskRow> byId = tasks.stream().collect(Collectors.toMap(TaskRow::id, Function.identity()));
+        Set<Long> nonLeaves =
+                ProgressCalculator.parentsWithEligibleChildren(tasks, TaskRow::parentTaskId, TaskRow::status);
+        Map<Long, EffectiveDue> dues = new LinkedHashMap<>();
+        for (TaskRow task : tasks) {
+            EffectiveDue due = effectiveDue(task, byId);
+            if (due.at() != null && shown(task, byId, nonLeaves)) {
+                dues.put(task.id(), due);
+            }
+        }
+        return dues;
     }
 
     /**

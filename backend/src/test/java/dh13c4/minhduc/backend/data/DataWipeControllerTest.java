@@ -78,6 +78,8 @@ class DataWipeControllerTest {
                 reminder);
         jdbc.update("insert into core.task_reschedule_history (task_id, old_due_at, new_due_at) values (?, null, ?)",
                 task, Timestamp.from(AT));
+        jdbc.update("insert into core.suggestion (kind, situation, suggested_on, message, mode, task_id)"
+                + " values ('OVERDUE', 'zz-wipe', date '2032-07-14', 'zz-wipe', 'SILENT', ?)", task);
         jdbc.update("insert into ai.ai_log (asked_at, outcome, model_calls, tokens_in, tokens_out, duration_ms)"
                 + " values (?, 'OFFLINE', 0, 0, 0, 3)", Timestamp.from(AT));
         long memory = id("insert into ai.memory (content, source, created_at, updated_at)"

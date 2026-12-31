@@ -3,12 +3,18 @@ package dh13c4.minhduc.backend.telegram;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import dh13c4.minhduc.backend.reminder.NotificationLog;
 import dh13c4.minhduc.backend.reminder.NotificationLogRepository;
 import dh13c4.minhduc.backend.reminder.NotificationStatus;
 import dh13c4.minhduc.backend.reminder.NotificationType;
 import dh13c4.minhduc.backend.reminder.SendResult;
+import dh13c4.minhduc.backend.suggestion.SuggestionScan;
 import dh13c4.minhduc.backend.user.OwnerAccount;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -40,6 +46,8 @@ class DailyBriefTest {
     @Autowired
     private OwnerAccount owner;
 
+    /** Quet that kiem o SuggestionScanTest; o day chi kiem luc nao thi quet (P3). */
+    private final SuggestionScan suggestions = mock(SuggestionScan.class);
     private final List<String> sent = new ArrayList<>();
     private SendResult nextResult = SendResult.delivered();
     private int attempts;
@@ -51,7 +59,7 @@ class DailyBriefTest {
                 sent.add(text);
             }
             return nextResult;
-        }, logs, answers, owner, at);
+        }, logs, answers, suggestions, owner, at);
     }
 
     private Instant at(LocalDate day, String time) {
@@ -126,6 +134,45 @@ class DailyBriefTest {
         reminder.setMessage("Thưa cậu, đừng quên: zz-test");
         reminder.setSentAt(at(DAY, "06:30"));
         logs.saveAndFlush(reminder);
+
+        brief("07:00").sendIfDue(at(DAY, "07:00"));
+
+        assertThat(sent).hasSize(1);
+    }
+
+    /** Quet ngay truoc moi lan gui (SRS P3), nen gui lai thi hoi lai; SuggestionScan tu biet hom nay da chon roi. */
+    @Test
+    void theSuggestionsAreScannedRightBeforeEachAttempt() {
+        List<Instant> attemptsAt = List.of(at(DAY, "07:00"), at(DAY, "07:15"));
+        DailyBrief brief = new DailyBrief(text -> {
+            verify(suggestions).scan(attemptsAt.get(attempts));
+            attempts++;
+            return attempts == 1
+                    ? SendResult.transientError("Hết thời gian chờ Telegram", null)
+                    : SendResult.delivered();
+        }, logs, answers, suggestions, owner, "07:00");
+
+        attemptsAt.forEach(brief::sendIfDue);
+
+        assertThat(attempts).isEqualTo(2);
+    }
+
+    @Test
+    void withoutAMessageThereIsNoScan() {
+        brief("07:00").sendIfDue(at(DAY, "06:59"));
+        brief("07:00").sendIfDue(at(DAY, "12:00"));
+        brief(" ").sendIfDue(at(DAY, "07:00"));
+        verifyNoMoreInteractions(suggestions);
+
+        brief("07:00").sendIfDue(at(DAY, "07:00"));
+        brief("07:00").sendIfDue(at(DAY, "07:01"));
+        verify(suggestions).scan(at(DAY, "07:00"));
+        verifyNoMoreInteractions(suggestions);
+    }
+
+    @Test
+    void aBrokenScanDoesNotHoldTheMessageBack() {
+        doThrow(new IllegalStateException("zz-test")).when(suggestions).scan(any());
 
         brief("07:00").sendIfDue(at(DAY, "07:00"));
 

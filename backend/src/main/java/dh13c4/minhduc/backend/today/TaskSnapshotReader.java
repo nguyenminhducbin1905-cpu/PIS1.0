@@ -21,14 +21,14 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
- * Doc task cho {@link TodayRules} va dung phan hoi task, dung chung cho trang Hom nay va han task tren Lich (SRS T3,
- * T4, T11) de hai noi khong lech nhau. Goi trong transaction cua noi dung.
+ * Doc task cho {@link TodayRules} va dung phan hoi task, dung chung cho trang Hom nay, han task tren Lich (SRS T3, T4,
+ * T11) va de xuat chu dong (P4) de cac noi khong lech nhau. Goi trong transaction cua noi dung.
  */
 @Component
-class TaskSnapshotReader {
+public class TaskSnapshotReader {
 
     /** Moi task (ke ca da dong, subtask da huy) va dong tuong ung cho TodayRules. */
-    record TaskSnapshot(Map<Long, Task> byId, List<TodayRules.TaskRow> rows) {
+    public record TaskSnapshot(Map<Long, Task> byId, List<TodayRules.TaskRow> rows) {
     }
 
     /** Han hieu luc cua mot task can hien (ket qua cua TodayRules). */
@@ -49,7 +49,7 @@ class TaskSnapshotReader {
     }
 
     /** Doc het task: can ca task da dong va subtask da huy de xac dinh la (R1); 1.0 chi co mot tai khoan. */
-    TaskSnapshot read() {
+    public TaskSnapshot read() {
         List<Task> all = tasks.findAll();
         Set<Long> closedProjects = ClosedProjects.ids(projects.findAll(), goals.findAll());
         List<TodayRules.TaskRow> rows = all.stream()

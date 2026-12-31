@@ -57,6 +57,7 @@ public final class DataTables {
             Table.data(SCHEMA, "reminder", "reminder_id"),
             Table.data(SCHEMA, "notification_log", "notification_id"),
             Table.data(SCHEMA, "task_reschedule_history", "reschedule_id"),
+            Table.data(SCHEMA, "suggestion", "suggestion_id"),
             Table.data(AI_SCHEMA, "ai_log", "ai_log_id"),
             Table.data(AI_SCHEMA, "memory", "memory_id"),
             Table.data(AI_SCHEMA, "claude_request", "claude_request_id"));

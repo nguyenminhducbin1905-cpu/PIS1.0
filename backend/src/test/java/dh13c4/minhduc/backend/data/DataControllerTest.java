@@ -82,6 +82,7 @@ class DataControllerTest {
     private long event;
     private long reminder;
     private long notification;
+    private long suggestion;
     private long aiLog;
     private long memory;
     private long claudeRequest;
@@ -109,6 +110,9 @@ class DataControllerTest {
                 + " values (?, 'zz-export-log', 'SENT') returning notification_id", reminder);
         jdbc.update("insert into core.task_reschedule_history (task_id, old_due_at, new_due_at) values (?, null, ?)",
                 parentTask, Timestamp.from(DUE));
+        suggestion = insert("insert into core.suggestion (kind, situation, suggested_on, message, mode, task_id)"
+                + " values ('OVERDUE', 'zz-export', date '2032-07-14', 'zz-export-suggestion', 'SILENT', ?)"
+                + " returning suggestion_id", parentTask);
         aiLog = insert("insert into ai.ai_log (asked_at, outcome, functions, model, model_calls, tokens_in, tokens_out,"
                 + " duration_ms) values (?, 'ANSWERED', 'AGENDA', 'zz-export-model', 1, 1166, 25, 654)"
                 + " returning ai_log_id", Timestamp.from(NOW));
@@ -123,7 +127,7 @@ class DataControllerTest {
 
     @AfterEach
     void cleanUp() {
-        // Xoa task cha keo theo subtask, task_tag, reminder, lich su doi han (CASCADE); phan con lai xoa theo id.
+        // Xoa task cha keo theo subtask, task_tag, reminder, lich su doi han, de xuat (CASCADE); con lai xoa theo id.
         jdbc.update("delete from core.task where task_id = ?", parentTask);
         jdbc.update("delete from core.notification_log where notification_id = ?", notification);
         jdbc.update("delete from core.calendar_event where event_id = ?", event);
@@ -180,6 +184,9 @@ class DataControllerTest {
                 .hasSize(1);
         assertThat(row(body, "notification_log", "notification_id", notification))
                 .containsEntry("reminder_id", (int) reminder);
+        assertThat(row(body, "suggestion", "suggestion_id", suggestion)).containsEntry("task_id", (int) parentTask)
+                .containsEntry("suggested_on", "2032-07-14").containsEntry("message", "zz-export-suggestion")
+                .containsEntry("answer", null);
         assertThat(row(body, "ai_log", "ai_log_id", aiLog)).containsEntry("asked_at", NOW.toString())
                 .containsEntry("functions", "AGENDA").containsEntry("duration_ms", 654);
         assertThat(row(body, "memory", "memory_id", memory)).containsEntry("content", "zz-export-memory")

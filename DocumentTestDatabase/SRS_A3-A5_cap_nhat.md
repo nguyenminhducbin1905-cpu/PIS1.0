@@ -24,8 +24,9 @@ Thay đổi so với bản A1-A6 cũ được đánh dấu **[Mới]**.
   * `ai.embedding`: vector 1.024 chiều của một task, một sự kiện **hoặc** một Memory, kèm `content_hash` là mã băm của đoạn chữ lúc đổi (H5). Bảng phái sinh: xóa hết rồi tạo lại lúc nào cũng được.
 * **[Mới 26/12/2026]** Bảng `ai.claude_request` (V11): mỗi dòng là một lần Hỏi Claude (ý nghĩa ở H9). Gồm câu hỏi, đúng phần dữ liệu đã gửi (`context`), trạng thái (`DRAFT`, `SENDING`, `DONE`, `FAILED`), câu trả lời, mô hình, số token vào và ra, chi phí, lý do hỏng và các mốc thời gian. Không có khóa ngoại.
 * **[Mới 27/12/2026]** `task.reminder_note`, `calendar_event.reminder_note` (varchar 500, nullable): lời dặn, hiện trong tin nhắc (V12; ý nghĩa ở R13).
+* **[Mới 1/1/2027]** Bảng `core.suggestion` (V13): mỗi dòng là một đề xuất của một buổi sáng (ý nghĩa ở P3 đến P8, P12). Gồm `kind` (luật nào), `situation` (chuỗi nhận ra tình huống, để tính thời gian nghỉ ở P6), `suggested_on` (ngày theo múi giờ tài khoản), `message` (đúng câu đã hiện), `mode` (`SILENT` đợt im lặng, `ON` đợt nhắn), đích (`task_id`, hoặc `event_id` cùng `other_event_id`), `answer` (`USEFUL` là Đáng nói, `DISMISSED` là Bỏ qua, trống là không bấm) và `answered_at`.
 
-## A3. Quy tắc xóa khóa ngoại (đủ 15)
+## A3. Quy tắc xóa khóa ngoại (đủ 18)
 
 | Khóa ngoại | Khi xóa bản ghi được trỏ tới | Hệ quả cho người dùng (hộp xác nhận phải nói rõ) |
 |---|---|---|
@@ -44,6 +45,9 @@ Thay đổi so với bản A1-A6 cũ được đánh dấu **[Mới]**.
 | `embedding.task_id` → `task` | `CASCADE` | Xóa task: trợ lý không tìm thấy nó nữa, kể cả các subtask bị xóa theo (BR-22) |
 | `embedding.event_id` → `calendar_event` | `CASCADE` | Xóa sự kiện: như trên |
 | `embedding.memory_id` → `memory` | `CASCADE` | Xóa Memory: trợ lý quên ngay (BR-25) |
+| `suggestion.task_id` → `task` | `CASCADE` | Xóa task: mất các đề xuất về nó, kể cả lần chấm (P12) |
+| `suggestion.event_id` → `calendar_event` | `CASCADE` | Xóa một trong hai sự kiện trùng giờ: mất đề xuất về cặp đó (P12) |
+| `suggestion.other_event_id` → `calendar_event` | `CASCADE` | Như trên |
 
 ## A4. Ràng buộc CHECK bổ sung
 
@@ -55,6 +59,7 @@ Thay đổi so với bản A1-A6 cũ được đánh dấu **[Mới]**.
 * **[Mới 23/12/2026] V8 (`notification_log`):** `type IN ('REMINDER', 'DAILY_BRIEF')`. Dòng cũ đều là tin nhắc việc nên nhận đúng giá trị mặc định, không cần kiểm trước. Hai loại còn lại trong bảng yêu cầu (`OVERDUE_ALERT`, `WEEKLY_REVIEW`) thêm khi làm tính năng đó.
 * **[Mới 24/12/2026] V9 (`ai.ai_log`):** `outcome IN ('ANSWERED', 'OFFLINE', 'TIMEOUT', 'FAILED')`. Bảng mới nên không cần kiểm trước.
 * **[Mới 24/12/2026] V10 (`ai.memory`, `ai.embedding`):** `source IN ('MANUAL', 'CHAT')`; mỗi vector thuộc đúng một nguồn (`num_nonnulls(task_id, event_id, memory_id) = 1`); mỗi nguồn có tối đa một vector (ba ràng buộc duy nhất). Bảng mới nên không cần kiểm trước.
+* **[Mới 1/1/2027] V13 (`suggestion`):** `kind IN ('CLASH', 'BUSY_DAY', 'POSTPONED', 'OVERDUE')`; `mode IN ('SILENT', 'ON')`; `answer IN ('USEFUL', 'DISMISSED')`; `(answer IS NULL) = (answered_at IS NULL)`; đích đúng loại: Dời nhiều lần và Quá hạn lâu có `task_id`, Trùng giờ có đủ hai sự kiện, Dồn việc không có đích; mỗi tình huống mỗi ngày tối đa một dòng (ràng buộc duy nhất). Bảng mới nên không cần kiểm trước.
 * `IN_PROGRESS` ở 0% **được phép** (không có CHECK cấm).
 
 ## A5. Quy ước nghiệp vụ
@@ -237,6 +242,7 @@ Hệ một chủ, không phân quyền theo vai trò: mọi lỗi xác thực (t
     * **Thêm vào bảng 12 yêu cầu đã làm mà bảng còn thiếu:** Goal và tiến độ, subtask và việc chờ nhau, dời hạn, trang Hôm nay, thống kê, nhắc trước hạn, lời dặn, báo nhắc hỏng, xuất dữ liệu, xóa toàn bộ, giám sát, quản gia.
 32. Làm xong ô tìm và bốn ô lọc của trang Task (R15), nên FR-TASK-05 đủ như bảng yêu cầu bản đầu (OI-08). Chốt hai việc còn treo: nhật ký thay đổi (FR-SYS-01, OI-07) là **hướng phát triển**, vì PIS chỉ có một người dùng mà làm thì phải sửa mọi chỗ ghi dữ liệu; mục "Tuần này" (T10) để sau khi nộp khóa luận (27/12/2026).
 33. Sắp xếp lại bố cục web sau một lượt góp ý: năm mục chính ở thanh bên; việc quá hạn gom một dòng, thêm Làm trước, Thêm nhanh và Hoàn tác (T9); mỗi việc một dòng với menu "⋯" (R11); lọc gộp vào một nút (R15); Project lồng trong Goal; có phím tắt. **Không đổi API, CSDL hay luật tính.** Tiến độ vẫn theo R9: 100% nghĩa là mọi việc **đã nhập** đều xong, không phải Goal đã xong, nên web ghi kèm số việc đã nhập và nói rõ khi Goal vẫn đang làm (27/12/2026).
+34. PIS 3.0: thêm nhóm luật P (đề xuất chủ động), làm hai đợt là im lặng rồi mới nhắn. **Khác lộ trình, phần E:** Java phát hiện và soạn câu, nên không có hàng đợi `ai_jobs` và đường `/internal/analyze-event`; quét một lượt mỗi sáng thay cho mỗi 15 đến 30 phút, nên không cần máy chạy 24/7; hành động là Dời và Đã xong, còn chia nhỏ việc chuyển sang nhờ Claude (P13); mốc đạt là từ 20 đề xuất thay cho trên 50 (P11). Chốt BR-27: mỗi ngày nhiều nhất một tin chủ động, trong đó tối đa ba đề xuất. Nút Đã xong trên Telegram (FR-TG-02) làm ở đợt nhắn, sớm hơn dự định (chủ duyệt ngày 1/1/2027).
 
 ---
 
@@ -316,11 +322,11 @@ Task `TODO` không có hạn hoặc có hạn sau `today + 7` không hiện (v�
 Hai chức năng trên trang **Dữ liệu**: **Xuất** toàn bộ dữ liệu ra một file JSON (NFR-12, phạm vi 1.0 "Export JSON một chiều") và **Xóa toàn bộ** dữ liệu mà vẫn giữ tài khoản. 1.0 **không có import**: file xuất không nạp ngược vào PIS được; đường lùi duy nhất sau khi xóa là bản `pg_dump` (mục Backup của README). Không có migration.
 
 **D1. Phân loại bảng (một danh sách dùng chung).** Mọi bảng thật (`BASE TABLE`, không tính view) trong schema `core` và `ai` thuộc **đúng một** nhóm:
-* **Dữ liệu** (12 bảng): `goal`, `project`, `task`, `tag`, `task_tag`, `calendar_event`, `reminder`, `notification_log`, `task_reschedule_history`, `ai.ai_log`, `ai.memory`, `ai.claude_request`. Được xuất và bị Xóa toàn bộ.
+* **Dữ liệu** (13 bảng): `goal`, `project`, `task`, `tag`, `task_tag`, `calendar_event`, `reminder`, `notification_log`, `task_reschedule_history`, `suggestion`, `ai.ai_log`, `ai.memory`, `ai.claude_request`. Được xuất và bị Xóa toàn bộ.
 * **Tài khoản**: `app_user`. Được xuất (trừ cột ở D3), **không** bị xóa.
 * **Hệ thống**: `flyway_schema_history` (nằm ở schema `core`, nên phải xếp sẵn vào nhóm này) và `ai.embedding`. Không xuất, không có lệnh xóa riêng. Phiên bản schema ghi ở đầu file (D2). Vector tạo lại được từ dữ liệu gốc nên không cần xuất, và mất theo khi dòng gốc bị xóa (A3), nên Xóa toàn bộ vẫn không để sót vector nào; có test kiểm.
 
-Danh sách nằm ở **một chỗ** trong mã, theo **thứ tự khóa ngoại**: `app_user`, `goal`, `project`, `task`, `tag`, `task_tag`, `calendar_event`, `reminder`, `notification_log`, `task_reschedule_history`, `ai_log`, `memory`, `claude_request`. Xuất, tóm tắt và xóa đều đọc danh sách này. Một test so danh sách với `information_schema`: có bảng mới mà chưa xếp nhóm, hoặc danh sách ghi một bảng không còn tồn tại, thì test đỏ, nên không thể có bảng bị xuất thiếu hoặc xóa sót mà không ai biết. Thêm bảng ở migration sau này thì phải quyết nhóm cho nó cùng lúc.
+Danh sách nằm ở **một chỗ** trong mã, theo **thứ tự khóa ngoại**: `app_user`, `goal`, `project`, `task`, `tag`, `task_tag`, `calendar_event`, `reminder`, `notification_log`, `task_reschedule_history`, `suggestion`, `ai_log`, `memory`, `claude_request`. Xuất, tóm tắt và xóa đều đọc danh sách này. Một test so danh sách với `information_schema`: có bảng mới mà chưa xếp nhóm, hoặc danh sách ghi một bảng không còn tồn tại, thì test đỏ, nên không thể có bảng bị xuất thiếu hoặc xóa sót mà không ai biết. Thêm bảng ở migration sau này thì phải quyết nhóm cho nó cùng lúc.
 
 **D2. Định dạng file xuất.** Một đối tượng JSON, UTF-8:
 * Phần đầu: `format` = `"pis-export"`; `formatVersion` (bắt đầu từ `1`); `exportedAt` (thời điểm xuất, UTC); `timezone` (múi giờ tài khoản); `schemaVersion` (phiên bản Flyway mới nhất đã chạy thành công).
@@ -750,3 +756,97 @@ Chỉ nhận nút bấm từ `chat_id` của chủ (BR-15). Bấm lặp lại kh
 **C6. AI của PIS đọc báo cáo.** Chỉ báo cáo **đã xác nhận** được coi là việc đã làm. Báo cáo đang chờ hoặc bị từ chối phải nói rõ là chưa được xác nhận.
 
 **C7. Điều khoản dữ liệu.** Đường này đi qua Claude Desktop, nên gói cá nhân (Free, Pro, Max) theo điều khoản tiêu dùng, khác với API: cho phép huấn luyện thì dữ liệu được giữ 5 năm, không cho thì 30 ngày. Nội dung thô đọc qua MCP không dùng để huấn luyện, trừ phần chép vào cuộc trò chuyện (xem ngày 23/12/2026). Trước khi bật đường này phải kiểm lại cài đặt quyền riêng tư của tài khoản Claude.
+
+---
+
+## A5 bổ sung: Đề xuất chủ động (PIS 3.0) **[Mới 1/1/2027]**
+
+Trả lời câu hỏi "có chuyện gì tôi nên biết mà chưa hỏi". PIS tự phát hiện, nói rõ lý do rồi đề nghị; chủ quyết định. Làm hai đợt:
+* **Đợt im lặng** (P1 đến P8): PIS ghi đề xuất lên trang Hôm nay để chủ chấm, không nhắn Telegram và không đổi việc nào. Chạy 7 buổi sáng.
+* **Đợt nhắn** (P9 đến P11): đề xuất nằm trong tin buổi sáng và có nút bấm. Chỉ viết mã sau khi có kết quả đợt im lặng, và xem lại ba luật này một lần nữa trước khi viết.
+
+**P1. Java phát hiện, không hỏi AI.** Mỗi đề xuất ra từ một luật cố định, tính trên số liệu thật, viết bằng câu soạn sẵn có nêu lý do (BR-28). Không gọi 4B và không gọi Claude, nên vẫn chạy khi AI nghỉ.
+* Căn cứ: trong 10 việc khó đo ngày 26/12/2026, `qwen3.5:4b` đạt 6 trên 27 dòng kiểm khi lập kế hoạch và 11 trên 19 khi chia nhỏ việc.
+* Mô hình, lời nhắc và ngưỡng đã đo cho khóa luận (H8) không đổi. Bản thực nghiệm (profile `exp`) luôn tắt phần này.
+
+**P2. Ba chế độ.** Chọn bằng biến `APP_SUGGESTIONS`:
+
+| Giá trị | PIS làm gì |
+|---|---|
+| `off` | Không quét. Đây là mặc định: thiếu biến hoặc để trống cũng là tắt |
+| `silent` | Quét mỗi sáng, ghi đề xuất lên trang Hôm nay với hai nút Đáng nói và Bỏ qua (P7). Không gửi Telegram, không đổi ô "Làm trước" |
+| `on` | Đề xuất nằm trong tin buổi sáng và có nút bấm (P9, P10) |
+
+Giá trị khác thì app không khởi động, và script phát hành kiểm biến này trước, như `APP_CLAUDE_ENABLED`; nó cũng từ chối khi `silent` mà `APP_DAILY_BRIEF_AT` để trống, vì như vậy không sáng nào có quét (P3). Đổi chế độ là sửa một dòng trong `app.env` rồi tạo lại container app, không phải phát hành lại. **Bản của đợt im lặng chưa nhận `on`:** đặt `on` thì app cũng không khởi động, để không ai tưởng đã bật nhắn.
+
+**P3. Mỗi sáng một lượt.** Quét ngay trước khi soạn tin buổi sáng (QG4), nên cùng giờ (`APP_DAILY_BRIEF_AT`, mặc định 07:00) và cùng cách chạy bù: máy bật muộn thì vẫn quét, tới trước 12:00. Tắt tin buổi sáng thì cũng không quét.
+* Mỗi ngày chỉ chọn một lần. Tin buổi sáng gửi lỗi rồi gửi lại thì dùng đúng các đề xuất đã chọn.
+* Quét lỗi thì ghi log, tin buổi sáng vẫn gửi như thường.
+* Không quét thêm trong ngày: chuyện phát sinh sau đó chờ sáng hôm sau. Nhắc trước hạn 60 phút (R12) vẫn chạy như cũ.
+* Lý do: máy chủ bật tắt tùy lúc, và gom vào một tin thì đỡ phiền hơn nhiều tin lẻ. Trong thí nghiệm của [Fitz và cộng sự (2019)](https://doi.org/10.1016/j.chb.2019.07.016) trên 237 người, gom thông báo thành ba đợt mỗi ngày có lợi cho sự tập trung và tâm trạng.
+
+**P4. Bốn luật phát hiện.** Việc được xét theo T3, hạn theo T4, "một lần dời" theo S5.
+
+| Luật | Khi nào | Ví dụ |
+|---|---|---|
+| Trùng giờ (`CLASH`) | Hai sự kiện có giờ, từ bây giờ đến hết ngày `today + 7`, chồng giờ nhau | "Thứ Ba 05/01: Họp nhóm (15:00–16:30) trùng giờ với Gặp cô (16:00–17:00)." |
+| Dồn việc (`BUSY_DAY`) | Một ngày từ `today` đến `today + 7` có từ **7** việc cùng đến hạn (đếm như T11) | "Thứ Năm 07/01 có 8 việc cùng đến hạn." |
+| Dời nhiều lần (`POSTPONED`) | Việc còn mở đã dời hạn từ **3** lần | "Viết CV đã dời 4 lần, hạn hiện tại là 08/01." |
+| Quá hạn lâu (`OVERDUE`) | Ngày của hạn đã qua từ **3** ngày | "Viết CV quá hạn 6 ngày, hạn là 26/12." |
+
+* Ba con số 7, 3, 3 là phỏng đoán ban đầu (chủ nâng số đầu từ 5 lên 7, vì việc lặp nhập mỗi buổi một subtask nên ngày thường đã sẵn vài việc); đợt im lặng dùng để chỉnh chúng (P8). Các con số và danh sách luật đang bật nằm ở cấu hình, đổi được trong `app.env`.
+* **Đích là việc giữ hạn** (T4): năm subtask cùng lấy hạn của một task cha thì ra một đề xuất cho task cha, không phải năm. Subtask có hạn riêng thì câu kèm tên task cha: "Buổi 2 (thuộc "Ôn TOEIC") quá hạn 6 ngày, hạn là 26/12."
+* Một việc khớp cả Dời nhiều lần và Quá hạn lâu thì chỉ ra Dời nhiều lần: đề nghị dời thêm lần nữa là vô ích.
+* Sự kiện cả ngày không tính là trùng giờ. Hai sự kiện nối nhau, cái trước kết thúc đúng lúc cái sau bắt đầu, cũng không tính. Sự kiện chỉ có giờ bắt đầu thì xét đúng thời điểm đó: trùng khi nó rơi vào sự kiện kia, kể cả đúng lúc sự kiện kia bắt đầu.
+
+**P5. Tối đa ba đề xuất mỗi sáng.** Chọn theo thứ tự Trùng giờ, Dồn việc, Dời nhiều lần, Quá hạn lâu. Trong cùng một luật: hai luật đầu lấy ngày gần nhất trước; hai luật sau lấy ưu tiên cao trước, rồi hạn cũ hơn trước. Phần dư chờ các sáng sau. Đợt im lặng dùng đúng trần này, để cái chủ chấm là cái sẽ được gửi.
+
+**P6. Không nhắc đi nhắc lại.** Mỗi đề xuất gắn với một **tình huống**: một việc cùng hạn hiện tại của nó, một ngày bị dồn việc, hoặc hai sự kiện cùng giờ của chúng.
+* Bấm **Bỏ qua** hoặc **Đáng nói**: nghỉ **7 ngày** rồi mới được nêu lại.
+* **Không bấm gì:** hết ngày thì đề xuất hết hiệu lực, nghỉ **3 ngày**. Không có luật này thì ba việc cũ chiếm hết chỗ mỗi sáng.
+* Tình huống đổi (việc được đổi hạn, sự kiện được dời giờ) thì tính lại từ đầu.
+* Thời gian nghỉ chỉ tính trong cùng một chế độ: chuyển từ `silent` sang `on` thì bắt đầu lại.
+
+**P7. Khung "PIS định nhắc"** (đợt im lặng), trên trang Hôm nay. Hiện các đề xuất của hôm nay, mỗi dòng một câu và hai nút **Đáng nói**, **Bỏ qua**.
+* Hai nút chỉ là chấm điểm: không đổi hạn, không đánh dấu xong, không đổi gì ở việc hay lịch.
+* Bấm nhầm thì bấm nút kia, trong ngày.
+* Khung nằm dưới danh sách việc, để không đẩy việc của hôm nay xuống (T9). Không có đề xuất thì không hiện khung.
+* API: `GET /api/suggestions` (đề xuất của hôm nay) và `POST /api/suggestions/{id}/answer`.
+
+**P8. Cách chấm đợt im lặng, viết trước khi chạy.** Đủ **7 buổi sáng có quét**; sáng nào máy tắt tới 12:00 thì không tính. Xét riêng từng luật, trên các đề xuất đã chấm. Đề xuất không bấm thì không tính, vì đợt này không có tin báo nên có thể chủ chưa mở trang.
+* Đã chấm từ 5 đề xuất mà dưới một nửa là Đáng nói: chỉnh ngưỡng, hoặc tắt luật đó.
+* Chấm dưới 5 đề xuất: chưa đủ để kết luận. Giữ luật như cũ và ghi rõ là chưa đủ.
+
+**P9. Đề xuất trong tin buổi sáng** (đợt nhắn).
+* Tin buổi sáng có thêm ô "Làm trước" (T9) và các đề xuất của hôm nay. Luật chọn "Làm trước" chuyển từ web về máy chủ, để web và Telegram luôn ra cùng ba việc.
+* Việc đang có đề xuất trong ngày thì không nằm ở "Làm trước", cả trên web lẫn Telegram, để PIS không vừa bảo làm vừa bảo dời. Bấm Bỏ qua thì việc quay lại. Luật này chỉ chạy ở chế độ `on`: ở `silent` mà áp dụng thì việc biến khỏi "Làm trước" trong khi chủ không được báo gì.
+* **Trần (BR-27):** mỗi ngày nhiều nhất một tin chủ động, chính là tin buổi sáng. Không có tin lẻ, nên không bao giờ rơi vào giờ yên tĩnh 22:00 đến 07:00. Nhắc trước hạn và nhắc do chủ đặt (R12) không tính vào đây.
+
+**P10. Nút bấm** (đợt nhắn), ở Telegram và trang Hôm nay.
+
+| Luật | Nút |
+|---|---|
+| Quá hạn lâu | Dời sang ngày gợi ý, Đã xong, Bỏ qua |
+| Dồn việc | Dời một việc sang ngày gợi ý, Bỏ qua |
+| Trùng giờ | Để tôi sửa, Bỏ qua |
+| Dời nhiều lần | Để tôi xem lại, Bỏ qua |
+
+* **Ngày gợi ý** là ngày có ít việc đến hạn nhất từ `today + 1` đến `today + 7`; bằng nhau thì lấy ngày gần hơn. Giữ giờ của hạn cũ (như T9).
+* **Việc được đề nghị dời khỏi ngày dồn** là việc có hạn riêng và ưu tiên thấp nhất, không bao giờ là việc ưu tiên cao. Không có việc nào như vậy thì PIS chỉ báo, và nút là Để tôi xem lại.
+* **Đã xong** chỉ có khi đích là task lá, vì trạng thái của task cha suy ra từ các con (R4).
+* Dời đi qua thao tác dời hạn có sẵn (R10), ghi lịch sử với nguồn `AI`, nghĩa là do PIS đề nghị. Đã xong đi qua thao tác đặt `DONE` (R3). Cùng luật với web, nên giờ nhắc cũng dời theo (R12).
+* Mỗi đề xuất làm nhiều nhất một lần, bấm đúp cũng vậy (như C4). Việc đã đổi hạn, đã đóng hoặc đã xóa từ lúc soạn thì không làm gì và nói rõ. Chỉ nhận nút bấm của chủ (BR-15).
+* Để tôi sửa và Để tôi xem lại không đổi gì. Sau 3 ngày mà tình huống vẫn còn thì nêu lại.
+
+**P11. Cách chấm đợt nhắn, viết trước khi bật.** Đủ **21 buổi sáng có quét**. Đồng ý là bấm một nút khác Bỏ qua. Tỷ lệ đồng ý tính trên **mọi** đề xuất đã gửi, kể cả cái không bấm. Đạt khi có đủ hai điều:
+* Từ 20 đề xuất trở lên và tỷ lệ đồng ý từ 30%. Dưới 20 đề xuất thì chỉ ghi số, không kết luận. Lộ trình cũ ghi trên 50 đề xuất, nhưng với trần ba cái mỗi sáng thì nhiều nhất cũng chỉ có 63.
+* Không đề xuất nào lặp lại trong thời gian nghỉ (P6).
+
+Trong lúc đo không đổi luật và ngưỡng; buộc phải đổi thì đếm lại từ đầu.
+
+**P12. Lưu và riêng tư.** Bảng `core.suggestion` (migration V13) giữ: luật nào, tình huống, ngày, câu đã hiện, chế độ, nút đã bấm và lúc bấm.
+* Nhóm Dữ liệu (D1): có trong file xuất, mất khi Xóa toàn bộ. Xóa việc hoặc sự kiện thì đề xuất về nó mất theo (`CASCADE`).
+* Tin Telegram chỉ có tên, ngày giờ và số đếm, không có mô tả và địa điểm (TG5). Đề xuất không gửi cho Claude (H9). Log chỉ ghi số lượng, không ghi nội dung.
+* Cột, khóa ngoại và CHECK ghi vào A2, A3, A4 và D1 cùng lúc với V13.
+
+**P13. Để sau, ghi lại để không bỏ sót.** Tổng kết tuần (FR-PRO-03); chia nhỏ việc nhờ Claude từ đề xuất Dời nhiều lần, qua nút Hỏi Claude (H9); báo trùng giờ ngay lúc thêm lịch; nhắc trong ngày; để AI viết câu mềm hơn.

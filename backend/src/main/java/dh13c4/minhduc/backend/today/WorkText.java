@@ -26,6 +26,7 @@ public final class WorkText {
     public static final String BULLET = "• ";
     public static final String INDENT = "   ";
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("dd/MM");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
     private static final List<String> WEEKDAYS =
             List.of("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật");
@@ -39,9 +40,23 @@ public final class WorkText {
         return date.format(DATE);
     }
 
+    /** "23/12", giong dong viec qua han tren web. */
+    public static String shortDate(LocalDate date) {
+        return date.format(SHORT_DATE);
+    }
+
     /** "Thứ Tư, 23/12/2026", giong tieu de ngay tren web. */
     public static String day(LocalDate date) {
-        return WEEKDAYS.get(date.getDayOfWeek().getValue() - 1) + ", " + date(date);
+        return weekday(date) + ", " + date(date);
+    }
+
+    /** "Thứ Tư 23/12", cho cau ngan ve mot ngay gan (SRS P4). */
+    public static String shortDay(LocalDate date) {
+        return weekday(date) + " " + shortDate(date);
+    }
+
+    private static String weekday(LocalDate date) {
+        return WEEKDAYS.get(date.getDayOfWeek().getValue() - 1);
     }
 
     public static String time(LocalTime time) {

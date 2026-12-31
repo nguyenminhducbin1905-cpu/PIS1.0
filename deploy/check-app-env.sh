@@ -114,6 +114,19 @@ if [ "$claude" = "true" ] && [ -z "$key" ]; then
     problems+=("APP_CLAUDE_ENABLED=true nhung worker.env chua co ANTHROPIC_API_KEY (README, muc Hoi Claude)")
 fi
 
+# De xuat chu dong (SRS P2). Cung luat voi SuggestionSettings.java: gia tri la thi app khong khoi dong, nen bao truoc o
+# day. Quet chung gio voi tin buoi sang (P3): tat tin ma bat de xuat thi khong bao gio co de xuat nao.
+check_single APP_SUGGESTIONS || true
+check_single APP_DAILY_BRIEF_AT || true
+suggestions="$(value_of APP_SUGGESTIONS)"
+case "$suggestions" in
+    "" | off | silent) ;;
+    *) problems+=("APP_SUGGESTIONS chi nhan off hoac silent (ban nay chua co dot nhan)") ;;
+esac
+if [ "$suggestions" = "silent" ] && grep -qE '^APP_DAILY_BRIEF_AT=[[:space:]]*$' "$FILE"; then
+    problems+=("APP_SUGGESTIONS=silent nhung APP_DAILY_BRIEF_AT de trong: tin buoi sang tat thi cung khong quet (SRS P3)")
+fi
+
 if [ "${#problems[@]}" -gt 0 ]; then
     echo "LOI: app.env hoac worker.env chua dung:" >&2
     for p in "${problems[@]}"; do
@@ -122,4 +135,5 @@ if [ "${#problems[@]}" -gt 0 ]; then
     exit 1
 fi
 echo "app.env: du bien bat buoc, gui nhac qua Telegram. Nut Hoi Claude: $([ "$claude" = "true" ] && echo dang bat || echo dang tat)." \
-     "Nhom Telegram: $([ -n "$group" ] && echo co || echo khong)."
+     "Nhom Telegram: $([ -n "$group" ] && echo co || echo khong). De xuat chu dong:" \
+     "$([ "$suggestions" = "silent" ] && echo "dot im lang" || echo "dang tat")."

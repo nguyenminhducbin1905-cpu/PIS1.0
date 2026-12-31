@@ -228,6 +228,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/suggestions/{id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reminders/{id}/resend": {
         parameters: {
             query?: never;
@@ -580,6 +596,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ai/changes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["press"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/today": {
         parameters: {
             query?: never;
@@ -604,6 +636,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["reschedules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["suggestions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1026,6 +1074,17 @@ export interface components {
             /** Format: int32 */
             minutesBeforeDue?: number;
         };
+        SuggestionAnswerRequest: {
+            /** @enum {string} */
+            answer: "USEFUL" | "DISMISSED";
+        };
+        SuggestionResponse: {
+            /** Format: int64 */
+            id: number;
+            message: string;
+            /** @enum {string} */
+            answer?: "USEFUL" | "DISMISSED";
+        };
         ReminderBulkResponse: {
             /** Format: int32 */
             count: number;
@@ -1139,6 +1198,10 @@ export interface components {
             /** @enum {string} */
             kind: "MEMORY" | "TASK" | "EVENT";
             text: string;
+        };
+        ChangePressRequest: {
+            /** @enum {string} */
+            action: "PICK" | "SAVE" | "CANCEL";
         };
         AgendaItemResponse: {
             event: components["schemas"]["EventResponse"];
@@ -2022,6 +2085,32 @@ export interface operations {
             };
         };
     };
+    answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestionAnswerRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuggestionResponse"];
+                };
+            };
+        };
+    };
     resend: {
         parameters: {
             query?: never;
@@ -2649,6 +2738,32 @@ export interface operations {
             };
         };
     };
+    press: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePressRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AnswerResponse"];
+                };
+            };
+        };
+    };
     today: {
         parameters: {
             query?: never;
@@ -2687,6 +2802,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RescheduleResponse"][];
+                };
+            };
+        };
+    };
+    suggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SuggestionResponse"][];
                 };
             };
         };

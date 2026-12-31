@@ -2,8 +2,8 @@
 # Chay tren may chu (may ao). deploy/release.ps1 chep file nay len ~/pis/incoming/ va goi:
 #     bash pis/incoming/remote-release.sh <phien ban>
 # Moi lan phat hanh file nay bi ghi de: khong sua tay tren may chu.
-# Thu tu: kiem tra (ca app.env va dong ho, xem check-app-env.sh) -> dump CSDL (bang cau hinh CU) -> nap hai image
-#   -> cai cau hinh moi -> khoi dong app, cho healthy -> khoi dong worker (hong thi chi canh bao)
+# Thu tu: kiem tra (ca app.env va dong ho, xem check-app-env.sh) -> dump CSDL (bang cau hinh CU) roi doc lai
+#   -> nap hai image -> cai cau hinh moi -> khoi dong app, cho healthy -> khoi dong worker (hong thi chi canh bao)
 #   -> cai backup + heartbeat (deploy/backup/) va chay thu mot lan backup -> don dep.
 # Quay lui KHONG tu dong: neu migration da chay, chi doi image la chua du; script in ra cac lenh quay lui de lam tay.
 set -euo pipefail
@@ -115,6 +115,10 @@ if grep -qx db <<<"$running"; then
     # Du lieu nhi phan KHONG di qua sudo: sudo-rs chay lenh trong terminal gia (pty), lam treo hoac hong du lieu.
     # pg_dump ghi file ben trong container, roi "compose cp" chep ra; moi exec dong stdin bang < /dev/null.
     sudo docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -f /tmp/pis-release.dump' < /dev/null
+    # Doc lai het ban dump: migration chay roi thi day la duong lui duy nhat. "pg_restore --list" chi doc muc luc, nen
+    # file hong o phan du lieu van qua duoc.
+    sudo docker compose exec -T db pg_restore -f /dev/null /tmp/pis-release.dump < /dev/null \
+        || die "Ban dump khong doc lai duoc, dung phat hanh."
     sudo docker compose cp db:/tmp/pis-release.dump "$DUMP.tmp"
     sudo chown "$(id -u):$(id -g)" "$DUMP.tmp"
     sudo docker compose exec -T db rm -f /tmp/pis-release.dump < /dev/null
